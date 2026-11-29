@@ -81,17 +81,33 @@ struct ArticleDetail {
     update_time: Option<String>,
 }
 
-const ARTICLE_PRESENTATION_COLUMNS: &str = "id,article_title,article_cover,sort_id,label_id,
+macro_rules! article_presentation_columns {
+    () => {
+        "id,article_title,article_cover,sort_id,label_id,
     (SELECT sort_name FROM sort WHERE sort.id=article.sort_id) AS sort_name,
     (SELECT label_name FROM label WHERE label.id=article.label_id) AS label_name,
     view_count,like_count,
     (SELECT COUNT(*) FROM comment WHERE source=article.id AND type='article') AS comment_count,
-    recommend_status,view_status,create_time";
+    recommend_status,view_status,create_time"
+    };
+}
 
-const ARTICLE_DETAIL_COLUMNS: &str = "user_id,article_content,video_url,
+const ARTICLE_PRESENTATION_COLUMNS: &str = article_presentation_columns!();
+
+macro_rules! article_detail_query {
+    ($visibility:literal) => {
+        concat!(
+            "SELECT ",
+            article_presentation_columns!(),
+            ",user_id,article_content,video_url,
     (SELECT username FROM user WHERE user.id=article.user_id) AS username,
     comment_status,CASE WHEN password IS NULL THEN 0 ELSE 1 END AS password_required,
-    tips,update_time";
+    tips,update_time",
+            " FROM article WHERE id=? AND deleted=0",
+            $visibility
+        )
+    };
+}
 
 async fn load_article<'executor, E>(
     executor: E,
@@ -101,17 +117,15 @@ async fn load_article<'executor, E>(
 where
     E: sqlx::Executor<'executor, Database = sqlx::Sqlite>,
 {
-    let condition = match audience {
-        ArticleAudience::Administrator => "id=? AND deleted=0",
-        ArticleAudience::Public => "id=? AND deleted=0 AND view_status=1 AND password IS NULL",
+    let sql = match audience {
+        ArticleAudience::Administrator => article_detail_query!(""),
+        ArticleAudience::Public => article_detail_query!(" AND view_status=1 AND password IS NULL"),
     };
-    sqlx::query_as::<_, ArticleDetail>(sqlx::AssertSqlSafe(format!(
-        "SELECT {ARTICLE_PRESENTATION_COLUMNS},{ARTICLE_DETAIL_COLUMNS} FROM article WHERE {condition}"
-    )))
-    .bind(id)
-    .fetch_optional(executor)
-    .await?
-    .ok_or_else(absent)
+    sqlx::query_as::<_, ArticleDetail>(sql)
+        .bind(id)
+        .fetch_optional(executor)
+        .await?
+        .ok_or_else(absent)
 }
 
 pub(super) async fn require_public_article(
