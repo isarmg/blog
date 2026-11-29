@@ -33,6 +33,7 @@ export function ReadingArticle({ article, focusAfterUnlock = false }: { article:
       (node, index) => {
         const id = `section-${index + 1}`;
         node.id = id;
+        node.setAttribute("tabindex", "-1");
         return {
           id,
           title:

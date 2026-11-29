@@ -213,14 +213,22 @@ async function readingLayout(browser) {
         await page.keyboard.press('Tab');
         await expect(details.getByRole('link', { name: 'Section 1', exact: true })).toBeFocused();
       }
-      const section = (desktop ? nav : details).getByRole('link', { name: 'Section 4', exact: true });
+      const outline = desktop ? nav : details;
+      const section = outline.getByRole('link', { name: 'Section 4', exact: true });
       await section.hover();
       await expect(section).toHaveCSS('color', 'rgb(145, 221, 204)');
-      await section.click();
+      await outline.getByRole('link', { name: 'Section 3', exact: true }).focus();
+      await page.keyboard.press('Tab');
+      await expect(section).toBeFocused();
+      await page.keyboard.press('Enter');
       await expect(page).toHaveURL(/#section-4$/);
+      await expect(heading).toBeFocused();
+      assert.ok(await heading.evaluate(node => node.matches(':focus-visible')));
       await expect(section).toHaveCSS('color', 'rgb(38, 55, 66)');
       await expectBelowHeader(heading);
       if (desktop) await expectBelowHeader(nav);
+      await page.keyboard.press('Tab');
+      await expect(reading.getByRole('link', { name: 'Station index', exact: true })).toBeFocused();
     }
 
     content = 'An article without section headings.';
