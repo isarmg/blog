@@ -17,6 +17,7 @@ try {
       let notes = [{ id: 1, user_id: 1, username: author, content: 'Existing note', image_path: null, is_public: 1, create_time: '2026-10-12 04:05:06' }];
       let news = Array.from({ length: 101 }, (_, index) => ({ id: 101-index, content: `Update ${101-index}`, create_time: '2026-10-12 04:05:06' }));
       let adminArticle = { ...article, username: author, view_status: 0, password_required: 1, tips: 'Old hint' }, failNewsPage = 0, failLetterRead = false;
+      let pendingSiteSave;
       let delayNewsPage = 0, delayedNews;
       const sendNews = route => route.fulfill({ json: pageOf(news, new URL(route.request().url())) });
       await page.route('**/media/**', route => route.fulfill({ contentType: 'image/png', body: image.buffer }));
@@ -26,7 +27,13 @@ try {
         // Axum Json(null) sends application/json; Playwright omits it for json:null.
         const json = value => route.fulfill({ json: value, contentType: 'application/json' });
         if (pathname === '/api/v1/content/site') {
-          if (method === 'PUT') { const input = request.postDataJSON(); assert.ok(!Object.hasOwn(input, 'footer')); author = input.author_name; }
+          if (method === 'PUT') {
+            const input = request.postDataJSON();
+            assert.ok(!Object.hasOwn(input, 'footer'));
+            author = input.author_name;
+            pendingSiteSave = route;
+            return;
+          }
           return json({ ...site, author_name: author });
         }
         if (pathname === '/api/v1/content/labels') return json([{ id: 1, sort_id: 1, label_name: 'Tag', label_description: null }]);
@@ -90,6 +97,7 @@ try {
       await page.setViewportSize({ width: 1280, height: 900 });
       await expect.poll(() => articleTable.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
 
+      await page.setViewportSize({ width: 320, height: 640 });
       await page.goto(`${base}/admin?lang=en#site`);
       const authorName = page.getByLabel('Site owner display name', { exact: true });
       const saveSettings = page.getByRole('button', { name: 'Save settings', exact: true });
@@ -102,10 +110,28 @@ try {
       }
       const fullLengthName = '😀'.repeat(100);
       await authorName.fill(fullLengthName);
-      await saveSettings.click();
+      await page.getByRole('textbox', { name: 'Random covers', exact: true }).focus();
+      await page.keyboard.press('Tab');
+      await expect(saveSettings).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect.poll(() => Boolean(pendingSiteSave)).toBe(true);
+      const savingSettings = page.getByRole('button', { name: 'Saving…', exact: true });
+      await expect(savingSettings).toBeFocused();
+      await expect(savingSettings).toBeDisabled();
+      await expect(savingSettings).toHaveAttribute('tabindex', '-1');
+      await expect(savingSettings).toBeInViewport({ ratio: 1 });
+      await expect(authorName).toBeDisabled();
+      await page.keyboard.press('Enter');
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      assert.equal(mutations.length, 1);
+      await pendingSiteSave.fulfill({ json: { ...site, author_name: author } });
       await expect(page.getByText('Site settings saved', { exact: true })).toBeVisible();
+      await expect(saveSettings).toBeFocused();
+      await expect(saveSettings).toBeEnabled();
+      await expect(saveSettings).toBeInViewport({ ratio: 1 });
       assert.equal(author, fullLengthName);
       assert.equal(mutations.some(item => item.path.startsWith('/api/v1/platform/administrators')), false);
+      await page.setViewportSize({ width: 1280, height: 900 });
       await page.goto(`${base}/admin?lang=en#notes`);
       let noteRow = page.getByRole('row').filter({ hasText: 'Existing note' }); await noteRow.getByRole('button', { name: 'Edit', exact: true }).click();
       await page.getByLabel('Note content', { exact: true }).fill('Edited note');

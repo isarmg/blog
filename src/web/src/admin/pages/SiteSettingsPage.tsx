@@ -163,6 +163,7 @@ export function SiteSettingsPage() {
     return <SiteMediaField key={key} label={t(zh, en)} value={value} video={key === "toolbox_video"}
       onChange={value => changeMedia(key, value)} onUpload={file => void upload(key, file)} />;
   }
+  const busy = saving || uploading;
   return (
     <section className="xcss-content-stack">
       <PageHeader>
@@ -184,7 +185,7 @@ export function SiteSettingsPage() {
         >
           <fieldset
             className="xocs-fieldset"
-            disabled={saving || uploading}
+            disabled={busy}
             aria-label={t("网站设置", "Site settings")}
           >
             <section className="xcss-content-panel">
@@ -288,7 +289,14 @@ export function SiteSettingsPage() {
                 {t("取消上传", "Cancel upload")}
               </Button>
             )}
-            <Button type="submit" disabled={saving || uploading}>
+            <Button
+              type="submit"
+              aria-disabled={busy}
+              tabIndex={busy ? -1 : undefined}
+              onClick={event => {
+                if (busy) event.preventDefault();
+              }}
+            >
               {saving
                 ? t("保存中…", "Saving…")
                 : t("保存设置", "Save settings")}
