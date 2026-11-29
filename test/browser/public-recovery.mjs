@@ -94,6 +94,16 @@ async function readingLayout(browser) {
   const reading = page.locator('.reading-article');
   const toc = page.getByRole('complementary', { name: 'Article contents', exact: true });
   const articleUrl = `${base}/article/1?lang=en`;
+  const heading = page.getByRole('heading', { name: 'Section 4', exact: true });
+  async function expectBelowHeader(locator) {
+    const headerBottom = await page.locator('.public-header').evaluate(
+      element => parseFloat(getComputedStyle(element).top) + element.offsetHeight,
+    );
+    await expect.poll(async () => {
+      const { y } = await locator.boundingBox();
+      return y >= headerBottom && y < headerBottom + 32;
+    }).toBe(true);
+  }
   try {
     for (const width of [320, 950, 1280]) {
       await page.setViewportSize({ width, height: 750 });
@@ -117,16 +127,8 @@ async function readingLayout(browser) {
       }
       await (desktop ? nav : details).getByRole('link', { name: 'Section 4', exact: true }).click();
       await expect(page).toHaveURL(/#section-4$/);
-      const heading = page.getByRole('heading', { name: 'Section 4', exact: true });
-      const headerBottom = await page.locator('.public-header').evaluate(
-        element => parseFloat(getComputedStyle(element).top) + element.offsetHeight,
-      );
-      for (const locator of desktop ? [heading, nav] : [heading]) {
-        await expect.poll(async () => {
-          const { y } = await locator.boundingBox();
-          return y >= headerBottom && y < headerBottom + 32;
-        }).toBe(true);
-      }
+      await expectBelowHeader(heading);
+      if (desktop) await expectBelowHeader(nav);
     }
 
     content = 'An article without section headings.';
@@ -136,6 +138,17 @@ async function readingLayout(browser) {
     const panel = await reading.boundingBox();
     const layout = await page.locator('.reading-layout').boundingBox();
     assert.equal(panel.width, layout.width);
+
+    let delayedArticle;
+    await page.route('**/api/v1/articles/1', route => { delayedArticle = route; }, { times: 1 });
+    await page.goto('about:blank');
+    await page.goto(`${articleUrl}#%73ection-4`, { waitUntil: 'load' });
+    await expect.poll(() => Boolean(delayedArticle)).toBe(true);
+    await expect(heading).toHaveCount(0);
+    await delayedArticle.fulfill({ json: { ...article, article_content: sections } });
+    await expect(heading).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await expectBelowHeader(heading);
   } finally { await page.close(); }
 }
 
@@ -258,9 +271,10 @@ async function photoRecovery(browser) {
 async function initialPhotoCollection(browser) {
   const page = await browser.newPage({ locale: 'en', viewport: { width: 1280, height: 900 } });
   const firstClass = 'Beach & sea';
+  const widePhoto = '/__test-media/album-landscape.svg';
   const photos = Array.from({ length: 14 }, (_, index) => ({
     id: index + 1, title: `Photo ${index + 1}`, classify: index < 2 ? firstClass : 'Town',
-    cover: null, url: null, introduction: null, link_type: 'lovePhoto', create_time: null,
+    cover: index === 0 ? widePhoto : null, url: null, introduction: null, link_type: 'lovePhoto', create_time: null,
   }));
   const classes = [{ classify: firstClass, count: 2 }, { classify: 'Town', count: 12 }];
   const classUrl = '**/api/v1/links/classes?kind=lovePhoto';
@@ -268,6 +282,8 @@ async function initialPhotoCollection(browser) {
   const photoReads = [];
   let failClasses = false;
   await mockApi(page, { authenticated: false });
+  await page.route(`**${widePhoto}`, route => route.fulfill({ contentType: 'image/svg+xml',
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="570"><rect width="100%" height="100%" fill="#aacff1"/></svg>' }));
   await page.route(classUrl, async route => {
     await initialClasses;
     return failClasses ? unavailable(route) : route.fulfill({ json: classes });
@@ -317,6 +333,23 @@ async function initialPhotoCollection(browser) {
     await expect(alert).toHaveCount(0);
     await waitForApplication(page);
     assert.deepEqual(photoReads, [[null, 1], [null, 2], [firstClass, 1]]);
+
+    await page.setViewportSize({ width: 568, height: 320 });
+    const opener = page.getByRole('button', { name: 'View photo: Photo 1', exact: true });
+    await opener.press('Enter');
+    const lightbox = page.getByRole('dialog', { name: 'View image', exact: true });
+    const close = lightbox.getByRole('button', { name: 'Close image', exact: true });
+    const image = lightbox.getByRole('img');
+    await expect(close).toBeFocused();
+    await image.evaluate(node => node.decode());
+    const closeBox = await close.boundingBox();
+    const photoBox = await image.boundingBox();
+    assert.ok(closeBox.width >= 44 && closeBox.height >= 44, 'The close button has a 44px touch target');
+    assert.ok(photoBox.y >= closeBox.y + closeBox.height && photoBox.y + photoBox.height <= 320,
+      'The photo fits on screen below the close button');
+    await page.keyboard.press('Escape');
+    await expect(lightbox).toHaveCount(0);
+    await expect(opener).toBeFocused();
   } finally {
     releaseClasses();
     await page.close();

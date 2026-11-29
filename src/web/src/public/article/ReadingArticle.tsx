@@ -83,12 +83,31 @@ export function ReadingArticle({ article }: { article: Article }) {
       setLightbox(safeMediaUrl(img.getAttribute("src")) ?? null);
   }
   useEffect(() => {
+    const card = readingRef.current;
+    if (!card) return;
+    const headings = Array.from(card.querySelectorAll(".article-markdown :is(h2, h3, h4)[id]"));
+    const hash = window.location.hash;
+    if (window.scrollY === 0 && hash) {
+      let fragment = hash.slice(1);
+      try {
+        fragment = decodeURIComponent(fragment);
+      } catch {
+        // A malformed encoding remains a literal fragment.
+      }
+      const target = headings.find((heading) => heading.id === fragment);
+      if (target) {
+        // An early fragment lookup can miss the body, and font swaps can move its headings.
+        void document.fonts.ready.then(() => {
+          if (target.isConnected && window.scrollY === 0 && window.location.hash === hash) {
+            target.scrollIntoView();
+          }
+        });
+      }
+    }
     let frame = 0;
-    function update() {
+    const update = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        const card = readingRef.current;
-        if (!card) return;
         const start = card.getBoundingClientRect().top + window.scrollY;
         const end = Math.max(
           start + 1,
@@ -103,14 +122,13 @@ export function ReadingArticle({ article }: { article: Article }) {
           ),
         );
         let current = "";
-        for (const heading of rendered.headings) {
-          const target = document.getElementById(heading.id);
-          if (target && target.getBoundingClientRect().top <= 150)
+        for (const heading of headings) {
+          if (heading.getBoundingClientRect().top <= 150)
             current = heading.id;
         }
         setActive(current);
       });
-    }
+    };
     update();
     window.addEventListener("scroll", update, { passive: true });
     window.addEventListener("resize", update);

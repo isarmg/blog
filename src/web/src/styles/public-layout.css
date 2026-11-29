@@ -152,6 +152,22 @@
 }
 .original-public .travel-photo-body small { color: var(--public-muted); font-size: .85rem; }
 .original-public .travel-more { display: block; margin: 24px auto 0; border: 0; }
+.original-public .image-lightbox[open] {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  row-gap: 8px;
+  padding-block-start: 1rem;
+}
+.original-public .image-lightbox-close {
+  position: static;
+  justify-self: end;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
 .original-public.page-menory .compact-hero { min-height: 230px; height: 230px; padding: 80px var(--public-gutter) 28px; }
 .original-public.page-menory .hero-center { max-width: var(--public-width); width: 100%; margin-inline: auto; text-align: left; }
 .original-public.page-menory .hero h1 { font-size: 1.8rem; }
