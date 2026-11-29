@@ -13,7 +13,7 @@ const output = process.env.BLOG_UI_ARTIFACT_DIR;
 if (output) await mkdir(output, { recursive: true });
 const servers = [];
 const reports = [];
-const common = ['.original-public', '.public-header', '.brand', '.public-header > nav', '.public-header nav > a',
+const common = ['.original-public', '.public-header', '.brand', '.public-header nav', '.public-header nav > a',
   '.public-header-controls button', '.public-menu-toggle', '.hero', '.hero h1', '.hero-subtitle', '.public-main'];
 const routes = [
   ['home', '/', '.article-card', ['.home-layout', '.home-aside', '.aside-search', '.aside-search input', '.aside-search button', '.article-card', '.article-card h3']],

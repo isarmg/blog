@@ -24,7 +24,7 @@ async function checkHeaderScrolling(page, width, english) {
     await page.getByRole('button', { name: english ? 'Open navigation' : '打开导航', exact: true }).click();
     await page.evaluate(() => scrollTo(0, 180));
     await expect(header).toBeVisible();
-    await expect(page.locator('.public-header > nav')).toBeVisible();
+    await expect(page.locator('.public-header nav')).toBeVisible();
     await page.getByRole('button', { name: english ? 'Close navigation' : '关闭导航', exact: true }).click();
     await page.evaluate(() => scrollBy(0, 100));
     await expect(header).toBeHidden();

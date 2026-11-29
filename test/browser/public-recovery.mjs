@@ -336,6 +336,8 @@ async function initialPhotoCollection(browser) {
 
     await page.setViewportSize({ width: 568, height: 320 });
     const opener = page.getByRole('button', { name: 'View photo: Photo 1', exact: true });
+    await expect(opener).toHaveAttribute('data-xcss-server-corner-state', 'paint');
+    await expect(opener.locator('.travel-photo-image')).toHaveAttribute('data-xcss-server-corner-state', 'clip');
     await opener.press('Enter');
     const lightbox = page.getByRole('dialog', { name: 'View image', exact: true });
     const close = lightbox.getByRole('button', { name: 'Close image', exact: true });

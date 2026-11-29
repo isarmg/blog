@@ -118,8 +118,21 @@ async function verifyNavigationCorners(page) {
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
 
   await toggle.click();
-  await expect(menu).toHaveAttribute('data-xcss-server-corner-state', 'clip');
-  await expect(menu).toHaveCSS('--xcss-server-corner-extent', cardExtent);
+  const frame = page.locator('.public-nav-frame');
+  await expect(frame).toHaveAttribute('data-xcss-server-corner-state', 'paint');
+  await expect(frame).toHaveCSS('--xcss-server-corner-extent', cardExtent);
+  const frameBox = await frame.boundingBox();
+  const barBox = await header.boundingBox();
+  assert.ok(frameBox.x >= barBox.x && frameBox.x + frameBox.width <= barBox.x + barBox.width);
+  await expect(frame).toBeInViewport({ ratio: 1 });
+  const glass = frame.locator(':scope > [data-xcss-server-corner-decoration]');
+  await expect(glass).toHaveCSS('backdrop-filter', 'blur(16px)');
+  await expect(glass).toHaveCSS('clip-path', /^path\(/);
+  const glassBox = await glass.boundingBox();
+  await menu.evaluate(element => { element.scrollTop = element.scrollHeight; });
+  assert.ok(await menu.evaluate(element => element.scrollTop > 0));
+  await expect(menu.getByRole('link', { name: 'Messages', exact: true })).toBeInViewport({ ratio: 1 });
+  assert.deepEqual(await glass.boundingBox(), glassBox, 'The menu glass keeps its position while the links scroll');
   await menu.getByRole('link', { name: 'Toolbox', exact: true }).click();
   await expect(page).toHaveURL(/\/favorite\?lang=en$/);
   const banner = page.locator('.favorite-banner');

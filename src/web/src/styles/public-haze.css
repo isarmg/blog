@@ -102,18 +102,25 @@
     --public-header-height: 58px;
   }
 
-  .public-site.original-public .public-header > nav.open {
+  .public-site.original-public .public-nav-frame.open {
     --haze-menu-gap: 8px;
     --xcss-server-corner-extent: var(--xcss-server-corner-panel, 42px);
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
     position: absolute;
     top: calc(100% + var(--haze-menu-gap));
     right: 0;
+    box-sizing: border-box;
     width: min(360px, 100%);
     max-height: calc(100dvh - var(--public-header-height) - 2 * var(--haze-header-offset) - var(--haze-menu-gap));
+    padding: 6px;
+    border: 1px solid var(--haze-edge);
     border-radius: var(--xcss-server-corner-extent);
     background: var(--haze-nav);
     color: var(--public-ink);
     box-shadow: var(--haze-shadow);
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
   }
 
   .public-site.original-public .public-mobile-title {

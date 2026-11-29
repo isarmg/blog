@@ -230,27 +230,24 @@ export function PublicChrome({
         <a className="brand" href={languageHref("/")} aria-label={t("{0} 首页", "{0} home", [siteName])}>
           {logo ? <img src={logo} alt={siteName} /> : siteName}
         </a>
-        <nav
-          id={menuId}
-          ref={menu}
-          className={menuOpen ? "open" : ""}
-          aria-label={t("主导航", "Main navigation")}
-        >
-          <span className="public-mobile-title">
-            {t("欢迎光临", "Welcome")}
-          </span>
-          {links.map(([icon, label, href]) => (
-            <a
-              key={href}
-              href={languageHref(href)}
-              aria-current={
-                window.location.pathname === href ? "page" : undefined
-              }
-            >
-              <span aria-hidden="true">{icon}</span> {label}
-            </a>
-          ))}
-        </nav>
+        <div className={menuOpen ? "public-nav-frame open" : "public-nav-frame"}>
+          <nav id={menuId} ref={menu} aria-label={t("主导航", "Main navigation")}>
+            <span className="public-mobile-title">
+              {t("欢迎光临", "Welcome")}
+            </span>
+            {links.map(([icon, label, href]) => (
+              <a
+                key={href}
+                href={languageHref(href)}
+                aria-current={
+                  window.location.pathname === href ? "page" : undefined
+                }
+              >
+                <span aria-hidden="true">{icon}</span> {label}
+              </a>
+            ))}
+          </nav>
+        </div>
         {displayControls}
         <button
           ref={menuToggle}

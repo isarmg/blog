@@ -51,7 +51,8 @@
 }
 .original-public .public-header.header-hidden { transform: translateY(-100%); visibility: hidden; pointer-events: none; }
 .original-public .public-header .brand { width: 80px; height: var(--public-header-height); flex-shrink: 0; }
-.original-public .public-header > nav { margin-inline-start: auto; min-width: 0; }
+.original-public .public-nav-frame { display: contents; }
+.original-public .public-nav-frame > nav { margin-inline-start: auto; min-width: 0; }
 .original-public .public-header nav a { height: var(--public-header-height); padding-inline: 12px; font-size: .95rem; }
 .original-public .public-header-controls { display: flex; align-items: center; gap: 0; flex-shrink: 0; }
 .original-public .public-header-controls button,
@@ -434,14 +435,16 @@
   .original-public .public-header-controls { margin-left: auto; }
   .original-public .public-header-controls button { font-size: 1rem; }
   .original-public .public-menu-toggle { display: inline-flex; }
-  .original-public .public-header > nav,
-  .original-public .public-header > nav.open,
-  .original-public.theme-dark .public-header > nav.open { position: fixed; top: var(--public-header-height); left: auto; right: 0; bottom: auto; width: min(360px, 100vw); max-height: calc(100dvh - var(--public-header-height)); height: auto; overflow-y: auto; display: none; grid-template-columns: 1fr; align-content: start; padding: 12px 0 24px; margin: 0; background: #14202ae0; color: #fff; -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: -8px 16px 32px #142d3f25; }
-  .original-public .public-header > nav.open,
-  .original-public.theme-dark .public-header > nav.open { display: grid; }
-  .original-public .public-header > nav.open {
-    --xcss-server-corner-extent: var(--xcss-server-corner-control, 27px);
-    --xcss-server-corner-mode: clip;
+  .original-public .public-nav-frame:not(.open) { display: none; }
+  .original-public .public-nav-frame > nav {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    min-block-size: 0;
+    margin: 0;
+    padding-block: 6px 18px;
+    overflow-y: auto;
+    white-space: normal;
   }
   .original-public .public-mobile-title { display: block; padding: 16px 24px; color: #ced9e1; }
   .original-public .public-header nav > a { height: auto; min-height: 48px; padding: 12px 24px; box-sizing: border-box; font-size: 1rem; }
