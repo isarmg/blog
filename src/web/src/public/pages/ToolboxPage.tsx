@@ -55,10 +55,11 @@ export function ToolboxPage() {
     const fallback = tab === "friends" ? friendLinks : t("我的收藏", "My favorites");
     for (const item of items) (groups[item.classify || fallback] ??= []).push(item);
   }
+  const background = mediaBackground(site?.media.toolbox_background);
   return (
     <PublicChrome site={site} plainHeader title={t("百宝箱", "Toolbox")}>
       <div className="favorite-page">
-        <section className="favorite-banner" style={mediaBackground(site?.media.toolbox_background)}>
+        <section className="favorite-banner" data-public-cover={background ? "" : undefined} style={background}>
           {safeMediaUrl(site?.media.toolbox_video) && (
             <video controls playsInline preload="metadata"
               poster={safeMediaUrl(site?.media.toolbox_background)}

@@ -21,7 +21,7 @@
 .original-public .home-layout{display:grid;grid-template-columns:minmax(230px,280px) minmax(0,780px);gap:40px;justify-content:center;align-items:start}
 .original-public .home-aside{padding-top:40px;display:grid;gap:30px}
 .original-public .home-aside>section,.original-public .aside-search{background:#fff;box-shadow:0 1px 20px -6px #0007;overflow:hidden}
-.original-public .aside-profile{display:flex;flex-direction:column;align-items:center;padding:20px 16px 25px;background:linear-gradient(-45deg,#e8d8b9,#eccec5,#a3e9eb,#bdbdf0,#eec1ea)!important;background-size:400% 400%!important;animation:blog-gradient 11s ease infinite}
+.original-public .aside-profile{display:flex;flex-direction:column;align-items:center;padding:20px 16px 25px}
 .original-public .aside-avatar{width:112px;height:112px;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:#fff9;color:#209b9b;font-family:serif;font-size:3.5rem;box-shadow:0 4px 16px #0002}
 .original-public .aside-avatar img{width:100%;height:100%;object-fit:cover}
 .original-public .aside-stats{width:80%;display:flex;justify-content:space-around;text-align:center}
@@ -61,13 +61,12 @@
 .original-public .wall-card{border:0;box-shadow:0 1px 20px -6px #0005}.original-public .search-form button,.original-public .pager button,.original-public .comment-form>button[type=submit],.original-public .password-form button{background:var(--blog-green);color:#fff}
 .original-public .wall-photo-button{min-width:72px;min-height:72px;background:#f0f4f4;margin-bottom:12px}
 .original-public .wall-photo-button img{min-width:72px;min-height:72px}
-@keyframes blog-gradient{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
 @keyframes blog-bounce{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,9px)}}
 @keyframes blog-blink{50%{opacity:0}}
 @media(max-width:1120px){.original-public .public-header nav{font-size:.88rem}.original-public .public-header nav a{padding:0 .4rem}.original-public .home-layout{gap:25px}}
 @media(max-width:900px){.original-public .public-menu-toggle{display:block}.original-public .public-header nav{display:none;position:absolute;top:60px;left:0;right:0;max-height:calc(100vh - 60px);overflow:auto;background:#fff;color:#333;box-shadow:0 7px 12px #0002;padding:8px 20px 20px;white-space:normal}.original-public .public-header nav.open{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.original-public .public-header nav a{height:44px;font-size:.95rem}.original-public .home-layout{grid-template-columns:minmax(0,1fr)}.original-public .home-aside{order:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;padding-top:24px}.original-public .aside-categories{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr))}.original-public .home-content{order:2}.original-public .announcement{margin-top:24px}}
 @media(max-width:650px){.original-public .public-header{height:58px;padding:0 17px}.original-public .brand{font-size:1.3rem}.original-public .home-hero{min-height:70vh}.original-public .compact-hero{min-height:34vh}.original-public .hero h1{font-size:2rem}.original-public .hero-poem{font-size:.9rem;letter-spacing:.05em}.original-public .hero-wave{height:65px}.original-public .hero-down{bottom:54px}.original-public .public-main{padding:0 16px 55px}.original-public .public-main.extra-main{padding-top:40px}.original-public .article-card,.original-public .article-card:nth-child(even){display:block;height:auto;min-height:410px}.original-public .article-card-cover{width:100%;height:200px}.original-public .article-card-body,.original-public .article-card:nth-child(even) .article-card-body{height:210px;align-items:flex-start;text-align:left;padding:19px 22px}.original-public .article-card-body h3{margin:17px 0 10px}.original-public .home-aside{grid-template-columns:1fr}.original-public .aside-categories{grid-column:auto;grid-template-columns:1fr}.original-public .reading-article{padding:25px 20px}.original-public .announcement{padding:14px}.original-public .back-top{right:12px;bottom:12px}}
-@media(prefers-reduced-motion:reduce){.original-public .hero-down,.original-public .aside-profile,.original-public .cursor{animation:none}}
+@media(prefers-reduced-motion:reduce){.original-public .hero-down,.original-public .cursor{animation:none}}
 
 /* Original proportions and artwork details. Maple comes from the local maple-font
    published @xcss/web package. */
@@ -91,7 +90,6 @@
 .original-public .hero-wave{left:-50%;right:auto;width:200%;background-repeat:repeat-x;background-size:auto 100%}
 .original-public .hero-wave-back{height:100px;z-index:4;opacity:.5;background:var(--public-soft,#fff);border-radius:46% 54% 0 0/100% 100% 0 0;animation:blog-wave-back 12s ease-in-out infinite alternate}
 .original-public .hero-wave-front{height:84px;z-index:5;background:var(--public-soft,#fff);border-radius:55% 45% 0 0/100% 100% 0 0;animation:blog-wave-front 16s ease-in-out infinite alternate}
-.original-public .aside-profile{background:linear-gradient(120deg,#b8d5f7,#a9f2e9)!important;animation:none}
 .original-public .aside-avatar{width:120px;height:120px;background:#fff}
 .original-public .section-heading h2{display:flex;align-items:center;gap:8px}
 .original-public .section-squares{width:19px;height:19px;display:inline-block;flex:none;background:linear-gradient(#ff633e,#ff633e) 0 0/8px 8px no-repeat,linear-gradient(#ff633e,#ff633e) 11px 0/8px 8px no-repeat,linear-gradient(#ff633e,#ff633e) 0 11px/8px 8px no-repeat,linear-gradient(#ff633e,#ff633e) 11px 11px/8px 8px no-repeat}
@@ -410,7 +408,7 @@
 .original-public .home-hero h1{font-size:2.15rem;letter-spacing:.03em;margin-bottom:25px}
 .original-public .hero-poem{font-size:1rem;padding:11px 17px;background:#122e38c7}
 .original-public .hero-down{bottom:68px;font-size:2.8rem}
-.original-public .aside-profile{min-height:292px;box-sizing:border-box;padding:25px 16px 22px;background:linear-gradient(165deg,#f8fff1,#d0edff)!important;box-shadow:none!important}
+.original-public .aside-profile{min-height:292px;box-sizing:border-box;padding:25px 16px 22px}
 .original-public .aside-avatar{width:116px;height:116px}
 .original-public .aside-profile h2{margin:9px 0 17px;font-size:1.72rem;color:#111}
 .original-public .aside-stats{width:100%;font-size:.9rem;color:#333}

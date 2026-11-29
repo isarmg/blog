@@ -312,19 +312,16 @@ export function LovePage() {
     });
   }
 
+  const heroCover = safeImageUrl(love?.bg_cover);
+  const letterBackground = mediaBackground(site?.media.love_letter_background);
   return (
     <PublicChrome site={site} plainHeader title={t("恋爱笔记", "Love journal")}>
       <ReferencePetals />
       <div className="love-page">
         <section
           className="love-hero"
-          style={
-            safeImageUrl(love?.bg_cover)
-              ? {
-                  backgroundImage: `url(${JSON.stringify(safeImageUrl(love?.bg_cover))})`,
-                }
-              : undefined
-          }
+          data-public-cover={heroCover ? "" : undefined}
+          style={heroCover ? { backgroundImage: `url(${JSON.stringify(heroCover)})` } : undefined}
         >
           <div className="love-hero-inner">
             <h1>{t("我们的旅程", "Our journey together")}</h1>
@@ -438,7 +435,7 @@ export function LovePage() {
               </p>
             )}
           </section>
-          <a className="love-letter" href={languageHref("/letter")} style={mediaBackground(site?.media.love_letter_background)}>
+          <a className="love-letter" href={languageHref("/letter")} data-public-cover={letterBackground ? "" : undefined} style={letterBackground}>
             <span>{t("飞车传信", "A letter for you")}</span>
           </a>
           <details className="love-story-card">

@@ -1,0 +1,210 @@
+.public-site.original-public {
+  --public-soft: #e8f1f5;
+  --public-surface: #f8fbfc;
+  --public-ink: #263942;
+  --public-muted: #435a64;
+  --public-border: #c4d8de;
+  --public-accent: #16665f;
+  --haze-blue: #c5dff0;
+  --haze-mint: #b9e1db;
+  --haze-gold: #f7e6c7;
+  --haze-panel: rgb(255 255 255 / 67%);
+  --haze-paper: rgb(255 255 255 / 90%);
+  --haze-nav: rgb(245 251 251 / 86%);
+  --haze-edge: rgb(255 255 255 / 90%);
+  --haze-selected: rgb(22 102 95 / 10%);
+  --haze-shadow: 0 10px 28px rgb(40 77 92 / 11%);
+  --haze-banner:
+    radial-gradient(ellipse at 81% 18%, var(--haze-gold), transparent 69%),
+    radial-gradient(ellipse at 12% 74%, var(--haze-mint), transparent 71%),
+    linear-gradient(125deg, var(--haze-blue), var(--public-soft));
+  background:
+    radial-gradient(ellipse 62rem 42rem at 96% 24rem, var(--haze-blue), transparent 78%),
+    radial-gradient(ellipse 46rem 36rem at 5% 37rem, var(--haze-mint), transparent 76%),
+    radial-gradient(ellipse 50rem 37rem at 65% 52rem, var(--haze-gold), transparent 79%),
+    var(--public-soft);
+}
+
+.public-site.original-public.theme-dark {
+  --public-soft: #182630;
+  --public-surface: #263742;
+  --public-ink: #edf4f4;
+  --public-muted: #b6c9ce;
+  --public-border: #485e68;
+  --public-accent: #91ddcc;
+  --haze-blue: #283d51;
+  --haze-mint: #234748;
+  --haze-gold: #434046;
+  --haze-panel: rgb(36 55 67 / 81%);
+  --haze-paper: rgb(32 48 60 / 94%);
+  --haze-nav: rgb(26 42 52 / 89%);
+  --haze-edge: rgb(181 215 226 / 19%);
+  --haze-selected: rgb(145 221 204 / 14%);
+  --haze-shadow: 0 10px 28px rgb(0 0 0 / 26%);
+}
+
+.public-site.original-public .public-main {
+  background: transparent;
+}
+
+.public-site.original-public .public-header,
+.public-site.original-public .public-header:is(.entered, :hover) {
+  background: var(--haze-nav);
+  color: var(--public-ink);
+  box-shadow: var(--haze-shadow);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+.public-site.original-public .public-header-controls button,
+.public-site.original-public .public-menu-toggle {
+  color: var(--public-ink);
+}
+
+.public-site.original-public .public-menu-toggle {
+  border-color: var(--haze-edge);
+  background: var(--haze-panel);
+}
+
+.public-site.original-public .public-header :is(nav a, .public-header-controls button):is(:hover, [aria-current="page"]) {
+  background: var(--haze-selected);
+  color: var(--public-accent);
+}
+
+@media (max-width: 1180px) {
+  .public-site.original-public .public-header > nav.open {
+    background: var(--haze-nav);
+    color: var(--public-ink);
+    box-shadow: var(--haze-shadow);
+  }
+
+  .public-site.original-public .public-mobile-title {
+    color: var(--public-muted);
+  }
+}
+
+/* A banner with configured media keeps its cover and the text treatment for photos. */
+.public-site.original-public :is(.message-hero, .travel-banner, .love-hero, .love-letter, .favorite-banner):not([data-public-cover]):not(:has(> video)) {
+  background: var(--haze-banner);
+  color: var(--public-ink);
+}
+
+.public-site.original-public .hero:not([data-public-cover]) {
+  isolation: isolate;
+  background: transparent;
+  color: var(--public-ink);
+}
+
+.public-site.original-public .hero:not([data-public-cover])::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--haze-banner);
+  mask-image: linear-gradient(#000 8%, transparent);
+  pointer-events: none;
+}
+
+.public-site.original-public .hero:not([data-public-cover]) :is(.hero-center, .hero-article-info, .hero-down) {
+  text-shadow: none;
+}
+
+.public-site.original-public .hero:not([data-public-cover]) .hero-poem {
+  background: none;
+}
+
+.public-site.original-public .home-hero:not([data-public-cover]) .hero-wave {
+  background: linear-gradient(var(--haze-edge), transparent 86%);
+  opacity: .46;
+}
+
+.public-site.original-public .home-hero .hero-down {
+  z-index: 6;
+}
+
+.public-site.original-public .favorite-banner:not([data-public-cover]):not(:has(> video))::after,
+.public-site.original-public .love-hero:not([data-public-cover])::before {
+  background: transparent;
+}
+
+.public-site.original-public .love-page {
+  --love-surface: var(--public-soft);
+  background: transparent;
+}
+
+.public-site.original-public .love-hero:not([data-public-cover]) .love-pair-card {
+  background: var(--haze-panel);
+}
+
+.public-site.original-public .love-hero:not([data-public-cover]) .love-pair-card :is(strong, p) {
+  color: var(--public-ink);
+}
+
+.public-site.original-public :is(
+  .announcement,
+  .aside-search,
+  .aside-recommended,
+  .article-card,
+  .original-list-card,
+  .original-tag-panel,
+  .favorite-link-card,
+  .friend-site-info,
+  .travel-grid .travel-photo-card,
+  .wall-list > .wall-card,
+  .love-tabs button,
+  .love-moment-card,
+  .love-wishes
+) {
+  background: var(--haze-panel);
+  border-color: var(--haze-edge);
+  box-shadow: var(--haze-shadow);
+}
+
+.public-site.original-public :is(.article-card-cover, .original-list-cover):not(:has(img)) {
+  background: var(--haze-banner);
+  color: var(--public-muted);
+}
+
+.public-site.original-public .home-aside > section.aside-profile {
+  background: var(--haze-banner);
+  box-shadow: var(--haze-shadow);
+}
+
+.public-site.original-public .home-aside :is(.aside-profile h2, .aside-stats, .aside-search label, .aside-recommended h2) {
+  color: var(--public-ink);
+}
+
+.public-site.original-public .aside-avatar,
+.public-site.original-public .aside-search :is(input, button) {
+  background: var(--haze-paper);
+  border-color: var(--public-border);
+  color: var(--public-ink);
+}
+
+.public-site.original-public .aside-avatar > span,
+.public-site.original-public .aside-search button {
+  color: var(--public-accent);
+}
+
+.public-site.original-public .aside-search label::before {
+  color: currentColor;
+}
+
+.public-site.original-public .section-heading > a {
+  color: var(--public-muted);
+}
+
+.public-site.original-public :is(.reading-card, .reading-toc nav, .reading-toc details, .message-comment-wrap .article-comments) {
+  background: var(--haze-paper);
+  border-color: var(--haze-edge);
+  box-shadow: var(--haze-shadow);
+}
+
+.public-site.original-public .reading-article .article-markdown {
+  color: var(--public-ink);
+}
+
+.public-site.original-public .reading-article .article-markdown blockquote {
+  background: var(--public-surface);
+  border-color: var(--public-accent);
+}

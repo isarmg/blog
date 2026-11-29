@@ -12,6 +12,7 @@ import "./styles/fonts.css";
 import "./styles/style.css";
 import "./styles/public-original.css";
 import "./styles/public-layout.css";
+import "./styles/public-haze.css";
 import "./styles/admin.css";
 
 export function mountApplication(Page: ComponentType) {

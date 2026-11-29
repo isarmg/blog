@@ -208,6 +208,7 @@ export function PublicChrome({
     () => randomCover(info?.random_cover),
     [info?.random_cover],
   );
+  const heroBackground = mediaBackground(cover || pageCover || info?.background_image || fallbackCover);
   return (
     <div
       onInvalidCapture={localizeValidation}
@@ -258,7 +259,8 @@ export function PublicChrome({
       {!plainHeader && (
         <section
           className={`hero${home ? " home-hero" : articleMeta ? " article-hero" : " compact-hero"}`}
-          style={mediaBackground(cover || pageCover || info?.background_image || fallbackCover)}
+          data-public-cover={heroBackground ? "" : undefined}
+          style={heroBackground}
         >
           <div className={articleMeta ? "hero-article-info" : "hero-center"}>
             <h1>

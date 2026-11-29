@@ -53,10 +53,11 @@ export function MessagePage() {
       setBusy(false);
     }
   }
+  const background = mediaBackground(site?.media.guestbook_background);
   return (
     <PublicChrome site={site} plainHeader title={t("留言板", "Message board")}>
       <div className="message-page">
-        <section className="message-hero" style={mediaBackground(site?.media.guestbook_background)}>
+        <section className="message-hero" data-public-cover={background ? "" : undefined} style={background}>
           <div
             className="message-barrage"
             aria-label={t("留言弹幕", "Message wall")}
