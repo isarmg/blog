@@ -23,8 +23,40 @@ export function AdminPager({
   disabled?: boolean;
   summary?: (page: number, total: number) => string;
 }) {
+  if (!pagination) return null;
+  const { page, size, total, ready } = pagination;
+  if (total <= size && page <= 1) return null;
+  return (
+    <PagerControls
+      label={t("分页", "Pagination")}
+      page={page}
+      summary={summary ? summary(page, total) : t("第 {0} 页 · 共 {1} 条", "Page {0} · {1} items", [page, total])}
+      ready={ready}
+      previousDisabled={disabled || !ready || page <= 1}
+      nextDisabled={disabled || !ready || page * size >= total}
+      onPage={onPage}
+    />
+  );
+}
+
+export function PagerControls({
+  label,
+  page,
+  summary,
+  ready,
+  previousDisabled,
+  nextDisabled,
+  onPage,
+}: {
+  label: string;
+  page: number;
+  summary: string;
+  ready: boolean;
+  previousDisabled: boolean;
+  nextDisabled: boolean;
+  onPage: (page: number) => void;
+}) {
   const navigation = useRef<HTMLElement>(null);
-  const ready = pagination?.ready;
   useLayoutEffect(() => {
     const pager = navigation.current;
     if (!ready || !pager) return;
@@ -34,14 +66,8 @@ export function AdminPager({
     }
   }, [ready]);
 
-  if (!pagination) return null;
-  const { page, size, total } = pagination;
-  if (total <= size && page <= 1) return null;
-  const previousDisabled = disabled || !ready || page <= 1;
-  const nextDisabled = disabled || !ready || page * size >= total;
-
   return (
-    <nav ref={navigation} className="pager" aria-label={t("分页", "Pagination")}>
+    <nav ref={navigation} className="pager" aria-label={label}>
       <Button
         aria-disabled={previousDisabled}
         tabIndex={previousDisabled ? -1 : undefined}
@@ -51,9 +77,7 @@ export function AdminPager({
       >
         {t("上一页", "Previous page")}
       </Button>
-      <span>
-        {summary ? summary(page, total) : t("第 {0} 页 · 共 {1} 条", "Page {0} · {1} items", [page, total])}
-      </span>
+      <span>{summary}</span>
       <Button
         aria-disabled={nextDisabled}
         tabIndex={nextDisabled ? -1 : undefined}

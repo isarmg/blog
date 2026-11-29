@@ -17,6 +17,7 @@
 .xocs-admin-workspace input[type=checkbox] { width: 1em; height: 1em; flex: 0 0 1em; margin: 0; accent-color: var(--xcss-action-primary); }
 .xocs-admin-workspace textarea.xcss-input { min-height: 6.875rem; resize: vertical; }
 .xocs-admin-workspace textarea.editor-textarea { min-height: 19.25rem; }
+.xocs-admin-workspace section.editor-form { min-inline-size: 0; }
 .xocs-admin-workspace input[type=file] { width: 100%; box-sizing: border-box; font: inherit; }
 .xocs-admin-workspace .xocs-file-picker-name { min-width: 0; overflow-wrap: anywhere; color: var(--xcss-block-muted); }
 .xocs-admin-workspace .xcss-table th { white-space: nowrap; }

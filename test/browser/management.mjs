@@ -17,6 +17,8 @@ try {
       let notes = [{ id: 1, user_id: 1, username: author, content: 'Existing note', image_path: null, is_public: 1, create_time: '2026-10-12 04:05:06' }];
       let news = Array.from({ length: 101 }, (_, index) => ({ id: 101-index, content: `Update ${101-index}`, create_time: '2026-10-12 04:05:06' }));
       let adminArticle = { ...article, username: author, view_status: 0, password_required: 1, tips: 'Old hint' }, failNewsPage = 0, failLetterRead = false;
+      let delayNewsPage = 0, delayedNews;
+      const sendNews = route => route.fulfill({ json: pageOf(news, new URL(route.request().url())) });
       await page.route('**/media/**', route => route.fulfill({ contentType: 'image/png', body: image.buffer }));
       await page.route('**/api/v1/**', async route => {
         const request = route.request(), url = new URL(request.url()), pathname = url.pathname, method = request.method();
@@ -50,9 +52,11 @@ try {
           return json(adminArticle);
         }
         if (pathname === '/api/v1/content/articles/1/news') {
-          const number = Number(url.searchParams.get('page') || 1), size = Number(url.searchParams.get('size') || 20);
+          assert.equal(url.searchParams.get('size'), '20');
+          const number = Number(url.searchParams.get('page'));
           if (failNewsPage === number) { failNewsPage = 0; return route.fulfill({ status: 500, json: { code: 'unavailable', message: 'SECRET', retryable: true, request_id: 'private-id' } }); }
-          return json({ items: news.slice((number-1)*size, number*size), total: news.length, page: number, size });
+          if (delayNewsPage === number) { delayNewsPage = 0; delayedNews = route; return; }
+          return sendNews(route);
         }
         if (pathname === '/api/v1/content/articles/1/news/1') {
           assert.equal(method, 'PUT'); const input = request.postDataJSON(); assert.equal(input.create_time, '2026-10-12T06:07:08.000Z');
@@ -122,14 +126,52 @@ try {
 
       await page.goto(`${base}/admin?lang=en#edit/1`); await page.getByRole('textbox', { name: /^Password hint\b/ }).fill('A useful hint');
       await page.getByRole('button', { name: 'Save article', exact: true }).click(); await expect(page.getByRole('region', { name: 'Articles', exact: true })).toBeVisible(); assert.equal(adminArticle.tips, 'A useful hint');
-      await page.goto(`${base}/admin?lang=en#edit/1`); const pager = page.getByRole('navigation', { name: 'Update pages', exact: true });
-      for (let number=2;number<=6;number++) { await pager.getByRole('button', { name: 'Next page', exact: true }).click(); await expect(pager).toContainText(`Page ${number}`); await expect(page.getByRole('table', { name: 'Article updates', exact: true }).getByText(`Update ${101-(number-1)*20}`, { exact: true })).toBeVisible(); }
+      await page.setViewportSize({ width: 320, height: 900 });
+      await page.goto(`${base}/admin?lang=en#edit/1`);
+      const updates = page.getByRole('table', { name: 'Article updates', exact: true });
+      const pager = page.getByRole('navigation', { name: 'Update pages', exact: true });
+      const next = pager.getByRole('button', { name: 'Next page', exact: true });
+      const previous = pager.getByRole('button', { name: 'Previous page', exact: true });
+      await expect(updates.getByText('Update 101', { exact: true })).toBeVisible();
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+      const updatesRegion = page.getByRole('region', { name: 'Article updates', exact: true });
+      assert.ok(await updatesRegion.evaluate(node => node.scrollWidth > node.clientWidth));
+      await updates.getByRole('button', { name: 'Delete', exact: true }).last().focus();
+      await page.keyboard.press('Tab');
+      await expect(next).toBeFocused();
+      delayNewsPage = 2;
+      await page.keyboard.press('Enter');
+      await expect.poll(() => Boolean(delayedNews)).toBe(true);
+      await expect(updates).toHaveCount(0);
+      await expect(next).toBeFocused();
+      await expect(next).toBeDisabled();
+      await page.keyboard.press('Shift+Tab');
+      await expect(previous).toBeFocused();
+      await expect(previous).toBeEnabled();
+      await page.keyboard.press('Enter');
+      await expect(updates.getByText('Update 101', { exact: true })).toBeVisible();
+      await expect(previous).toBeFocused();
+      await expect(previous).toBeDisabled();
+      await expect(previous).toBeInViewport({ ratio: 1 });
+      await sendNews(delayedNews).catch(error => assert.match(error.message, /closed|aborted|already|intercept|invalid/i));
+      await expect(pager).toContainText('Page 1');
+      await page.keyboard.press('Tab');
+      await expect(next).toBeFocused();
+      for (let number = 2; number <= 6; number++) {
+        await page.keyboard.press('Enter');
+        await expect(updates.getByText(`Update ${101 - (number - 1) * 20}`, { exact: true })).toBeVisible();
+        await expect(pager).toContainText(`Page ${number}`);
+        await expect(next).toBeFocused();
+        await expect(next).toBeInViewport({ ratio: 1 });
+      }
       await page.getByRole('row').filter({ hasText: 'Update 1' }).getByRole('button', { name: 'Edit', exact: true }).click();
       const content = page.getByLabel('Update content', { exact: true }); await content.fill('Edited oldest update');
       await page.getByLabel('Update time (UTC)', { exact: true }).fill('2026-10-12T06:07:08');
-      failNewsPage = 5; await pager.getByRole('button', { name: 'Previous page', exact: true }).click(); await expect(page.getByRole('alert').first()).toContainText('Unable to load article updates');
+      failNewsPage = 5; await previous.click(); await expect(page.getByRole('alert').first()).toContainText('Unable to load article updates');
+      await expect(previous).toBeEnabled();
       await expect(content).toHaveValue('Edited oldest update'); await page.getByRole('button', { name: 'Try again', exact: true }).click(); await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toBeEnabled();
       await page.getByRole('button', { name: 'Save changes', exact: true }).click(); await expect(page.getByRole('table', { name: 'Article updates', exact: true })).toContainText('Edited oldest update');
+      await page.setViewportSize({ width: 1280, height: 900 });
 
       await page.goto(`${base}/admin?lang=en#letter`); await page.getByLabel('Recipient', { exact: true }).fill('Reading friend'); await page.getByLabel('Sender', { exact: true }).fill('Named author');
       const letterText = '<img src=x onerror="alert(1)">\nLiteral letter content'; await page.getByLabel('Letter content', { exact: true }).fill(letterText); await page.getByRole('checkbox', { name: 'Show publicly', exact: true }).check();

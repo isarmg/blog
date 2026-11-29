@@ -15,7 +15,7 @@ import {
   Table,
   TextField,
 } from "@xcss/web/admin-ui";
-import { useAdminPage } from "../pagination";
+import { PagerControls, useAdminPage } from "../pagination";
 import { shouldConfirmCreation, type CreationRequest } from "../creation-request";
 import { isTextLengthValid } from "../text-length";
 
@@ -24,7 +24,7 @@ type UpdateCreation = CreationRequest & Readonly<{ content: string; date: string
 export function ArticleNewsEditor({ id }: { id: number }) {
   const { client, notify } = useAdminApplication();
   const path = `/api/v1/content/articles/${id}/news`;
-  const { data, loadFailure, busy, currentPage: page, setCurrentPage, reload } = useAdminPage(
+  const { data, pagination, loadFailure, busy, currentPage: page, setCurrentPage, reload } = useAdminPage(
     client,
     path,
     isNewsPage,
@@ -289,22 +289,16 @@ export function ArticleNewsEditor({ id }: { id: number }) {
       ) : (
         data && <EmptyState>{t("暂无进展", "No updates yet")}</EmptyState>
       )}
-      {(page > 1 || (data && data.total > data.size)) && (
-        <nav className="pager" aria-label={t("进展分页", "Update pages")}>
-          <Button
-            disabled={saving || page <= 1}
-            onClick={() => setCurrentPage(page - 1)}
-          >
-            {t("上一页", "Previous page")}
-          </Button>
-          <span>{t("第 {0} 页", "Page {0}", [page])}</span>
-          <Button
-            disabled={saving || !data || page * data.size >= data.total}
-            onClick={() => setCurrentPage(page + 1)}
-          >
-            {t("下一页", "Next page")}
-          </Button>
-        </nav>
+      {(page > 1 || (pagination && pagination.total > pagination.size)) && (
+        <PagerControls
+          label={t("进展分页", "Update pages")}
+          page={page}
+          summary={t("第 {0} 页", "Page {0}", [page])}
+          ready={ready}
+          previousDisabled={saving || page <= 1}
+          nextDisabled={saving || !data || page * data.size >= data.total}
+          onPage={setCurrentPage}
+        />
       )}
     </section>
   );
