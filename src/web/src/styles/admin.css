@@ -47,7 +47,23 @@
 .xcss-table.xcss-statistics-table tbody tr { display: flex; align-items: center; min-width: 0; }
 .xcss-table.xcss-statistics-table tbody :is(th,td) { display: flex; align-items: center; min-width: 0; border: 0; white-space: normal; }
 .xcss-admin-shell .image-lightbox { padding: max(var(--xcss-content-spacing),env(safe-area-inset-top,0px)) max(var(--xcss-content-spacing),env(safe-area-inset-right,0px)) max(var(--xcss-content-spacing),env(safe-area-inset-bottom,0px)) max(var(--xcss-content-spacing),env(safe-area-inset-left,0px)); background: var(--xcss-bg-page); }
-.xcss-admin-shell .image-lightbox-close { top: max(var(--xcss-content-spacing),env(safe-area-inset-top,0px)); right: max(var(--xcss-content-spacing),env(safe-area-inset-right,0px)); border: 0; border-radius: 0; }
+.xcss-admin-shell .image-lightbox[open] {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  row-gap: var(--xcss-space-2);
+}
+.xcss-admin-shell .image-lightbox-close {
+  position: static;
+  justify-self: end;
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+  color: var(--xcss-text-primary);
+  background: var(--xcss-bg-panel);
+}
 /* Authored Markdown belongs to the editor; public article typography never
    participates in its layout or colors. Shared frame/row roles provide geometry. */
 .xocs-admin-workspace .editor-markdown-preview { min-height: 6.75rem; inline-size: 100%; min-inline-size: 0; contain: inline-size; overflow: auto; }

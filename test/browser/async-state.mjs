@@ -2,18 +2,47 @@ import assert from 'node:assert/strict';
 import { chromium, firefox, expect } from './dependencies.mjs';
 import { preview } from '../tools/assets/test-preview.mjs';
 import { article, mockApi, pageOf, summary } from './browser-fixtures.mjs';
+import { expectSvgCorner, paintedSurfaceColor } from './painted-surface.mjs';
 
 const server = await preview();
 const base = server.url.href;
 const settle = page => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 const failed = route => route.fulfill({ status: 503, json: { code: 'unavailable', retryable: true } });
+const moderationPhoto = '/__test-admin-photo.svg';
 const cases = [
   ['comments', 'comment_content', { id: 42, source: 0, comment_type: 'message', user_id: null, username: null, create_time: null }],
   ['resources', 'original_name', { id: 42, path: '/media/old.png', resource_type: 'image', size: 12, status: 1, create_time: null }],
-  ['tree-hole', 'message', { id: 42, user_id: null, username: null, avatar: null, image_path: null, create_time: null }],
+  ['tree-hole', 'message', { id: 42, user_id: null, username: null, avatar: null, image_path: moderationPhoto, create_time: null }],
   ['notes', 'content', { id: 42, user_id: 1, username: 'Owner', image_path: null, is_public: 1, create_time: null }],
   ['links', 'title', { id: 42, classify: null, cover: null, url: null, introduction: null, link_type: 'favorites', status: 1, create_time: null }],
 ];
+
+async function checkModerationLightbox(page) {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const list = page.getByRole('region', { name: 'Message list', exact: true });
+  const opener = list.getByRole('button', { name: 'View message image', exact: true });
+  await list.focus();
+  await page.keyboard.press('Tab');
+  await expect(opener).toBeFocused();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'View image', exact: true });
+  const close = dialog.getByRole('button', { name: 'Close image', exact: true });
+  const photo = dialog.getByRole('img', { name: 'Enlarged image', exact: true });
+  await expect(close).toBeFocused();
+  await expect.poll(() => photo.evaluate(node => node.naturalWidth)).toBe(640);
+  await expectSvgCorner(close, 'paint');
+  await expect(close).toHaveCSS('color', 'rgb(31, 31, 31)');
+  assert.equal(await paintedSurfaceColor(close), 'rgb(242, 242, 242)');
+  const buttonBox = await close.boundingBox();
+  const photoBox = await photo.boundingBox();
+  assert.deepEqual([buttonBox.width, buttonBox.height], [44, 44]);
+  assert.ok(photoBox.y >= buttonBox.y + buttonBox.height);
+  await expect(photo).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
+  await page.setViewportSize({ width: 1280, height: 900 });
+}
 
 async function articlePaginationFocus(page) {
   const pattern = '**/api/v1/content/articles?*';
@@ -235,6 +264,10 @@ try {
         };
       });
       await mockApi(page, { authenticated: true });
+      await page.route(`**${moderationPhoto}`, route => route.fulfill({
+        contentType: 'image/svg+xml',
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="1344"><rect width="640" height="1344" fill="white"/></svg>',
+      }));
 
       for (const [kind, field, record] of cases) {
         const reads = [], pending = [];
@@ -249,6 +282,7 @@ try {
         await page.goto(`${base}admin?lang=en#${kind}`);
         await expect(page.locator('html')).toHaveAttribute('data-blog-runtime', 'react');
         await expect(page.getByRole('table')).toContainText(`Old ${kind} row`);
+        if (kind === 'tree-hole') await checkModerationLightbox(page);
         if (kind === 'notes') await page.getByLabel('Note content', { exact: true }).fill('Unsaved note');
         await page.getByRole('button', { name: 'Next page', exact: true }).click();
         await expect.poll(() => pending.length).toBe(1);
