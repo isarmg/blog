@@ -285,6 +285,8 @@ export function ArticleEditor({ id }: { id?: number }) {
       }
     }
   }
+  const accessPasswordIssue = !article.view_status
+    && articlePasswordError(article.password, hasExistingPassword);
   return (
     <section className="xcss-content-stack">
       <PageHeader>
@@ -479,54 +481,6 @@ export function ArticleEditor({ id }: { id?: number }) {
                     void upload(file, "attachment");
                   }}
                 />
-                {!article.view_status && (
-                  <div>
-                    <FormField
-                      label={t("文章访问密码", "Article access password")}
-                    >
-                      <TextField
-                        type="password"
-                        aria-describedby={
-                          articlePasswordError(
-                            article.password,
-                            hasExistingPassword,
-                          )
-                            ? "xocs-article-password-error"
-                            : undefined
-                        }
-                        aria-invalid={
-                          !!articlePasswordError(
-                            article.password,
-                            hasExistingPassword,
-                          ) || undefined
-                        }
-                        placeholder={
-                          hasExistingPassword
-                            ? t(
-                                "留空则保留原密码",
-                                "Leave empty to keep the current password",
-                              )
-                            : t("至少 12 字节", "At least 12 bytes")
-                        }
-                        value={article.password || ""}
-                        onChange={(event) =>
-                          change("password", event.target.value || null)
-                        }
-                      />
-                    </FormField>
-                    {articlePasswordError(
-                      article.password,
-                      hasExistingPassword,
-                    ) && (
-                      <p id="xocs-article-password-error" role="alert">
-                        {articlePasswordError(
-                          article.password,
-                          hasExistingPassword,
-                        )}
-                      </p>
-                    )}
-                  </div>
-                )}
               </div>
               <div className="check-row">
                 <label>
@@ -565,20 +519,48 @@ export function ArticleEditor({ id }: { id?: number }) {
                 </label>
               </div>
               {!article.view_status && (
-                <FormField label={t("密码提示", "Password hint")}>
-                  <TextField
-                    value={article.tips || ""}
-                    onChange={(event) =>
-                      change("tips", event.target.value || null)
-                    }
-                  />
-                  <span className="xocs-field-help">
-                    {t(
-                      "显示在文章访问密码输入页。",
-                      "Displayed on the article access password screen.",
+                <div className="form-grid">
+                  <div>
+                    <FormField label={t("文章访问密码", "Article access password")}>
+                      <TextField
+                        type="password"
+                        aria-describedby={accessPasswordIssue ? "xocs-article-password-error" : undefined}
+                        aria-invalid={!!accessPasswordIssue || undefined}
+                        placeholder={
+                          hasExistingPassword
+                            ? t(
+                                "留空则保留原密码",
+                                "Leave empty to keep the current password",
+                              )
+                            : t("至少 12 字节", "At least 12 bytes")
+                        }
+                        value={article.password || ""}
+                        onChange={(event) =>
+                          change("password", event.target.value || null)
+                        }
+                      />
+                    </FormField>
+                    {accessPasswordIssue && (
+                      <p id="xocs-article-password-error" role="alert">
+                        {accessPasswordIssue}
+                      </p>
                     )}
-                  </span>
-                </FormField>
+                  </div>
+                  <FormField label={t("密码提示", "Password hint")}>
+                    <TextField
+                      value={article.tips || ""}
+                      onChange={(event) =>
+                        change("tips", event.target.value || null)
+                      }
+                    />
+                    <span className="xocs-field-help">
+                      {t(
+                        "显示在文章访问密码输入页。",
+                        "Displayed on the article access password screen.",
+                      )}
+                    </span>
+                  </FormField>
+                </div>
               )}
               <div className="xcss-actions">
                 <Button
