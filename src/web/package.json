@@ -13,7 +13,7 @@
     "check": "tsc --noEmit",
     "test:unit": "node --test ../../test/browser/browser-fixtures.test.mjs",
     "test:browser": "npm run test:browser:admin && npm run test:browser:public",
-    "test:browser:admin": "node ../../test/browser/language.mjs && node ../../test/browser/configured-media.mjs && node ../../test/browser/article-video.mjs && node ../../test/browser/editor-preview.mjs && node ../../test/browser/management.mjs",
+    "test:browser:admin": "node ../../test/browser/language.mjs && node ../../test/browser/configured-media.mjs && node ../../test/browser/article-video.mjs && node ../../test/browser/editor-preview.mjs && node ../../test/browser/management.mjs && node ../../test/browser/async-state.mjs",
     "test:browser:public": "node ../../test/browser/react-runtime.mjs && node ../../test/browser/pending-comment-binding.mjs && node ../../test/browser/transport-lifecycle.mjs && node ../../test/browser/startup-failure.mjs && node ../../test/browser/public-recovery.mjs"
   },
   "devDependencies": {
