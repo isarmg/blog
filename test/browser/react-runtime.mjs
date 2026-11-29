@@ -11,11 +11,13 @@ async function verifyArticleCardCorners(card) {
   const paint = await card.evaluate(element => {
     const contour = getComputedStyle(element);
     const outline = getComputedStyle(element, '::after');
-    return { mask: contour.maskImage, border: contour.borderImageSource, outline: outline.clipPath, color: outline.backgroundColor };
+    return { clip: contour.clipPath, mask: contour.maskImage, border: contour.borderImageSource,
+      outline: outline.clipPath, color: outline.backgroundColor };
   });
   assert.equal(paint.mask, 'none');
   assert.equal(paint.border, 'none');
-  assert.match(paint.outline, /^path\(evenodd, "M.+Z\s*M.+Z"\)$/i);
+  const outside = paint.outline.match(/^path\(evenodd, "(M[^Z]+Z)\s*M.+Z"\)$/i)?.[1];
+  assert.equal(`path("${outside}")`, paint.clip, 'The white outline uses the full G3 contour');
   assert.notEqual(paint.color, 'rgba(0, 0, 0, 0)');
 
   await card.scrollIntoViewIfNeeded();
@@ -27,24 +29,40 @@ async function verifyArticleCardCorners(card) {
   assert.deepEqual(hit, [false, false, true], 'The right corners and the card use the same clipping path');
 }
 
-async function verifyArticleCardPaint(browser) {
+async function verifyArticleCardPaint(browser, cover = null) {
   const page = await browser.newPage({
     locale: 'zh-CN', viewport: { width: 389, height: 800 }, deviceScaleFactor: 2, reducedMotion: 'reduce',
   });
   try {
     await mockApi(page, { authenticated: false });
+    if (cover) {
+      await page.route(`**${cover}`, route => route.fulfill({ contentType: 'image/svg+xml',
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="100%" height="100%" fill="#30596a"/></svg>' }));
+      await page.route('**/api/v1/articles?*', route =>
+        route.fulfill({ json: pageOf([{ ...summary, article_cover: cover }], new URL(route.request().url())) }));
+    }
     await page.goto(`${base}/?lang=zh-CN`);
     const card = page.locator('.article-card').first();
     await expect(card).toBeVisible();
+    await verifyArticleCardCorners(card);
     await page.evaluate(() => document.fonts.ready);
     await card.evaluate(element => window.scrollBy(0, element.getBoundingClientRect().top - 110));
+    if (cover) {
+      await card.locator('img').evaluate(image => image.decode());
+      await card.hover();
+    }
     const { right, top, bottom } = await card.evaluate(element => element.getBoundingClientRect().toJSON());
     const clip = { x: Math.floor(right) - 28, y: Math.floor(top) - 4, width: 32, height: Math.ceil(bottom - top) + 9 };
     // Keep the card's actual edge color and make it distinguishable from all adjacent surfaces.
-    const style = `.public-site.original-public { background: #385064; --haze-panel: #456074; --haze-banner: #54778b; }
-      .public-header { visibility: hidden; }`;
-    const visible = await page.screenshot({ clip, style });
-    const backdrop = await page.screenshot({ clip, style: `${style} .article-card { visibility: hidden; }` });
+    await page.addStyleTag({ content: `.public-site.original-public {
+      background: #385064; --haze-panel: #456074; --haze-banner: #54778b;
+    } .public-header { visibility: hidden; }` });
+    const settlePaint = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await settlePaint();
+    const visible = await page.screenshot({ clip });
+    await card.evaluate(element => { element.style.visibility = 'hidden'; });
+    await settlePaint();
+    const backdrop = await page.screenshot({ clip });
     const pixels = await page.evaluate(async ({ visible, backdrop, clip, right, top, bottom }) => {
       async function decode(base64) {
         const png = Uint8Array.from(atob(base64), character => character.charCodeAt(0));
@@ -527,6 +545,7 @@ try {
 
       await verifyHomeSections(page);
       await verifyArticleCardPaint(browser);
+      await verifyArticleCardPaint(browser, '/__test-media/contour-cover.svg');
       await verifyStaticArticleTitles(browser);
       const homeHeading = page.getByRole('heading', { level: 1 });
       await expect(homeHeading).toHaveText('Believe in the power of stories');
