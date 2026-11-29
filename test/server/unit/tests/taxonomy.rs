@@ -46,6 +46,21 @@ async fn used_label_cannot_move_but_can_be_renamed_and_unused_label_can_move() {
             .unwrap()
             .contains("不能更改分类")
     );
+    for (label_id, expected) in [
+        (999, StatusCode::NOT_FOUND),
+        (1, StatusCode::CONFLICT),
+        (2, StatusCode::BAD_REQUEST),
+    ] {
+        let response = admin(
+            &app,
+            &session,
+            "PUT",
+            &format!("/api/v1/content/labels/{label_id}"),
+            serde_json::json!({"sort_id":999,"name":"Missing destination","description":null}),
+        )
+        .await;
+        assert_eq!(response.status(), expected);
+    }
     let renamed = admin(
         &app,
         &session,
@@ -56,6 +71,8 @@ async fn used_label_cannot_move_but_can_be_renamed_and_unused_label_can_move() {
     .await;
     assert_eq!(renamed.status(), StatusCode::OK);
     assert_eq!(body_json(renamed).await["label_name"], "Renamed");
+    sqlx::query("INSERT INTO article(user_id,sort_id,label_id,article_title,article_content,deleted) VALUES(1,1,2,'Deleted','Body',1)")
+        .execute(&pool).await.unwrap();
     let unused = admin(
         &app,
         &session,
@@ -66,7 +83,7 @@ async fn used_label_cannot_move_but_can_be_renamed_and_unused_label_can_move() {
     .await;
     assert_eq!(unused.status(), StatusCode::OK);
     assert_eq!(body_json(unused).await["sort_id"], 2);
-    let stored: (i64, i64) = sqlx::query_as("SELECT sort_id,label_id FROM article")
+    let stored: (i64, i64) = sqlx::query_as("SELECT sort_id,label_id FROM article WHERE deleted=0")
         .fetch_one(&pool)
         .await
         .unwrap();

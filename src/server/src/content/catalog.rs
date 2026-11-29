@@ -205,24 +205,21 @@ pub(super) async fn update_label(
         return Err(invalid("标签名称无效"));
     }
     let mut transaction = crate::content::begin_mutation(&state.pool, &identity).await?;
-    let previous: i64 = sqlx::query_scalar("SELECT sort_id FROM label WHERE id=?")
-        .bind(id)
-        .fetch_optional(&mut *transaction)
-        .await?
-        .ok_or_else(absent)?;
-    if previous != input.sort_id {
-        let used: bool = sqlx::query_scalar(
-            "SELECT EXISTS(SELECT 1 FROM article WHERE label_id=? AND deleted=0)",
-        )
-        .bind(id)
-        .fetch_one(&mut *transaction)
-        .await?;
-        if used {
-            return Err(AppError::Public(
-                HttpStatus::Conflict,
-                "标签仍被文章使用，不能更改分类；请先修改文章的分类和标签",
-            ));
-        }
+    let move_blocked: bool = sqlx::query_scalar(
+        "SELECT CASE WHEN sort_id=?2 THEN 0
+         ELSE EXISTS(SELECT 1 FROM article WHERE label_id=?1 AND deleted=0) END
+         FROM label WHERE id=?1",
+    )
+    .bind(id)
+    .bind(input.sort_id)
+    .fetch_optional(&mut *transaction)
+    .await?
+    .ok_or_else(absent)?;
+    if move_blocked {
+        return Err(AppError::Public(
+            HttpStatus::Conflict,
+            "标签仍被文章使用，不能更改分类；请先修改文章的分类和标签",
+        ));
     }
     let label = sqlx::query_as(
         "UPDATE label SET sort_id=?1,label_name=?2,label_description=?3 WHERE id=?4
