@@ -14,6 +14,7 @@ import {
   TextField,
 } from "@xcss/web/admin-ui";
 import { FilePicker } from "../media/FilePicker";
+import { isTextLengthValid } from "../text-length";
 
 type SiteMediaFieldKey = SiteMediaKey | "background_image" | "avatar";
 
@@ -84,10 +85,7 @@ export function SiteSettingsPage() {
   async function save(event: FormEvent) {
     event.preventDefault();
     if (!site || savePending.current || uploadPending.current) return;
-    if (
-      !site.author_name.trim() ||
-      Array.from(site.author_name.trim()).length > 100
-    ) {
+    if (!isTextLengthValid(site.author_name, 100)) {
       setFailure(
         t(
           "站长显示名须为 1–100 个字符",

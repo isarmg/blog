@@ -3,6 +3,7 @@ import { publicErrorMessage } from "../../api/client";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useAdminApplication } from "@xcss/web/admin-shell";
+import { isTextLengthValid } from "../text-length";
 import {
   Button,
   ErrorState,
@@ -64,18 +65,10 @@ export function LetterPage() {
   async function save(event: FormEvent) {
     event.preventDefault();
     if (!original || pending.current) return;
-    const counts = [
-      Array.from(form.recipient.trim()).length,
-      Array.from(form.sender.trim()).length,
-      Array.from(form.content.trim()).length,
-    ];
     if (
-      counts[0] < 1 ||
-      counts[0] > 100 ||
-      counts[1] < 1 ||
-      counts[1] > 100 ||
-      counts[2] < 1 ||
-      counts[2] > 16384
+      !isTextLengthValid(form.recipient, 100) ||
+      !isTextLengthValid(form.sender, 100) ||
+      !isTextLengthValid(form.content, 16_384)
     ) {
       setFailure(
         t(

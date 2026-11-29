@@ -18,6 +18,7 @@ import { FilePicker } from "../media/FilePicker";
 import { ImageLightbox, safeImageUrl } from "../../shared/MediaPreview";
 import { uploadFilename } from "../media/upload-filename";
 import { AdminPager, useAdminPage } from "../pagination";
+import { isTextLengthValid } from "../text-length";
 
 export function NotesPage() {
   const { client, notify } = useAdminApplication();
@@ -141,7 +142,7 @@ export function NotesPage() {
   async function save(event: FormEvent) {
     event.preventDefault();
     if (savePending.current || uploadPending.current) return;
-    if (!draft.trim() || Array.from(draft.trim()).length > 1024) {
+    if (!isTextLengthValid(draft, 1024)) {
       setFailure(
         t(
           "随笔正文须为 1–1024 个字符",

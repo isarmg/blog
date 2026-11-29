@@ -68,8 +68,20 @@ try {
       });
 
       await page.goto(`${base}/admin?lang=en#site`);
-      await page.getByLabel('Site owner display name', { exact: true }).fill('Named author');
-      await page.getByRole('button', { name: 'Save settings', exact: true }).click(); await expect(page.getByText('Site settings saved', { exact: true })).toBeVisible(); assert.equal(author, 'Named author');
+      const authorName = page.getByLabel('Site owner display name', { exact: true });
+      const saveSettings = page.getByRole('button', { name: 'Save settings', exact: true });
+      for (const invalid of ['   ', '😀'.repeat(99) + 'ab']) {
+        await authorName.fill(invalid);
+        await saveSettings.click();
+        await expect(page.getByRole('alert')).toContainText('must contain 1–100 characters');
+        await expect(authorName).toHaveValue(invalid);
+        assert.equal(mutations.length, 0);
+      }
+      const fullLengthName = '😀'.repeat(100);
+      await authorName.fill(fullLengthName);
+      await saveSettings.click();
+      await expect(page.getByText('Site settings saved', { exact: true })).toBeVisible();
+      assert.equal(author, fullLengthName);
       assert.equal(mutations.some(item => item.path.startsWith('/api/v1/platform/administrators')), false);
       await page.goto(`${base}/admin?lang=en#notes`);
       let noteRow = page.getByRole('row').filter({ hasText: 'Existing note' }); await noteRow.getByRole('button', { name: 'Edit', exact: true }).click();

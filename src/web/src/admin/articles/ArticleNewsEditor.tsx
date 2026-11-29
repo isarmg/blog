@@ -16,6 +16,7 @@ import {
   TextField,
 } from "@xcss/web/admin-ui";
 import { useAdminPage } from "../pagination";
+import { isTextLengthValid } from "../text-length";
 
 export function ArticleNewsEditor({ id }: { id: number }) {
   const { client, notify } = useAdminApplication();
@@ -78,7 +79,7 @@ export function ArticleNewsEditor({ id }: { id: number }) {
   async function publish(event: React.FormEvent) {
     event.preventDefault();
     if (!ready || savePending.current) return;
-    if (!content.trim() || Array.from(content.trim()).length > 1024) {
+    if (!isTextLengthValid(content, 1024)) {
       setFailure(
         t(
           "进展正文须为 1–1024 个字符",
