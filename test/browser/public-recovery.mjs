@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { chromium, firefox, expect } from './dependencies.mjs';
 import { preview } from '../tools/assets/test-preview.mjs';
-import { article, mockApi, pageOf, site, summary, waitForApplication } from './browser-fixtures.mjs';
+import { article, fixtureImage, mockApi, pageOf, site, summary, waitForApplication } from './browser-fixtures.mjs';
 
 const server = await preview();
 const base = server.url.origin;
@@ -400,11 +400,12 @@ async function initialPhotoCollection(browser) {
 
 async function lovePhotoRecovery(browser) {
   const page = await browser.newPage({ locale: 'en', viewport: { width: 1280, height: 900 } });
+  const album = 'GoldenHourAroundTheAlpineValleys';
   let failClasses, failPhotos, classReads, shortPage = false;
   const photoReads = [];
   const photo = id => ({
-    id, title: `Photo ${id}`, classify: 'Memories',
-    cover: null, url: null, introduction: null, link_type: 'lovePhoto', create_time: null,
+    id, title: `Photo ${id}`, classify: album,
+    cover: id === 24 ? fixtureImage : null, url: null, introduction: null, link_type: 'lovePhoto', create_time: null,
   });
   let photos = Array.from({ length: 13 }, (_, index) => photo(index + 1));
   await mockApi(page, { authenticated: false });
@@ -412,7 +413,7 @@ async function lovePhotoRecovery(browser) {
     classReads++;
     return failClasses
       ? route.fulfill({ status: 409, json: { code: 'conflict', retryable: false } })
-      : route.fulfill({ json: [{ classify: 'Memories', count: photos.length }] });
+      : route.fulfill({ json: [{ classify: album, count: photos.length }] });
   });
   await page.route('**/api/v1/links/page?kind=lovePhoto&*', route => {
     const url = new URL(route.request().url());
@@ -423,7 +424,7 @@ async function lovePhotoRecovery(browser) {
   });
   const alert = page.getByRole('alert');
   const gallery = page.locator('.travel-photo-card');
-  const category = page.getByRole('button', { name: 'Memories 13', exact: true });
+  const category = page.getByRole('button', { name: `${album} 13`, exact: true });
   const more = page.getByRole('button', { name: 'Load more photos', exact: true });
   try {
     for (const [classFailure, photoFailure] of [[true, false], [false, true], [true, true]]) {
@@ -454,7 +455,7 @@ async function lovePhotoRecovery(browser) {
     photoReads.length = 0;
     await page.goto(`${base}/love?lang=en`);
     await expect(gallery).toHaveCount(12);
-    const largerCategory = page.getByRole('button', { name: 'Memories 23', exact: true });
+    const largerCategory = page.getByRole('button', { name: `${album} 23`, exact: true });
     await expect(largerCategory).toBeVisible();
     // A newly published first photo shifts the offset and repeats Photo 12 on page 2.
     photos.unshift(photo(24));
@@ -471,6 +472,40 @@ async function lovePhotoRecovery(browser) {
     await expect(page.locator('#love-panel')).toHaveAttribute('aria-busy', 'false');
     await expect(more).toHaveCount(0);
     assert.deepEqual(photoReads, [1, 2], 'An empty category page ends browsing even with a stale larger total');
+
+    await page.setViewportSize({ width: 320, height: 700 });
+    const filter = page.getByRole('button', { name: new RegExp(`^${album} `) });
+    const heading = page.getByRole('heading', { name: album, exact: true });
+    const image = gallery.first();
+    const outline = () => filter.evaluate(node => getComputedStyle(node).outlineColor);
+    for (const dark of [false, true]) {
+      if (dark) {
+        await page.evaluate(() => localStorage.setItem('xocs-theme', 'dark'));
+        await page.reload();
+        await expect(page.locator('.original-public')).toHaveClass(/theme-dark/);
+      }
+      await filter.click();
+      await expect(filter).toHaveAttribute('aria-pressed', 'true');
+      await expect.poll(() => heading.evaluate(node => {
+        const { left, right } = node.getBoundingClientRect();
+        return left >= 0 && right <= innerWidth && document.documentElement.scrollWidth <= innerWidth;
+      }), { message: 'The selected album heading stays within the viewport' }).toBe(true);
+      const selectedOutline = await outline();
+      await page.keyboard.press('Tab');
+      await expect(image).toBeFocused();
+      await page.keyboard.press('Shift+Tab');
+      await expect(filter).toBeFocused();
+      assert.ok(await filter.evaluate(node => node.matches(':focus-visible')));
+      assert.notEqual(await outline(), selectedOutline, 'Keyboard focus differs from selection');
+
+      await page.keyboard.press('Tab');
+      await expect(image).toHaveAttribute('data-xcss-server-corner-state', 'paint');
+      await expect(image.locator('.travel-photo-image')).toHaveAttribute('data-xcss-server-corner-state', 'clip');
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('button', { name: 'Close image', exact: true })).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(image).toBeFocused();
+    }
   } finally { await page.close(); }
 }
 
@@ -519,7 +554,8 @@ async function toolboxGroups(browser) {
     await expect(page.getByText('favorites 1', { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: /^Music\b/ }).click();
-    await expect(page.getByRole('button', { name: 'funny 2 constructor', exact: true })).toBeVisible();
+    const nextTrack = page.getByRole('button', { name: 'funny 2 constructor', exact: true });
+    await expect(nextTrack).toBeVisible();
     await expect(page.locator('.music-layout h2').first()).toHaveText(longTitle);
     const player = page.locator('audio');
     await expect(player).toHaveAttribute('src', `${base}${audioPath}`);
@@ -527,6 +563,13 @@ async function toolboxGroups(browser) {
     const playerBox = await player.boundingBox();
     assert.ok(playerBox && playerBox.x >= 0 && playerBox.x + playerBox.width <= 320,
       'The audio player fits within the viewport');
+    await page.getByRole('button', { name: 'Switch to dark mode', exact: true }).press('Enter');
+    await nextTrack.press('Enter');
+    await expect(nextTrack).toBeFocused();
+    await expect(page.locator('.music-layout h2').first()).toHaveText('funny 2');
+    await expect(nextTrack).toHaveCSS('background-color', 'rgb(24, 38, 48)');
+    await expect(nextTrack).toHaveCSS('color', 'rgb(145, 221, 204)');
+    await expect(nextTrack.locator('small')).toHaveCSS('color', 'rgb(182, 201, 206)');
     await expect(groups).toHaveCount(0);
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
@@ -708,14 +751,17 @@ async function publicModals(browser) {
 
     const recipient = 'InternationalCorrespondenceConference'.repeat(3).slice(0, 100);
     const sender = 'IntercontinentalAuthor';
-    const content = 'Keep this letter.';
+    const content = Array.from({ length: 18 }, (_, index) => (
+      `${index + 1}. Keep this letter and read it from the beginning before the closing signature.`
+    )).join('\n\n');
     await page.route('**/api/v1/letter', route => route.fulfill({ json: { recipient, sender, content } }));
     await page.goto(`${base}/letter?lang=en`);
-    await page.evaluate(() => document.fonts.ready);
     const envelope = page.getByRole('button', { name: 'Open letter', exact: true });
     const closeLetter = page.getByRole('button', { name: 'Close letter', exact: true });
     const front = page.locator('.letter-envelope-front');
     const paper = page.locator('.letter-paper');
+    const paperHeading = paper.getByRole('heading');
+    const paperContent = paper.locator('.letter-content');
     const letterFits = surface => surface.evaluate(node => {
       const box = node.getBoundingClientRect();
       return box.left >= 0 && box.right <= innerWidth &&
@@ -728,16 +774,24 @@ async function publicModals(browser) {
         });
     });
     await expect(front).toHaveCSS('border-image-source', /blob:/);
+    await page.evaluate(() => document.fonts.ready);
     await expect(front.locator('span')).toHaveText(`To ${recipient}`);
     await expect.poll(() => letterFits(front)).toBe(true);
+    const closedHeight = await front.evaluate(node => node.offsetHeight);
+    assert.ok(closedHeight < 640, 'A long letter does not stretch the closed envelope');
     await envelope.press('Enter');
-    await expect(closeLetter).toBeFocused();
-    await expect(closeLetter).toBeInViewport();
+    await expect(paperHeading).toBeFocused();
+    await expect(paperHeading).toBeInViewport({ ratio: 1 });
     await expect(paper).toHaveCSS('border-image-source', /blob:/);
-    await expect(paper.getByRole('heading')).toHaveText(`To ${recipient}`);
-    await expect(paper.locator('.letter-content')).toHaveText(content);
+    await expect(paperHeading).toHaveText(`To ${recipient}`);
+    await expect(paperContent).toHaveText(content);
+    await expect(paperContent).toBeInViewport();
     await expect(paper.locator('strong')).toHaveText(sender);
     await expect.poll(() => letterFits(paper)).toBe(true);
+    assert.ok(await paper.evaluate(node => node.offsetHeight) > closedHeight * 2, 'The open letter expands to fit its text');
+    await page.keyboard.press('Tab');
+    await expect(closeLetter).toBeFocused();
+    await expect(closeLetter).toBeInViewport();
     await closeLetter.press('Enter');
     await expect(envelope).toBeFocused();
     await expect(envelope).toBeInViewport();

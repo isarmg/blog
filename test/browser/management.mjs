@@ -221,7 +221,9 @@ try {
       failLetterRead = true; await page.goto(`${base}/letter?lang=en`); await expect(page.getByRole('alert')).toContainText('The service is temporarily unavailable');
       await expect(page.getByRole('button', { name: 'Open letter', exact: true })).toHaveCount(0); await expect(page.locator('body')).not.toContainText('SECRET');
       await page.getByRole('button', { name: 'Try again', exact: true }).click(); await page.getByRole('button', { name: 'Open letter', exact: true }).click();
-      await expect(page.locator('.letter-content')).toHaveText(letterText); await expect(page.locator('.letter-paper img, .letter-paper script')).toHaveCount(0); await expect(page.getByRole('button', { name: 'Close letter', exact: true })).toBeFocused();
+      await expect(page.locator('.letter-content')).toHaveText(letterText);
+      await expect(page.locator('.letter-paper img, .letter-paper script')).toHaveCount(0);
+      await expect(page.getByRole('heading', { name: 'To Reading friend', exact: true })).toBeFocused();
       await page.getByRole('button', { name: 'Close letter', exact: true }).click(); await expect(page.getByRole('button', { name: 'Open letter', exact: true })).toBeFocused();
       await page.goto(`${base}/admin?lang=en#letter`); await page.getByRole('checkbox', { name: 'Show publicly', exact: true }).uncheck(); await page.getByRole('button', { name: 'Save letter', exact: true }).click(); await expect(page.getByText('Letter saved', { exact: true })).toBeVisible(); assert.equal(letter.is_public, false);
       await page.goto(`${base}/letter?lang=en`); await expect(page.getByRole('heading', { name: 'No letter is published yet', exact: true })).toBeVisible(); await expect(page.getByRole('button', { name: 'Open letter', exact: true })).toHaveCount(0);

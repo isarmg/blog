@@ -252,23 +252,29 @@
 .original-public .article-news li:before{content:'';position:absolute;left:-29px;top:5px;width:10px;height:10px;border-radius:50%;background:#65b8a6}
 .original-public .article-news time{color:#568c83;font-size:.82rem}
 .original-public .article-news li p{margin:7px 0;white-space:pre-wrap}
-.original-public .letter-page{position:relative;display:grid;place-items:center;min-height:calc(100vh - 145px);padding:100px 20px 70px;overflow:hidden;background:radial-gradient(circle at 15% 20%,#ffe8e9 0,transparent 29%),radial-gradient(circle at 85% 80%,#fbe4e2 0,transparent 25%),#fbf8f7;color:#837362}
+.original-public .letter-page{position:relative;display:grid;place-items:center;min-height:calc(100vh - 145px);padding:100px 20px 70px;overflow:clip;background:radial-gradient(circle at 15% 20%,#ffe8e9 0,transparent 29%),radial-gradient(circle at 85% 80%,#fbe4e2 0,transparent 25%),#fbf8f7;color:#837362}
 .original-public .letter-sakura{position:absolute;top:20%;left:9%;right:9%;font-size:clamp(2rem,7vw,5rem);letter-spacing:1.5em;color:#edabb7;opacity:.5;pointer-events:none}
 .original-public .letter-envelope {
-  position: relative; display: grid; width: min(600px, 100%); min-height: 350px;
+  position: relative; display: grid; width: min(600px, 100%);
   perspective: 800px; overflow-wrap: anywhere;
 }
-.original-public :is(.letter-envelope-front, .letter-paper) { grid-area: 1 / 1; }
+.original-public :is(.letter-envelope-front, .letter-paper) { grid-area: 1 / 1; min-height: 350px; }
 .original-public .letter-envelope-front {
-  position: relative; z-index: 2; display: grid; place-content: center; gap: 65px; padding: 16px 8px; text-align: center;
+  position: relative; z-index: 2; display: grid; align-self: start; place-content: center;
+  gap: clamp(24px, 10vw, 65px); padding: 16px 8px; text-align: center;
   background: linear-gradient(32deg, transparent 49.5%, var(--letter-fold, #dfc9bf) 50%, transparent 50.5%),
     linear-gradient(-32deg, transparent 49.5%, var(--letter-fold, #dfc9bf) 50%, transparent 50.5%),
     var(--letter-envelope-fill, linear-gradient(150deg, #f5e5dc, #fdf5ed));
   border: 1px solid #e9d8d0; box-shadow: 0 20px 45px #795d5430; transition: transform .55s, opacity .35s;
 }
-.original-public .letter-envelope-front span{font-size:2.3rem;letter-spacing:.08em}
+.original-public .letter-envelope-front span { font-size: clamp(1.25rem, 7vw, 2.3rem); letter-spacing: .08em; }
 .original-public .letter-envelope button{position:relative;justify-self:center;border:0;background:none;color:#a4666c;text-decoration:underline;cursor:pointer;font:inherit}
-.original-public .letter-paper{display:grid;gap:20px;align-content:center;min-height:350px;padding:45px 50px;background:#fffdf9;box-shadow:0 20px 45px #795d5430;opacity:0;transform:translateY(30px);transition:transform .55s,opacity .55s}
+.original-public .letter-paper {
+  display: grid; gap: 20px; align-content: center; padding: 45px clamp(20px, 8vw, 50px);
+  background: #fffdf9; box-shadow: 0 20px 45px #795d5430;
+  opacity: 0; transform: translateY(30px); transition: transform .55s, opacity .55s;
+}
+.original-public .letter-envelope:not(.opened) .letter-paper { contain: size paint; }
 .original-public .letter-paper p{line-height:2;margin:0}.original-public .letter-paper strong{justify-self:end}
 .original-public .letter-envelope.opened .letter-envelope-front{transform:rotateX(-100deg);opacity:0;pointer-events:none}
 .original-public .letter-envelope.opened .letter-paper{opacity:1;transform:translateY(0)}
