@@ -9,12 +9,13 @@ const base = server.url.href;
 const settle = page => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 const failed = route => route.fulfill({ status: 503, json: { code: 'unavailable', retryable: true } });
 const moderationPhoto = '/__test-admin-photo.svg';
+const noteAuthor = 'W'.repeat(100);
 const linkRecord = { id: 42, classify: null, cover: null, url: null, introduction: null, link_type: 'favorites', status: 1, create_time: null };
 const cases = [
   ['comments', 'comment_content', { id: 42, source: 0, comment_type: 'message', user_id: null, username: null, create_time: null }],
   ['resources', 'original_name', { id: 42, path: '/media/old.png', resource_type: 'image', size: 12, status: 1, create_time: null }],
   ['tree-hole', 'message', { id: 42, user_id: null, username: null, avatar: null, image_path: moderationPhoto, create_time: null }],
-  ['notes', 'content', { id: 42, user_id: 1, username: 'Owner', image_path: null, is_public: 1, create_time: null }],
+  ['notes', 'content', { id: 42, user_id: 1, username: noteAuthor, image_path: null, is_public: 1, create_time: null }],
   ['links', 'title', linkRecord],
 ];
 
@@ -42,6 +43,24 @@ async function checkModerationLightbox(page) {
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(opener).toBeFocused();
+  await page.setViewportSize({ width: 1280, height: 900 });
+}
+
+async function checkNoteAuthorLayout(page) {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const list = page.getByRole('table', { name: 'Note list', exact: true });
+  const bounds = await list.getByRole('cell', { name: noteAuthor, exact: true }).evaluate(cell => {
+    const range = document.createRange();
+    range.selectNodeContents(cell.firstElementChild ?? cell);
+    const lines = [...range.getClientRects()];
+    range.selectNodeContents(cell.nextElementSibling);
+    return {
+      lines: lines.length, authorRight: Math.max(...lines.map(line => line.right)),
+      noteLeft: range.getBoundingClientRect().left, listRight: cell.closest('.xcss-table-scroll').getBoundingClientRect().right,
+    };
+  });
+  assert.ok(bounds.lines > 1 && bounds.authorRight <= bounds.listRight, 'The long author is readable before scrolling');
+  assert.ok(bounds.noteLeft < bounds.listRight, 'The note starts in the initial table viewport');
   await page.setViewportSize({ width: 1280, height: 900 });
 }
 
@@ -311,7 +330,10 @@ try {
         await expect(page.locator('html')).toHaveAttribute('data-blog-runtime', 'react');
         await expect(page.getByRole('table')).toContainText(`Old ${kind} row`);
         if (kind === 'tree-hole') await checkModerationLightbox(page);
-        if (kind === 'notes') await page.getByLabel('Note content', { exact: true }).fill('Unsaved note');
+        if (kind === 'notes') {
+          await checkNoteAuthorLayout(page);
+          await page.getByLabel('Note content', { exact: true }).fill('Unsaved note');
+        }
         await page.getByRole('button', { name: 'Next page', exact: true }).click();
         await expect.poll(() => pending.length).toBe(1);
         await expect(page.getByRole('table')).toHaveCount(0);

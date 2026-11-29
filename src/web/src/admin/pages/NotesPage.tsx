@@ -422,7 +422,11 @@ export function NotesPage() {
           <tbody>
             {data.items.map((item) => (
               <tr key={item.id}>
-                <td>{item.username || t("站长", "Site owner")}</td>
+                <td>
+                  <span className="xocs-note-author">
+                    {item.username || t("站长", "Site owner")}
+                  </span>
+                </td>
                 <td className="comment-cell">{item.content}</td>
                 <td>
                   {safeImageUrl(item.image_path) && (
