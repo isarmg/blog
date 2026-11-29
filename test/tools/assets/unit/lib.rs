@@ -25,6 +25,35 @@ fn compiled_builder_binds_every_source_file() -> Result<()> {
 }
 
 #[test]
+fn existing_distribution_requires_provenance_and_still_checks_each_file() -> Result<()> {
+    let fixture = tempfile::tempdir()?;
+    let dist = fixture.path().join("dist");
+    validate_generated(&dist)?;
+    fs::create_dir(&dist)?;
+    validate_generated(&dist)?;
+
+    // A directory with only a skipped entry is still nonempty.
+    fs::create_dir(dist.join(".git"))?;
+    assert!(matches!(
+        validate_generated(&dist),
+        Err(PublishError::MissingProvenance(path)) if path == dist
+    ));
+
+    fs::create_dir(dist.join("assets"))?;
+    fs::write(dist.join("assets/blog-assets.json"), "{}")?;
+    validate_generated(&dist)?;
+
+    let oversized = dist.join("oversized");
+    fs::File::create(&oversized)?.set_len(inventory::MAX_FILE + 1)?;
+    assert!(matches!(
+        validate_generated(&dist),
+        Err(PublishError::Source(inventory::InventoryError::Read { path, .. }))
+            if path == oversized
+    ));
+    Ok(())
+}
+
+#[test]
 fn failed_publish_preserves_previous_distribution() -> Result<()> {
     let dir = tempfile::tempdir()?;
     for name in ["dist", "backups"] {

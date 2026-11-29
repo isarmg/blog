@@ -9,7 +9,7 @@ pub mod server_build;
 mod source_inputs;
 
 type Result<T> = std::result::Result<T, BuildError>;
-use serde_json::{Value, json};
+use serde_json::json;
 use std::{
     env, fs,
     path::{Path, PathBuf},
@@ -327,7 +327,19 @@ fn validate_generated(directory: &Path) -> std::result::Result<(), PublishError>
     if !metadata.is_dir() {
         return Err(PublishError::InvalidDirectory);
     }
-    let files = inventory::files(directory)?;
+    let mut has_provenance = false;
+    for path in inventory::walk(directory)? {
+        let name = inventory::relative(
+            path.strip_prefix(directory)
+                .expect("invariant: walked source remains under its root"),
+        )?;
+        // Validate previous output with the same bounded, identity-checked read.
+        drop(inventory::read(&path)?);
+        has_provenance |= matches!(
+            name.as_str(),
+            "blog-assets.json" | "assets/blog-assets.json"
+        );
+    }
     let first = fs::read_dir(directory)
         .map_err(|source| PublishError::Inspect {
             path: directory.to_path_buf(),
@@ -339,10 +351,7 @@ fn validate_generated(directory: &Path) -> std::result::Result<(), PublishError>
             path: directory.to_path_buf(),
             source,
         })?;
-    if first.is_some()
-        && !files.contains_key("blog-assets.json")
-        && !files.contains_key("assets/blog-assets.json")
-    {
+    if first.is_some() && !has_provenance {
         return Err(PublishError::MissingProvenance(directory.to_path_buf()));
     }
     Ok(())
@@ -462,14 +471,14 @@ fn publish_distribution(
     Ok(())
 }
 
-pub fn build(options: &Options) -> Result<Value> {
+pub fn build(options: &Options) -> Result<()> {
     let owner = BuildLock::acquire(&options.root)?;
-    let result = build_locked(options, &owner)?;
+    build_locked(options, &owner)?;
     owner.release()?;
-    Ok(result)
+    Ok(())
 }
 
-pub(crate) fn build_locked(options: &Options, owner: &BuildLock) -> Result<Value> {
+pub(crate) fn build_locked(options: &Options, owner: &BuildLock) -> Result<()> {
     owner.validate(&options.root)?;
     let dist = distribution(options)?;
     validate_generated(&dist)?;
@@ -504,26 +513,29 @@ pub(crate) fn build_locked(options: &Options, owner: &BuildLock) -> Result<Value
     if inventory::snapshot(&options.root)? != before {
         return Err(BuildError::SourceChanged);
     }
-    let runtime = json!({
-        "format": 1,
-        "bundler": "vite",
-        "runtime": "react",
-        "distribution": dist,
-        "source": before,
-        "files": files,
+    let receipt = receipt.map(|path| {
+        let runtime = json!({
+            "format": 1,
+            "bundler": "vite",
+            "runtime": "react",
+            "distribution": dist,
+            "source": before,
+            "files": files,
+        });
+        let bytes = serde_json::to_vec(&runtime).expect("invariant: source receipt is JSON");
+        (path, bytes)
     });
-    let receipt_bytes = serde_json::to_vec(&runtime).expect("invariant: source receipt is JSON");
     publish_distribution(
         owner,
         &dist,
         &staged,
         stage.path(),
         receipt
-            .as_deref()
-            .map(|path| (path, receipt_bytes.as_slice())),
+            .as_ref()
+            .map(|(path, bytes)| (path.as_path(), bytes.as_slice())),
     )?;
     println!("Built {}", dist.display());
-    Ok(runtime)
+    Ok(())
 }
 
 #[cfg(test)]
