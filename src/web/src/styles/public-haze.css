@@ -11,6 +11,7 @@
   --haze-panel: rgb(255 255 255 / 67%);
   --haze-paper: rgb(255 255 255 / 90%);
   --haze-nav: rgb(245 251 251 / 86%);
+  --haze-header-offset: 10px;
   --haze-edge: rgb(255 255 255 / 90%);
   --haze-selected: rgb(22 102 95 / 10%);
   --haze-shadow: 0 10px 28px rgb(40 77 92 / 11%);
@@ -49,11 +50,20 @@
 
 .public-site.original-public .public-header,
 .public-site.original-public .public-header:is(.entered, :hover) {
+  inset: var(--haze-header-offset) var(--public-gutter) auto;
+  width: auto;
+  padding-inline: clamp(10px, 1.4vw, 22px);
+  column-gap: clamp(8px, 2vw - 11px, 24px);
+  border-radius: 18px;
   background: var(--haze-nav);
   color: var(--public-ink);
   box-shadow: var(--haze-shadow);
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
+}
+
+.public-site.original-public .public-header.header-hidden {
+  transform: translateY(calc(-100% - var(--haze-header-offset)));
 }
 
 .public-site.original-public .public-header-controls button,
@@ -67,12 +77,26 @@
 }
 
 .public-site.original-public .public-header :is(nav a, .public-header-controls button):is(:hover, [aria-current="page"]) {
+  border-radius: 12px;
   background: var(--haze-selected);
   color: var(--public-accent);
 }
 
+@media (width > 1180px) {
+  .public-site.original-public .public-header nav > a {
+    padding-inline: clamp(6px, 3vw - 29px, 12px);
+  }
+}
+
 @media (max-width: 1180px) {
   .public-site.original-public .public-header > nav.open {
+    --haze-menu-gap: 8px;
+    position: absolute;
+    top: calc(100% + var(--haze-menu-gap));
+    right: 0;
+    width: min(360px, 100%);
+    max-height: calc(100dvh - var(--public-header-height) - 2 * var(--haze-header-offset) - var(--haze-menu-gap));
+    border-radius: 16px;
     background: var(--haze-nav);
     color: var(--public-ink);
     box-shadow: var(--haze-shadow);
@@ -111,15 +135,6 @@
 
 .public-site.original-public .hero:not([data-public-cover]) .hero-poem {
   background: none;
-}
-
-.public-site.original-public .home-hero:not([data-public-cover]) .hero-wave {
-  background: linear-gradient(var(--haze-edge), transparent 86%);
-  opacity: .46;
-}
-
-.public-site.original-public .home-hero .hero-down {
-  z-index: 6;
 }
 
 .public-site.original-public .favorite-banner:not([data-public-cover]):not(:has(> video))::after,

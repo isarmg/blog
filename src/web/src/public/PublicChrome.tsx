@@ -290,17 +290,13 @@ export function PublicChrome({
             )}
           </div>
           {home && (
-            <>
-              <a
-                className="hero-down"
-                href="#public-content"
-                aria-label={t("浏览文章", "Browse articles")}
-              >
-                ⌄
-              </a>
-              <div className="hero-wave hero-wave-back" aria-hidden="true" />
-              <div className="hero-wave hero-wave-front" aria-hidden="true" />
-            </>
+            <a
+              className="hero-down"
+              href="#public-content"
+              aria-label={t("浏览文章", "Browse articles")}
+            >
+              ⌄
+            </a>
           )}
         </section>
       )}
