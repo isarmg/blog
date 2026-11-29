@@ -149,7 +149,7 @@ export function SearchPage() {
           ref={pagerRef}
           data={data}
           page={page}
-          visible={Boolean(result)}
+          visible={Boolean(term && (result || page > 1))}
           label={t("搜索结果分页", "Search result pages")}
           onPageChange={setPage}
         />

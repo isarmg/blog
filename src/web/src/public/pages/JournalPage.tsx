@@ -5,7 +5,7 @@ import { useState } from "react";
 import { ImageLightbox, safeImageUrl } from "../../shared/MediaPreview";
 import { BrowseError, BrowsePager, useBrowseFocus } from "../BrowsePager";
 import { PublicChrome } from "../PublicChrome";
-import { useBrowseParams, browsePage, pageParam, useBrowseData } from "../browse";
+import { useBrowseParams, browsePage, pageParam, useBrowseData, useCorrectedPage } from "../browse";
 
 export function JournalPage() {
   const { params, navigate } = useBrowseParams();
@@ -20,6 +20,7 @@ export function JournalPage() {
   );
   const result = data.value;
   const { resultsRef, pagerRef, retryProps } = useBrowseFocus(data);
+  useCorrectedPage(result, page, navigate);
   return (
     <PublicChrome title="blog">
       <div className="wall-layout wall-reading-layout">
@@ -54,7 +55,7 @@ export function JournalPage() {
               )}
             </article>
           ))}
-          {result?.items.length === 0 && (
+          {result?.total === 0 && (
             <div className="public-empty-state">
               <h3>{t("还没有记录。", "No entries yet.")}</h3>
               <p>

@@ -265,7 +265,7 @@ export function CategoriesPage() {
           ref={pagerRef}
           data={articleData}
           page={page}
-          visible={Boolean(articles && (articles.total > 0 || page > 1))}
+          visible={page > 1 || Boolean(articles?.total)}
           label={t("文章分页", "Article pages")}
           onPageChange={setPage}
         >

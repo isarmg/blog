@@ -5,7 +5,7 @@ import { BrowseError, BrowsePager, useBrowseFocus } from "../BrowsePager";
 import { PublicChrome } from "../PublicChrome";
 import { languageHref } from "../../shared/language";
 import { ReferencePetals } from "../ReferencePetals";
-import { useBrowseParams, browsePage, pageParam, useBrowseData } from "../browse";
+import { useBrowseParams, browsePage, pageParam, useBrowseData, useCorrectedPage } from "../browse";
 import { safeHttpUrl } from "../http-url";
 
 export function JourneyPage() {
@@ -19,6 +19,7 @@ export function JourneyPage() {
   );
   const result = data.value;
   const { resultsRef, pagerRef, retryProps } = useBrowseFocus(data);
+  useCorrectedPage(result, page, navigate);
   return (
     <PublicChrome title="blog">
       <ReferencePetals />
@@ -82,7 +83,7 @@ export function JourneyPage() {
             );
           })}
         </div>
-        {result?.items.length === 0 && (
+        {result?.total === 0 && (
           <p className="journey-empty">
             {t("时光里的故事，正在路上。", "More stories are on their way.")}
           </p>

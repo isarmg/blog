@@ -1221,6 +1221,56 @@ async function toolboxPager(browser) {
   } finally { await page.close(); }
 }
 
+async function browsePageFallback(browser) {
+  const articles = Array.from({ length: 13 }, (_, index) => ({
+    ...summary, id: index + 1, article_title: `Story ${index + 1}`,
+  }));
+  for (const [path, label] of [
+    ['/search?lang=en&q=story&source=header', 'Search result pages'],
+    ['/sort?lang=en&sort_id=1&label_id=7', 'Article pages'],
+  ]) {
+    const page = await browser.newPage({ locale: 'en', viewport: { width: 320, height: 480 }, reducedMotion: 'reduce' });
+    const reads = [];
+    await mockApi(page, { authenticated: false });
+    await page.route('**/api/v1/articles?*', route => {
+      const result = pageOf(articles, new URL(route.request().url()));
+      reads.push(result.page);
+      return result.page === 2 ? unavailable(route) : route.fulfill({ json: result });
+    });
+    try {
+      const pager = page.getByRole('navigation', { name: label, exact: true });
+      if (label === 'Search result pages') {
+        await page.goto(`${base}/search?lang=en&page=2`);
+        await expect(page.getByRole('link', { name: /^Browse all articles/ })).toBeVisible();
+        await expect(pager).toHaveCount(0);
+      }
+
+      const firstPage = `${base}${path}`;
+      await page.goto(firstPage);
+      const last = page.getByRole('link', { name: /Story 12/ });
+      await last.focus();
+      await page.keyboard.press('Tab');
+      await expect(pager.getByRole('button', { name: 'Next page', exact: true })).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(`${firstPage}&page=2`);
+      const retry = page.getByRole('button', { name: 'Try again', exact: true });
+      await expect(retry).toBeFocused();
+
+      await page.keyboard.press('Tab');
+      const previous = pager.getByRole('button', { name: 'Previous page', exact: true });
+      await expect(previous).toBeFocused();
+      await expect(previous).toBeInViewport({ ratio: 1 });
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(firstPage);
+      await expect(last).toBeVisible();
+      await expect(previous).toBeFocused();
+      await expect(previous).toBeDisabled();
+      await expect(retry).toHaveCount(0);
+      assert.deepEqual(reads, [1, 2, 1]);
+    } finally { await page.close(); }
+  }
+}
+
 async function browsePagerRecovery(browser) {
   const articles = Array.from({ length: 21 }, (_, index) => ({
     ...summary, id: index + 1, article_title: `Story ${index + 1}`,
@@ -1375,7 +1425,7 @@ async function correctedPage(browser) {
   const longCategory = 'C'.repeat(64);
   const longArticles = [1, 2].map(id => ({
     ...summary, id, sort_id: 2, sort_name: longCategory, article_title: longTitle,
-    excerpt: 'E'.repeat(78), search_snippet: 'Q'.repeat(78),
+    article_cover: id === 2 ? fixtureImage : null, excerpt: 'E'.repeat(78), search_snippet: 'Q'.repeat(78),
   }));
   await page.route('**/api/v1/categories', route => route.fulfill({
     json: [{ id: 2, sort_name: longCategory, sort_description: null, priority: 0, article_count: 2 }],
@@ -1436,11 +1486,98 @@ async function correctedPage(browser) {
           });
         })).toBe(true);
       }
+
+      const fallback = card.first().locator('.original-list-cover > span');
+      const imageCover = card.nth(1).locator('.original-list-cover');
+      await expect(fallback).toHaveText('Let the spring breeze guide you');
+      await expect(imageCover.locator('img')).toHaveAttribute('src', `${base}${fixtureImage}`);
+      await page.evaluate(() => document.documentElement.style.setProperty('font-size', '32px', 'important'));
+      await expect(page.locator('html')).toHaveCSS('font-size', '32px');
+      await expect.poll(() => fallback.evaluate(node => {
+        const cover = node.parentElement.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const text = range.getBoundingClientRect();
+        return text.left >= cover.left - 1 && text.right <= cover.right + 1
+          && text.top >= cover.top - 1 && text.bottom <= cover.bottom + 1;
+      })).toBe(true);
+      await expect.poll(() => imageCover.evaluate(node => {
+        const { width, height } = node.getBoundingClientRect();
+        return Math.abs(width / height - 16 / 9);
+      })).toBeLessThan(.01);
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+      await page.evaluate(() => document.documentElement.style.removeProperty('font-size'));
     }
     await page.setViewportSize({ width: 640, height: 720 });
     for (const entry of await card.all()) await expect(entry).toHaveCSS('display', 'grid');
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
+}
+
+async function correctedTimelinePages(browser) {
+  const timelines = [
+    {
+      path: '/jotting', api: '/api/v1/notes/page', item: '.wall-card', pager: 'Entry pages',
+      empty: 'No entries yet.', last: 'Journal entry 11',
+      rows: Array.from({ length: 11 }, (_, index) => ({
+        id: index + 1, user_id: 1, username: 'Writer', content: `Journal entry ${index + 1}`,
+        image_path: null, create_time: '2026-10-08', is_public: 1, like_count: 0,
+      })),
+    },
+    {
+      path: '/menory', api: '/api/v1/articles', item: '.journey-item', pager: 'Travel pages',
+      empty: 'More stories are on their way.', last: 'Travel entry 21',
+      rows: Array.from({ length: 21 }, (_, index) => ({
+        ...summary, id: index + 1, article_title: `Travel entry ${index + 1}`,
+      })),
+    },
+  ];
+  for (const { path, api, item, pager, empty, last, rows } of timelines) {
+    const page = await browser.newPage({ locale: 'en', viewport: { width: 320, height: 640 } });
+    try {
+      await mockApi(page, { authenticated: false });
+      let pendingLast, emptyTimeline = false;
+      const reads = [];
+      await page.route(`**${api}?*`, route => {
+        const url = new URL(route.request().url());
+        const data = pageOf(emptyTimeline ? [] : rows, url);
+        reads.push(data.page);
+        if (data.page === 2 && !pendingLast) {
+          pendingLast = () => route.fulfill({ json: data });
+          return;
+        }
+        return route.fulfill({ json: data });
+      });
+      const previous = `${base}/message?lang=en`;
+      const timeline = `${base}${path}?lang=en`;
+      const stale = `${timeline}&page=99#public-content`;
+      const corrected = `${timeline}&page=2#public-content`;
+      await page.goto(previous);
+      const length = await page.evaluate(() => history.length);
+      await page.goto(stale);
+      await expect(page).toHaveURL(corrected);
+      await expect.poll(() => Boolean(pendingLast)).toBe(true);
+      await expect(page.getByText(empty, { exact: true })).toHaveCount(0);
+      await pendingLast();
+      const entry = page.locator(item);
+      await expect(entry).toHaveCount(1);
+      await expect(entry).toContainText(last);
+      assert.deepEqual(reads, [99, 2]);
+      assert.equal(await page.evaluate(() => history.length), length + 1, 'The corrected URL replaces the stale entry');
+      await page.goBack();
+      await expect(page).toHaveURL(previous);
+      await page.goForward();
+      await expect(page).toHaveURL(corrected);
+      await expect(entry).toContainText(last);
+      assert.equal(reads.filter(number => number === 99).length, 1);
+
+      emptyTimeline = true;
+      await page.goto(stale);
+      await expect(page).toHaveURL(`${timeline}#public-content`);
+      await expect(page.getByText(empty, { exact: true })).toBeVisible();
+      await expect(page.getByRole('navigation', { name: pager })).toBeHidden();
+    } finally { await page.close(); }
+  }
 }
 
 async function journalMetadata(browser) {
@@ -1741,10 +1878,12 @@ try {
       await loveTimerLayout(browser);
       await toolboxGroups(browser);
       await toolboxPager(browser);
+      await browsePageFallback(browser);
       await browsePagerRecovery(browser);
       await filterRetryFocus(browser);
       await renderedLanguage(browser);
       await correctedPage(browser);
+      await correctedTimelinePages(browser);
       await journalMetadata(browser);
       await journeyMetadata(browser);
       await publicModals(browser);

@@ -511,6 +511,12 @@ html:has(.original-public dialog[data-preserve-scrollbar]:modal) { scrollbar-gut
   .original-public .original-list-card { grid-template-columns: minmax(0, 1fr); }
   .original-public .original-list-card:nth-of-type(even) .original-list-body { align-items: flex-start; text-align: left; }
   .original-public .original-list-cover { min-height: 0; height: auto; aspect-ratio: 16/9; }
+  .original-public .original-list-cover:has(> span) { aspect-ratio: auto; }
+  .original-public .original-list-cover > span { grid-area: 1 / 1; }
+  .original-public .original-list-cover:has(> span)::before {
+    /* Keep 16:9 when the fallback text fits, and let the same row grow when it wraps. */
+    content: ""; grid-area: 1 / 1; inline-size: 100%; aspect-ratio: 16/9;
+  }
   .original-public .travel-banner > div { padding: 24px; }
   .original-public .travel-banner { min-height: 180px; }
   .original-public .love-tabs { grid-template-columns: minmax(0, 1fr); gap: 12px; margin-bottom: 24px; }
