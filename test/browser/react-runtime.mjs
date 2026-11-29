@@ -27,6 +27,56 @@ async function verifyArticleCardCorners(card) {
   assert.deepEqual(hit, [false, false, true], 'The right corners and the card use the same clipping path');
 }
 
+async function verifyArticleCardPaint(browser) {
+  const page = await browser.newPage({
+    locale: 'zh-CN', viewport: { width: 389, height: 800 }, deviceScaleFactor: 2, reducedMotion: 'reduce',
+  });
+  try {
+    await mockApi(page, { authenticated: false });
+    await page.goto(`${base}/?lang=zh-CN`);
+    const card = page.locator('.article-card').first();
+    await expect(card).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await card.evaluate(element => window.scrollBy(0, element.getBoundingClientRect().top - 110));
+    const { right, top, bottom } = await card.evaluate(element => element.getBoundingClientRect().toJSON());
+    const clip = { x: Math.floor(right) - 28, y: Math.floor(top) - 4, width: 32, height: Math.ceil(bottom - top) + 9 };
+    // Keep the card's actual edge color and make it distinguishable from all adjacent surfaces.
+    const style = `.public-site.original-public { background: #385064; --haze-panel: #456074; --haze-banner: #54778b; }
+      .public-header { visibility: hidden; }`;
+    const visible = await page.screenshot({ clip, style });
+    const backdrop = await page.screenshot({ clip, style: `${style} .article-card { visibility: hidden; }` });
+    const pixels = await page.evaluate(async ({ visible, backdrop, clip, right, top, bottom }) => {
+      async function decode(base64) {
+        const png = Uint8Array.from(atob(base64), character => character.charCodeAt(0));
+        const image = await createImageBitmap(new Blob([png], { type: 'image/png' }));
+        const canvas = new OffscreenCanvas(image.width, image.height);
+        const context = canvas.getContext('2d');
+        context.drawImage(image, 0, 0);
+        image.close();
+        return context.getImageData(0, 0, canvas.width, canvas.height);
+      }
+      const [paint, background] = await Promise.all([decode(visible), decode(backdrop)]);
+      const scale = paint.width / clip.width;
+      const fromRight = distance => Math.floor((right - clip.x - distance) * scale);
+      const fromTop = distance => Math.round((top - clip.y + distance) * scale);
+      const fromBottom = distance => Math.round((bottom - clip.y - distance) * scale);
+      const index = (x, y) => (y * paint.width + x) * 4;
+      const rgb = (data, x, y) => data.slice(index(x, y), index(x, y) + 3);
+      const range = (start, end) => Array.from({ length: end - start + 1 }, (_, i) => start + i);
+      const whiteAcross = (firstRow, lastRow) => range(fromRight(24), fromRight(4)).every(x =>
+        range(firstRow, lastRow).some(y => rgb(paint.data, x, y).every(channel => channel >= 220)));
+      const exterior = range(fromRight(7), fromRight(-2)).flatMap(x =>
+        range(fromBottom(7), fromBottom(-2)).map(y =>
+          Math.max(...rgb(paint.data, x, y).map((channel, i) => Math.abs(channel - background.data[index(x, y) + i])))));
+      return { topEdge: whiteAcross(fromTop(0), fromTop(44)),
+        bottomEdge: whiteAcross(fromBottom(44), fromBottom(0)), exteriorDelta: Math.max(...exterior) };
+    }, { visible: visible.toString('base64'), backdrop: backdrop.toString('base64'), clip, right, top, bottom });
+    assert.ok(pixels.topEdge, 'White paint follows the full sampled upper-right curve');
+    assert.ok(pixels.bottomEdge, 'White paint follows the full sampled lower-right curve');
+    assert.ok(pixels.exteriorDelta <= 2, `Card paint must not leak into the cut-off lower-right corner (RGB delta ${pixels.exteriorDelta})`);
+  } finally { await page.close(); }
+}
+
 async function verifyArticleCardText(card, coverLineLimit) {
   const cover = card.locator(':is(.article-card-cover, .original-list-cover) > span');
   const timestamp = card.locator('small > span');
@@ -359,6 +409,7 @@ try {
       await mockApi(page, { authenticated: true });
 
       await verifyHomeSections(page);
+      await verifyArticleCardPaint(browser);
       const homeHeading = page.getByRole('heading', { level: 1 });
       await expect(homeHeading).toHaveText('Believe in the power of stories');
       await expect(page.getByRole('link', { name: /articles/i }).first()).toBeVisible();
