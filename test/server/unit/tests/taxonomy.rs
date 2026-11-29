@@ -195,15 +195,53 @@ async fn deleting_an_empty_category_removes_its_labels_before_id_reuse() {
     let (_directory, app, pool) = setup().await;
     let session = login(&app).await;
     seed(&pool).await;
-    let deleted = admin(
-        &app,
-        &session,
-        "DELETE",
-        "/api/v1/content/categories/2",
-        serde_json::json!({}),
+    let path = "/api/v1/content/categories/2";
+    sqlx::raw_sql(
+        "UPDATE home_sections SET enabled=0;
+         INSERT INTO home_sections(title,kind,sort_id) VALUES('Only category','category',2);
+         INSERT INTO article(id,user_id,sort_id,label_id,article_title,article_content,view_status)
+         VALUES(42,1,2,3,'Private article','Body',0);",
     )
-    .await;
+    .execute(&pool)
+    .await
+    .unwrap();
+    for (deleted, expected_message) in [
+        (0, "分类中还有文章"),
+        (1, "请先启用其他首页栏目，再删除此分类"),
+    ] {
+        sqlx::query("UPDATE article SET deleted=? WHERE id=42")
+            .bind(deleted)
+            .execute(&pool)
+            .await
+            .unwrap();
+        let response = admin(&app, &session, "DELETE", path, serde_json::json!({})).await;
+        assert_eq!(response.status(), StatusCode::CONFLICT);
+        assert_eq!(body_json(response).await["message"], expected_message);
+    }
+    let preserved: (i64, i64) = sqlx::query_as(
+        "SELECT (SELECT COUNT(*) FROM label WHERE sort_id=2),
+                (SELECT COUNT(*) FROM home_sections WHERE sort_id=2)",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(preserved, (1, 1));
+
+    sqlx::query("UPDATE home_sections SET enabled=1 WHERE kind='latest'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let deleted = admin(&app, &session, "DELETE", path, serde_json::json!({})).await;
     assert_eq!(deleted.status(), StatusCode::OK);
+    assert_eq!(
+        body_json(deleted).await,
+        serde_json::json!({"deleted":true})
+    );
+    let sections: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM home_sections WHERE sort_id=2")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(sections, 0);
     let remaining: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM label WHERE sort_id=2")
         .fetch_one(&pool)
         .await

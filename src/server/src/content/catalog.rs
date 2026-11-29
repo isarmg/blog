@@ -111,26 +111,27 @@ pub(super) async fn delete_category(
     Path(id): Path<i64>,
 ) -> ApiResult<DeletionReceipt> {
     let mut transaction = crate::content::begin_mutation(&state.pool, &identity).await?;
-    let used: bool =
-        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM article WHERE sort_id=? AND deleted=0)")
-            .bind(id)
-            .fetch_one(&mut *transaction)
-            .await?;
-    if used {
-        return Err(AppError::Public(HttpStatus::Conflict, "分类中还有文章"));
-    }
-    let removes_last_section: i64 = sqlx::query_scalar(
-        "SELECT EXISTS(SELECT 1 FROM home_sections WHERE sort_id=? AND enabled=1) AND NOT EXISTS(SELECT 1 FROM home_sections WHERE enabled=1 AND (sort_id IS NULL OR sort_id<>?))",
+    let blocker: i64 = sqlx::query_scalar(
+        "SELECT CASE
+            WHEN EXISTS(SELECT 1 FROM article WHERE sort_id=?1 AND deleted=0) THEN 1
+            WHEN EXISTS(SELECT 1 FROM home_sections WHERE sort_id=?1 AND enabled=1)
+                 AND NOT EXISTS(SELECT 1 FROM home_sections WHERE enabled=1 AND (sort_id IS NULL OR sort_id<>?1)) THEN 2
+            ELSE 0
+         END",
     )
-    .bind(id)
     .bind(id)
     .fetch_one(&mut *transaction)
     .await?;
-    if removes_last_section != 0 {
-        return Err(AppError::Public(
-            HttpStatus::Conflict,
-            "请先启用其他首页栏目，再删除此分类",
-        ));
+    match blocker {
+        0 => {}
+        1 => return Err(AppError::Public(HttpStatus::Conflict, "分类中还有文章")),
+        2 => {
+            return Err(AppError::Public(
+                HttpStatus::Conflict,
+                "请先启用其他首页栏目，再删除此分类",
+            ));
+        }
+        _ => unreachable!("invariant: category deletion guard returns 0, 1, or 2"),
     }
     let result = sqlx::query("DELETE FROM sort WHERE id=?")
         .bind(id)
