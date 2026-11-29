@@ -75,6 +75,7 @@ export function LovePage() {
   const [noteVersion, setNoteVersion] = useState(0);
   const [classes, setClasses] = useState<LinkClass[]>([]);
   const [classFailure, setClassFailure] = useState("");
+  const [classAttempt, setClassAttempt] = useState(0);
   const [classify, setClassify] = useState("");
   const [photoPage, setPhotoPage] = useState(1);
   const [photos, setPhotos] = useState<PhotoItem[]>([]);
@@ -82,8 +83,7 @@ export function LovePage() {
   const [allPhotoTotal, setAllPhotoTotal] = useState<number | null>(null);
   const [photoBusy, setPhotoBusy] = useState(true);
   const [photoFailure, setPhotoFailure] = useState("");
-  const [photoVersion, setPhotoVersion] = useState(0),
-    [photoAttempt, setPhotoAttempt] = useState(0);
+  const [photoAttempt, setPhotoAttempt] = useState(0);
   const photoLoading = useRef(false),
     loadedPhotoPage = useRef(0);
   const [lightbox, setLightbox] = useState<string | null>(null);
@@ -155,7 +155,7 @@ export function LovePage() {
           );
       });
     return () => controller.abort();
-  }, [photoVersion]);
+  }, [classAttempt]);
   useEffect(() => {
     if (tab !== "photos") {
       photoLoading.current = false;
@@ -204,7 +204,7 @@ export function LovePage() {
         }
       });
     return () => controller.abort();
-  }, [tab, classify, photoPage, photoVersion, photoAttempt]);
+  }, [tab, classify, photoPage, photoAttempt]);
 
   const hisName = love?.man_name || t("他", "Him"),
     herName = love?.woman_name || t("她", "Her");
@@ -297,6 +297,10 @@ export function LovePage() {
     setPhotoBusy(true);
     setPhotoPage(loadedPhotoPage.current + 1);
     setPhotoAttempt((value) => value + 1);
+  }
+  function retryPhotoFailures() {
+    if (classFailure) setClassAttempt((value) => value + 1);
+    if (photoFailure) setPhotoAttempt((value) => value + 1);
   }
   function showTab(value: Tab) {
     setTab(value);
@@ -540,7 +544,7 @@ export function LovePage() {
                   {(photoFailure || classFailure) && (
                     <Feedback
                       message={photoFailure || classFailure}
-                      retry={() => setPhotoVersion((value) => value + 1)}
+                      retry={retryPhotoFailures}
                     />
                   )}
                   {photoBusy && !photos.length ? (

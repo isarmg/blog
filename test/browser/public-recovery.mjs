@@ -127,6 +127,57 @@ async function photoRecovery(browser) {
   } finally { await page.close(); }
 }
 
+async function lovePhotoRecovery(browser) {
+  const page = await browser.newPage({ locale: 'en', viewport: { width: 1280, height: 900 } });
+  let failClasses, failPhotos, classReads;
+  const photoReads = [];
+  const photos = Array.from({ length: 13 }, (_, index) => ({
+    id: index + 1, title: `Photo ${index + 1}`, classify: 'Memories',
+    cover: null, url: null, introduction: null, link_type: 'lovePhoto', create_time: null,
+  }));
+  await mockApi(page, { authenticated: false });
+  await page.route('**/api/v1/links/classes?kind=lovePhoto', route => {
+    classReads++;
+    return failClasses
+      ? route.fulfill({ status: 409, json: { code: 'conflict', retryable: false } })
+      : route.fulfill({ json: [{ classify: 'Memories', count: photos.length }] });
+  });
+  await page.route('**/api/v1/links/page?kind=lovePhoto&*', route => {
+    const url = new URL(route.request().url());
+    const result = pageOf(photos, url);
+    photoReads.push(result.page);
+    return failPhotos && result.page === 2 ? unavailable(route) : route.fulfill({ json: result });
+  });
+  const alert = page.getByRole('alert');
+  const gallery = page.locator('.travel-photo-card');
+  const category = page.getByRole('button', { name: 'Memories 13', exact: true });
+  try {
+    for (const [classFailure, photoFailure] of [[true, false], [false, true], [true, true]]) {
+      failClasses = classFailure;
+      failPhotos = photoFailure;
+      classReads = 0;
+      photoReads.length = 0;
+      await page.goto(`${base}/love?lang=en`);
+      await expect(gallery).toHaveCount(12);
+      if (classFailure) await expect(alert).toContainText('The content or state has changed');
+      else await expect(category).toBeVisible();
+      if (photoFailure) {
+        await page.getByRole('button', { name: 'Load more photos', exact: true }).click();
+        await expect(alert).toContainText('The service is temporarily unavailable');
+        await expect(gallery).toHaveCount(12);
+      }
+
+      failClasses = failPhotos = false;
+      await page.getByRole('button', { name: 'Try again', exact: true }).click();
+      await expect(category).toBeVisible();
+      await expect(gallery).toHaveCount(photoFailure ? 13 : 12);
+      await expect(alert).toHaveCount(0);
+      assert.equal(classReads, classFailure ? 2 : 1);
+      assert.deepEqual(photoReads, photoFailure ? [1, 2, 2] : [1]);
+    }
+  } finally { await page.close(); }
+}
+
 async function toolboxGroups(browser) {
   const page = await browser.newPage({ locale: 'en', viewport: { width: 1280, height: 900 } });
   const errors = [];
@@ -312,11 +363,12 @@ try {
     try {
       await articleRecovery(browser);
       await photoRecovery(browser);
+      await lovePhotoRecovery(browser);
       await toolboxGroups(browser);
       await renderedLanguage(browser);
       await correctedPage(browser);
       await publicModals(browser);
-      console.log(`${engine.name()}: article errors/access/retry, overlapping photos, Toolbox grouping, rendered locale/new tabs, corrected page history and native public modal focus passed`);
+      console.log(`${engine.name()}: article errors/access/retry, photo pagination/retry, Toolbox grouping, rendered locale/new tabs, corrected page history and native public modal focus passed`);
     } finally { await browser.close(); }
   }
 } finally { await server.close(); }
