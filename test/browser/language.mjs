@@ -19,6 +19,26 @@ const adminEmptyStates = {
   'tree-hole': 'No messages yet', notes: 'No notes yet', links: 'No content resources yet',
 };
 
+async function checkAdminNavigationFocus(page) {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto(`${base}/admin?lang=en#articles`);
+  const navigation = page.getByRole('navigation', { name: 'Administration navigation', exact: true });
+  await navigation.getByRole('button', { name: 'Articles', exact: true }).focus();
+  await page.keyboard.press('Tab');
+  await expect(navigation.getByRole('button', { name: 'Categories', exact: true })).toBeFocused();
+  await page.keyboard.press('Enter');
+  const categories = page.getByRole('region', { name: 'Categories', exact: true });
+  await expect(categories).toBeFocused();
+  await expect(categories.getByRole('heading', { name: 'Categories', exact: true })).toBeInViewport();
+  await page.keyboard.press('Tab');
+  await expect(categories.getByRole('textbox', { name: 'Category name', exact: true })).toBeFocused();
+  await navigation.getByRole('button', { name: 'Tags', exact: true }).click();
+  const tags = page.getByRole('region', { name: 'Tags', exact: true });
+  await expect(tags).toBeVisible();
+  await expect(tags).not.toBeFocused();
+  await page.setViewportSize({ width: 390, height: 844 });
+}
+
 async function assertEnglish(page) {
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   const body = await page.locator('body').innerText();
@@ -87,6 +107,7 @@ try {
         assert.equal(await page.getByRole('alert').count(), 0, `${path}: ${await page.getByRole('alert').allTextContents()}`);
         await assertEnglish(page);
       }
+      await checkAdminNavigationFocus(page);
       await page.goto(base + '/article/1?lang=en');
       await expect(page.getByRole('button', { name: 'Copy code', exact: true })).toBeVisible();
       await expect(page.locator('.article-markdown')).toContainText('中文正文');

@@ -1,5 +1,5 @@
 import { languageHref } from "../shared/language";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type MouseEvent, type ReactNode } from "react";
 import { HeaderActions, HeaderNavigation } from "@xcss/web/admin-shell";
 import { Button } from "@xcss/web/admin-ui";
 import { t } from "@xcss/web/admin-ui/i18n";
@@ -41,6 +41,8 @@ export function AdminWorkspace({
   page: string;
   children: ReactNode;
 }) {
+  const workspace = useRef<HTMLElement>(null);
+  const keyboardNavigation = useRef<{ page: string; source: HTMLButtonElement } | null>(null);
   const activePage =
     page === "new" || page.startsWith("edit/") ? "articles" : page;
   const title = page === "new" ? t("新增文章", "Add article")
@@ -50,7 +52,17 @@ export function AdminWorkspace({
   useEffect(() => {
     document.title = title ? `${title} · blog` : "blog";
   }, [title]);
-  const navigate = (id: string) => {
+  useLayoutEffect(() => {
+    const destination = keyboardNavigation.current;
+    keyboardNavigation.current = null;
+    if (destination?.page === page && destination.source === document.activeElement) {
+      workspace.current?.focus();
+    }
+  }, [page]);
+  const navigate = (id: string, event: MouseEvent<HTMLButtonElement>) => {
+    keyboardNavigation.current = event.detail === 0 && id !== page
+      ? { page: id, source: event.currentTarget }
+      : null;
     window.location.hash = id;
   };
   return (
@@ -60,7 +72,7 @@ export function AdminWorkspace({
           <Button
             key={item.id}
             aria-current={activePage === item.id ? "page" : undefined}
-            onClick={() => navigate(item.id)}
+            onClick={(event) => navigate(item.id, event)}
           >
             {item.label}
           </Button>
@@ -88,7 +100,7 @@ export function AdminWorkspace({
           </svg>
         </a>
       </HeaderActions>
-      <section aria-label={title} className="admin-page">{children}</section>
+      <section ref={workspace} tabIndex={-1} aria-label={title} className="admin-page">{children}</section>
     </div>
   );
 }
