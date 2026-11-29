@@ -433,10 +433,11 @@ export function CommentThread({
         <button
           type="submit"
           disabled={
-            busy ||
             storageFailure ||
             (!pending && !normalizeCommentContent(draft))
           }
+          aria-disabled={busy || undefined}
+          tabIndex={busy ? -1 : undefined}
         >
           {busy
             ? t("发表中…", "Posting…")

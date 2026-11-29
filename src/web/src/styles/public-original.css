@@ -279,8 +279,12 @@
 .original-public .letter-page>h1 { margin: 0 0 24px; }
 .original-public .letter-paper h2 { margin: 0; font-size: 1.65rem; }
 .original-public .letter-content { white-space: pre-wrap; }
-.original-public .article-markdown pre{position:relative;overflow:auto;padding:45px 18px 17px;background:#272b33;color:#ebecf0;line-height:1.65}
-.original-public .article-copy-code{position:absolute;top:9px;right:10px;padding:4px 10px;border:1px solid #ffffff40;background:#ffffff12;color:#fff;cursor:pointer;font-size:.76rem}
+.original-public .article-code-panel { margin-block: 1em; padding-block-start: 16px; background: #272b33; color: #ebecf0; }
+.original-public .article-code-panel > pre {
+  margin: 0; padding: 8px 18px 17px; overflow: auto; background: transparent; line-height: 1.65;
+  --xcss-server-corner-extent: 0px;
+}
+.original-public .article-copy-code{display:block;inline-size:fit-content;margin:0 16px 8px auto;padding:4px 10px;border:1px solid #ffffff40;background:#ffffff12;color:#fff;cursor:pointer;font-size:.76rem}
 .original-public .article-copy-code:hover{background:#ffffff30}
 .original-public .article-markdown img[role=button]{max-width:100%;height:auto;cursor:zoom-in}
 .original-public .article-copy-status{display:block;margin:8px 0;color:#397b70}
@@ -492,8 +496,8 @@
 .original-public .message-hero form { --xcss-server-corner-extent: var(--xcss-server-corner-panel, 42px); }
 .original-public .message-comment-wrap .article-comments { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
 .original-public .article-news { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
-.original-public .article-markdown pre { --xcss-server-corner-extent: var(--xcss-server-corner-panel, 42px); padding-block-start: 60px; }
-.original-public .article-copy-code { top: 16px; right: 16px; --xcss-server-corner-extent: var(--xcss-server-corner-control, 27px); }
+.original-public .article-code-panel { --xcss-server-corner-extent: var(--xcss-server-corner-panel, 42px); }
+.original-public .article-copy-code { --xcss-server-corner-extent: var(--xcss-server-corner-control, 27px); }
 .original-public .push-dialog { --xcss-server-corner-extent: var(--xcss-server-corner-dialog, 54px); }
 .original-public .push-close { top: 20px; right: 20px; }
 .original-public .push-dialog img { --xcss-server-corner-extent: 36px; --xcss-server-corner-mode: clip; }

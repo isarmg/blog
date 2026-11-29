@@ -38,11 +38,17 @@ export function ReadingArticle({ article }: { article: Article }) {
       },
     );
     holder.content.querySelectorAll("pre").forEach((pre) => {
+      const panel = document.createElement("div");
+      panel.className = "article-code-panel";
       const button = document.createElement("button");
       button.type = "button";
       button.className = "article-copy-code";
       button.textContent = t("复制代码", "Copy code");
-      pre.prepend(button);
+      pre.tabIndex = 0;
+      pre.setAttribute("role", "region");
+      pre.setAttribute("aria-label", t("代码块", "Code block"));
+      pre.before(panel);
+      panel.append(button, pre);
     });
     holder.content.querySelectorAll("table").forEach((table) => {
       const scroll = document.createElement("div");

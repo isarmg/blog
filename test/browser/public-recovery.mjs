@@ -124,10 +124,16 @@ async function readingLayout(browser) {
   const columns = Array.from({ length: 8 }, (_, index) => `Station ${index + 1}`);
   const table = [columns, columns.map(() => '---'), columns.map((_, index) => index === 7 ? 'Final reading' : '18 °C')]
     .map(row => `| ${row.join(' | ')} |`).join('\n');
+  const code = '  const report = "This report combines field notes with instrument readings from the independent weather observatory";\n';
   const sections = Array.from({ length: 6 }, (_, index) =>
     `## Section ${index + 1}\n\n${'A paragraph for the reading view. '.repeat(45)}\n\n`).join('') +
-    'Use `build-config` when writing posts.\n\n[Station index](https://example.test/)\n\n' + table;
+    'Use `build-config` when writing posts.\n\n[Station index](https://example.test/)\n\n' + table + '\n\n```js\n' + code + '```';
   let content = sections;
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+      writeText: async text => { window.copiedArticleCode = text; },
+    } });
+  });
   await mockApi(page, { authenticated: false });
   await page.route('**/api/v1/articles/1', route => route.fulfill({ json: { ...article, article_content: content } }));
   const reading = page.locator('.reading-article');
@@ -163,6 +169,26 @@ async function readingLayout(browser) {
         await expect(tableScroll).toHaveCSS('outline-style', 'solid');
         await page.keyboard.press('ArrowRight');
         await expect.poll(() => tableScroll.evaluate(node => node.scrollLeft)).toBeGreaterThan(0);
+        const codePanel = reading.locator('.article-code-panel');
+        const copy = codePanel.getByRole('button', { name: 'Copy code', exact: true });
+        const codeScroll = codePanel.getByRole('region', { name: 'Code block', exact: true });
+        await expect(codePanel).toHaveAttribute('data-xcss-server-corner-state', 'paint');
+        await expect.poll(() => paintedSurfaceColor(codePanel).catch(() => null)).toBe('rgb(39, 43, 51)');
+        await page.keyboard.press('Tab');
+        await expect(copy).toBeFocused();
+        const copyX = await copy.evaluate(button => button.getBoundingClientRect().x);
+        await page.keyboard.press('Tab');
+        await expect(codeScroll).toBeFocused();
+        await expect(codeScroll).toHaveCSS('outline-style', 'solid');
+        await page.keyboard.press('ArrowRight');
+        await expect.poll(() => codeScroll.evaluate(node => node.scrollLeft)).toBeGreaterThan(0);
+        await expect(copy).toBeInViewport({ ratio: 1 });
+        assert.equal(await copy.evaluate(button => button.getBoundingClientRect().x), copyX);
+        await page.keyboard.press('Shift+Tab');
+        await expect(copy).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(reading.getByText('Code copied', { exact: true })).toBeVisible();
+        assert.equal(await page.evaluate(() => window.copiedArticleCode), code);
         await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
       }
       const desktop = width > 900;
@@ -219,8 +245,9 @@ async function commentReplyRecovery(browser) {
   });
   const root = comment(1, 'Original comment', 6);
   const replies = Array.from({ length: 6 }, (_, index) => comment(index + 2, `Earlier reply ${index + 1}`));
+  const { promise: delayedSubmission, resolve: releaseSubmission } = Promise.withResolvers();
   const { promise: delayedRefresh, resolve: releaseRefresh } = Promise.withResolvers();
-  const replyReads = [];
+  const replyReads = [], submissions = [];
   const commentsUrl = '**/api/v1/message-comments?*';
   let posted = false, failReplyPage = true, rootRefreshFailed = false;
   await mockApi(page, { authenticated: false });
@@ -237,8 +264,14 @@ async function commentReplyRecovery(browser) {
     replyReads.push(response.page);
     return failReplyPage && response.page === 2 ? unavailable(route) : route.fulfill({ json: response });
   });
-  await page.route('**/api/v1/message-comments', route => {
-    assert.equal(route.request().postDataJSON().parent_comment_id, root.id);
+  await page.route('**/api/v1/message-comments', async route => {
+    const submission = route.request().postDataJSON();
+    assert.equal(submission.parent_comment_id, root.id);
+    submissions.push(submission);
+    if (submissions.length === 1) {
+      await delayedSubmission;
+      return unavailable(route);
+    }
     const reply = comment(8, 'Newest reply');
     replies.push(reply);
     root.reply_count++;
@@ -263,11 +296,30 @@ async function commentReplyRecovery(browser) {
     assert.deepEqual(replyReads, [1, 2, 2]);
 
     replyReads.length = 0;
+    await page.setViewportSize({ width: 320, height: 640 });
     await floor.locator(':scope > .public-comment').getByRole('button', { name: 'Reply', exact: true }).click();
-    await page.getByRole('textbox', { name: 'Write your thoughts', exact: true }).fill('Newest reply');
+    const editor = page.getByRole('textbox', { name: 'Write your thoughts', exact: true });
+    await editor.fill('Newest reply');
+    await page.getByRole('button', { name: 'Post anonymous comment', exact: true }).press('Enter');
+    await expect.poll(() => submissions.length).toBe(1);
+    const posting = page.getByRole('button', { name: 'Posting…', exact: true });
+    await expect(posting).toBeDisabled();
+    await expect(posting).toBeFocused();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Space');
+    releaseSubmission();
+    await expect(page.getByRole('alert')).toContainText('Your comment submission is not yet confirmed.');
+    const confirmSubmission = page.getByRole('button', { name: 'Confirm original submission', exact: true });
+    await expect(confirmSubmission).toBeEnabled();
+    await expect(confirmSubmission).toBeFocused();
+    await expect(confirmSubmission).toBeInViewport();
+    await expect(editor).toBeDisabled();
+    await expect(editor).toHaveValue('Newest reply');
+    assert.equal(submissions.length, 1, 'The disabled submit button blocks repeated keys while waiting');
     const pendingRefresh = page.waitForRequest(commentsUrl);
-    await page.getByRole('button', { name: 'Post anonymous comment', exact: true }).click();
+    await page.keyboard.press('Enter');
     await pendingRefresh;
+    assert.deepEqual(submissions, [submissions[0], submissions[0]], 'Keyboard confirmation replays only the original submission');
     await expect(page.getByText('Your comment has been posted.', { exact: true })).toBeVisible();
     releaseRefresh();
     await expect(retry).toBeVisible();
@@ -282,6 +334,7 @@ async function commentReplyRecovery(browser) {
     await expect(rows).toHaveCount(7);
     await expect(rows.last()).toContainText('Newest reply');
   } finally {
+    releaseSubmission();
     releaseRefresh();
     await page.close();
   }
@@ -811,17 +864,27 @@ async function toolboxPager(browser) {
   } finally { await page.close(); }
 }
 
-async function articleBrowsePager(browser) {
-  const entries = Array.from({ length: 13 }, (_, index) => ({
+async function browsePagerRecovery(browser) {
+  const articles = Array.from({ length: 21 }, (_, index) => ({
     ...summary, id: index + 1, article_title: `Story ${index + 1}`,
   }));
-  for (const [path, name] of [['/search?lang=en&q=story', 'Search results'], ['/sort?lang=en', 'Article list']]) {
+  const notes = Array.from({ length: 11 }, (_, index) => ({
+    id: index + 1, user_id: 1, username: 'Reader', content: `Entry ${index + 1}`,
+    image_path: index === 10 ? fixtureImage : null, is_public: 1, create_time: '2026-10-08', like_count: 0,
+  }));
+  const articleEndpoint = '**/api/v1/articles?*';
+  for (const [path, name, endpoint, entries, role, control] of [
+    ['/search?lang=en&q=story', 'Search results', articleEndpoint, articles, 'link', /Story 13/],
+    ['/sort?lang=en', 'Article list', articleEndpoint, articles, 'link', /Story 13/],
+    ['/menory?lang=en', 'Travel timeline', articleEndpoint, articles, 'link', /Story 21/],
+    ['/jotting?lang=en', 'Journal entries', '**/api/v1/notes/page?*', notes, 'button', /^Enlarge image$/],
+  ]) {
     const page = await browser.newPage({ locale: 'en', viewport: { width: 320, height: 640 }, reducedMotion: 'reduce' });
     try {
       await mockApi(page, { authenticated: false });
       const reads = [];
       let respond;
-      await page.route('**/api/v1/articles?*', route => {
+      await page.route(endpoint, route => {
         const result = pageOf(entries, new URL(route.request().url()));
         reads.push(result.page);
         if (result.page === 1) return route.fulfill({ json: result });
@@ -847,10 +910,10 @@ async function articleBrowsePager(browser) {
       await expect.poll(() => Boolean(respond)).toBe(true);
       await expect(results).toBeFocused();
       await respond(false);
-      const last = results.getByRole('link', { name: /Story 13/ });
-      await expect(last).toBeVisible();
+      const firstResultControl = results.getByRole(role, { name: control });
+      await expect(firstResultControl).toBeVisible();
       await page.keyboard.press('Tab');
-      await expect(last).toBeFocused();
+      await expect(firstResultControl).toBeFocused();
       assert.deepEqual(reads, [1, 2, 2]);
     } finally { await page.close(); }
   }
@@ -1193,7 +1256,7 @@ try {
       await lovePhotoRecovery(browser);
       await toolboxGroups(browser);
       await toolboxPager(browser);
-      await articleBrowsePager(browser);
+      await browsePagerRecovery(browser);
       await renderedLanguage(browser);
       await correctedPage(browser);
       await journalMetadata(browser);

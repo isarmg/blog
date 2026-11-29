@@ -3,6 +3,7 @@ import { isNotePage } from "../../api/contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useState } from "react";
 import { ImageLightbox, safeImageUrl } from "../../shared/MediaPreview";
+import { BrowseError, BrowsePager, useBrowseFocus } from "../BrowsePager";
 import { PublicChrome } from "../PublicChrome";
 import { useBrowseParams, browsePage, pageParam, useBrowseData } from "../browse";
 
@@ -17,20 +18,18 @@ export function JournalPage() {
     t("内容加载失败", "Unable to load content"),
     true,
   );
-  const result = data.value,
-    error = data.error;
+  const result = data.value;
+  const { resultsRef, pagerRef, retryProps } = useBrowseFocus(data);
   return (
     <PublicChrome title="blog">
       <div className="wall-layout wall-reading-layout">
-        <div className="wall-list">
-          {error && (
-            <p role="alert">
-              {error}{" "}
-              <button type="button" onClick={data.retry}>
-                {t("重试", "Try again")}
-              </button>
-            </p>
-          )}
+        <section
+          ref={resultsRef}
+          className="wall-list"
+          tabIndex={-1}
+          aria-label={t("日常记录", "Journal entries")}
+        >
+          <BrowseError error={data.error} {...retryProps} />
           {data.busy && <p role="status">{t("正在加载…", "Loading…")}</p>}
           {result?.items.map((item) => (
             <article className="wall-card" key={item.id}>
@@ -66,26 +65,15 @@ export function JournalPage() {
               </p>
             </div>
           )}
-          {result && (result.total > 10 || page > 1) && (
-            <nav className="pager" aria-label={t("记录分页", "Entry pages")}>
-              <button
-                type="button"
-                disabled={page <= 1}
-                onClick={() => setPage(page - 1)}
-              >
-                {t("上一页", "Previous page")}
-              </button>
-              <span>{t("第 {0} 页", "Page {0}", [page])}</span>
-              <button
-                type="button"
-                disabled={page * 10 >= result.total}
-                onClick={() => setPage(page + 1)}
-              >
-                {t("下一页", "Next page")}
-              </button>
-            </nav>
-          )}
-        </div>
+          <BrowsePager
+            ref={pagerRef}
+            data={data}
+            page={page}
+            visible={Boolean(result && (result.total > result.size || page > 1))}
+            label={t("记录分页", "Entry pages")}
+            onPageChange={setPage}
+          />
+        </section>
       </div>
       <ImageLightbox src={lightbox} onClose={() => setLightbox(null)} />
     </PublicChrome>

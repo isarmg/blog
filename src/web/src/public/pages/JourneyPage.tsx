@@ -1,6 +1,7 @@
 import { formatUtcTime } from "../../shared/utc-time";
 import { isArticlePage } from "../../api/contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
+import { BrowseError, BrowsePager, useBrowseFocus } from "../BrowsePager";
 import { PublicChrome } from "../PublicChrome";
 import { languageHref } from "../../shared/language";
 import { SlidingTitle } from "../../shared/SlidingTitle";
@@ -17,24 +18,22 @@ export function JourneyPage() {
     isArticlePage,
     t("游记加载失败", "Unable to load travels"),
   );
-  const result = data.value,
-    error = data.error;
+  const result = data.value;
+  const { resultsRef, pagerRef, retryProps } = useBrowseFocus(data);
   return (
     <PublicChrome title="blog">
       <ReferencePetals />
-      <div className="journey-page">
+      <section
+        ref={resultsRef}
+        className="journey-page"
+        tabIndex={-1}
+        aria-label={t("游记时间线", "Travel timeline")}
+      >
         <header>
           <strong>{t("时间线", "Timeline")}</strong>
           <small>{t("灵魂在路上", "The soul is walking")}</small>
         </header>
-        {error && (
-          <p role="alert">
-            {error}{" "}
-            <button type="button" onClick={data.retry}>
-              {t("重试", "Try again")}
-            </button>
-          </p>
-        )}
+        <BrowseError error={data.error} {...retryProps} />
         {data.busy && (
           <p role="status">{t("正在加载文章…", "Loading articles…")}</p>
         )}
@@ -80,7 +79,7 @@ export function JourneyPage() {
                   <time dateTime={item.create_time || undefined}>
                     {formatUtcTime(item.create_time) || t("最近", "Recently")}
                   </time>
-                  <span>{result.total - index - (page - 1) * 20}</span>
+                  <span>{result.total - index - (page - 1) * result.size}</span>
                 </small>
               </a>
             );
@@ -91,21 +90,15 @@ export function JourneyPage() {
             {t("时光里的故事，正在路上。", "More stories are on their way.")}
           </p>
         )}
-        {result && (result.total > 20 || page > 1) && (
-          <div className="pager">
-            <button disabled={page <= 1} onClick={() => setPage(page - 1)}>
-              {t("上一页", "Previous page")}
-            </button>
-            <span>{t("第 {0} 页", "Page {0}", [page])}</span>
-            <button
-              disabled={page * 20 >= result.total}
-              onClick={() => setPage(page + 1)}
-            >
-              {t("下一页", "Next page")}
-            </button>
-          </div>
-        )}
-      </div>
+        <BrowsePager
+          ref={pagerRef}
+          data={data}
+          page={page}
+          visible={Boolean(result && (result.total > result.size || page > 1))}
+          label={t("游记分页", "Travel pages")}
+          onPageChange={setPage}
+        />
+      </section>
     </PublicChrome>
   );
 }

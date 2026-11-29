@@ -265,7 +265,7 @@ html:has(.original-public .image-lightbox[open]) { overflow: hidden; scrollbar-g
 .original-public .reading-article { max-width: none; width: 100%; padding: clamp(24px, 3vw, 56px); background: var(--public-surface); color: var(--public-ink); }
 .original-public .reading-article .article-markdown > :is(p, ul, ol, blockquote) { max-width: 90ch; }
 .original-public .article-table-scroll { overflow-x: auto; overflow-wrap: normal; }
-.original-public .article-table-scroll:focus-visible { outline: 3px solid var(--public-accent); outline-offset: 4px; }
+.original-public :is(.article-table-scroll, .article-code-panel > pre):focus-visible { outline: 3px solid var(--public-accent); outline-offset: 4px; }
 .original-public .reading-card a { color: var(--public-accent); }
 .original-public .article-end-info { color: var(--public-muted); }
 .original-public .article-end-info :is(a, button) { color: var(--public-accent); }
@@ -315,6 +315,7 @@ html:has(.original-public .image-lightbox[open]) { overflow: hidden; scrollbar-g
   background: var(--public-soft); color: var(--public-ink); line-height: 1.7; resize: vertical;
 }
 .original-public .comment-form > button { justify-self: start; }
+.original-public .comment-form > button[type=submit][aria-disabled=true] { cursor: default; }
 .original-public .comment-actions button,
 .original-public .comment-form .text-action { min-height: 44px; color: var(--public-accent); }
 .original-public .message-form-wrap .message-anonymous { font-size: .85rem; line-height: 1.6; }
