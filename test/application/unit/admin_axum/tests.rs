@@ -415,3 +415,29 @@ async fn successful_login_uses_admin_cookie_and_contract() {
     let session: crate::contracts::AdministratorSession = serde_json::from_slice(&body).unwrap();
     assert_eq!(session.username(), "admin");
 }
+
+#[test]
+fn administrator_session_cookies_follow_the_origin_mode() {
+    use super::cookies::{session_clear_cookie, session_set_cookie};
+
+    let token = "A".repeat(43);
+    assert_eq!(
+        session_set_cookie(
+            "example-product",
+            AdministratorOriginMode::ProductionHttps,
+            &token
+        )
+        .unwrap(),
+        format!(
+            "__Host-admin-example-product-session={token}; Path=/; HttpOnly; Secure; SameSite=Strict"
+        )
+    );
+    assert!(
+        !session_clear_cookie(
+            "example-product",
+            AdministratorOriginMode::LoopbackDevelopmentHttp
+        )
+        .unwrap()
+        .contains("Secure")
+    );
+}

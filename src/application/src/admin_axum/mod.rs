@@ -1,6 +1,7 @@
-//! Axum wire adapter for the xcss-owned administrator endpoints.
+//! Axum HTTP adapter for the administrator endpoints.
 
 mod body;
+mod cookies;
 mod management;
 
 use crate::admin_auth::AdministratorOriginMode;
@@ -90,7 +91,7 @@ where
     Store: AdministratorStore + 'static,
 {
     let product_id = product_id.into();
-    let cookie_name = crate::admin_core::session_cookie_name(&product_id, mode)?;
+    let cookie_name = cookies::session_cookie_name(&product_id, mode)?;
     let state = AdapterState {
         product_id,
         cookie_name: cookie_name.into(),
@@ -119,7 +120,7 @@ where
     Store: AdministratorStore + 'static,
 {
     let id = request_id(headers)?;
-    let cookie_name = crate::admin_core::session_cookie_name(product_id, mode).map_err(|_| {
+    let cookie_name = cookies::session_cookie_name(product_id, mode).map_err(|_| {
         Box::new(error(
             StatusCode::INTERNAL_SERVER_ERROR,
             "platform.cookie_failed",
@@ -209,7 +210,7 @@ where
         .await
     {
         Ok(authenticated) => {
-            let Ok(cookie) = crate::admin_core::session_set_cookie(
+            let Ok(cookie) = cookies::session_set_cookie(
                 &state.product_id,
                 state.mode,
                 &authenticated.session_token,
@@ -286,8 +287,7 @@ where
     };
     match state.service.logout(&token, now, request_id.clone()).await {
         Ok(()) => {
-            let Ok(cookie) = crate::admin_core::session_clear_cookie(&state.product_id, state.mode)
-            else {
+            let Ok(cookie) = cookies::session_clear_cookie(&state.product_id, state.mode) else {
                 return error(
                     StatusCode::INTERNAL_SERVER_ERROR,
                     "platform.cookie_failed",

@@ -58,6 +58,8 @@ HTTP 入口组合页面、静态资源、媒体和各组 API，并决定中间�
 
 管理员内容入口将私有字段的 `AuthenticatedIdentity` 传入写操作。内容与账号管理共用 `session_authorized_on_connection`；取得 `BEGIN IMMEDIATE` 写锁后读取当前时钟，在同一事务中复核会话撤销、到期、账号启用状态与会话版本，再开始业务副作用。
 
+认证基础库将账号、会话和审计记录的验证与存储接口分开。认证服务调度登录、密码工作和会话状态，Axum 适配层生成 HTTP 会话 Cookie 并写入响应。[认证服务](../src/application/src/admin_core/mod.rs) · [记录与验证](../src/application/src/admin_core/records.rs) · [存储接口](../src/application/src/admin_core/store.rs) · [Cookie 合同](../src/application/src/admin_axum/cookies.rs)
+
 媒体入口协调上传和删除。`formats`、`references`、`storage` 与 `serve` 分别负责格式和限额、站内引用、文件发布和删除恢复，以及 HTTP 缓存和字节范围。删除在 SQLite 写事务中检查引用，随后暂存文件、提交数据库并清理。文件系统与 SQLite 通过暂存标记和启动恢复协调，已接纳的持久化操作由应用工作域接管。[媒体入口](../src/server/src/media/mod.rs)
 
 SQLite 随 `libsqlite3-sys` 固定编译。SQLx 提供 Tokio 连接池、事务、预处理语句、类型编解码和 `FromRow`。配置、日志和运行快照位于实例 ROOT。运行程序接受显式配置的外置数据库与媒体目录，随包安装器和 systemd 单元使用 ROOT 内的布局。详见[配置参考](configuration.md)和[部署说明](../deploy/linux-x86_64/README.md)。

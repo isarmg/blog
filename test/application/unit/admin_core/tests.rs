@@ -27,29 +27,9 @@ fn debug_never_exposes_password_hashes_or_session_secrets() {
 }
 
 #[test]
-fn policy_and_cookie_contract_are_fixed() {
+fn session_policy_limits_are_fixed() {
     assert_eq!(SESSION_IDLE_MICROS, 1_800_000_000);
     assert_eq!(SESSIONS_GLOBAL, 1_024);
-    let token = "A".repeat(43);
-    assert_eq!(
-        session_set_cookie(
-            "example-product",
-            AdministratorOriginMode::ProductionHttps,
-            &token
-        )
-        .unwrap(),
-        format!(
-            "__Host-admin-example-product-session={token}; Path=/; HttpOnly; Secure; SameSite=Strict"
-        )
-    );
-    assert!(
-        !session_clear_cookie(
-            "example-product",
-            AdministratorOriginMode::LoopbackDevelopmentHttp
-        )
-        .unwrap()
-        .contains("Secure")
-    );
 }
 
 #[tokio::test]
