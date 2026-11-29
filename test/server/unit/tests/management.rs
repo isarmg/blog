@@ -463,6 +463,56 @@ async fn link_kinds_are_parsed_at_request_boundaries_before_database_writes() {
 }
 
 #[tokio::test]
+async fn resource_targets_require_an_absolute_http_address_before_writing() {
+    const MANAGE: &str = "/api/v1/content/links";
+    const PUBLIC: &str = "/api/v1/links/page?kind=favorites";
+    let (_directory, app, pool) = setup().await;
+    let session = login(&app).await;
+    let link = |address: &str| {
+        json!({
+            "title":"URL fixture", "classify":null, "cover":null,
+            "url":address, "introduction":null, "link_type":"favorites", "status":true,
+        })
+    };
+    let response = admin(&app, &session, "POST", MANAGE, link("https://")).await;
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(body_json(response).await["message"], "资源内容无效");
+    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM resource_path")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(count, 0);
+
+    let initial = "HTTPS://Example.test/song.mp3?download=1";
+    let response = admin(&app, &session, "POST", MANAGE, link(initial)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let created = body_json(response).await;
+    assert_eq!(created["url"], initial);
+    let id = created["id"].as_i64().unwrap();
+    let path = format!("{MANAGE}/{id}");
+
+    let base = "http://example.test/";
+    let longest = format!("{base}{}", "x".repeat(2048 - base.len()));
+    let oversized = format!("{longest}x");
+    for address in [
+        "https://[not-an-ip]",
+        "https:example.test/page",
+        "//example.test/page",
+        "ftp://example.test/page",
+        oversized.as_str(),
+    ] {
+        let response = admin(&app, &session, "PUT", &path, link(address)).await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST, "{address}");
+    }
+    assert_eq!(public(&app, PUBLIC).await["items"][0]["url"], initial);
+
+    let response = admin(&app, &session, "PUT", &path, link(&longest)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(body_json(response).await["url"], longest);
+    assert_eq!(public(&app, PUBLIC).await["items"][0]["url"], longest);
+}
+
+#[tokio::test]
 async fn notes_images_visibility_and_edits_complete_real_request_flow() {
     let (_directory, app, pool) = setup().await;
     let session = login(&app).await;

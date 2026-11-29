@@ -167,6 +167,14 @@ impl LinkInput {
     }
 }
 
+fn valid_target_url(value: &str) -> bool {
+    value.len() <= 2048
+        && value.split_once("://").is_some_and(|(scheme, _)| {
+            scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https")
+        })
+        && url::Url::parse(value).is_ok_and(|url| url.has_host())
+}
+
 fn validate_link(input: &LinkInput) -> Result<(), AppError> {
     if input.title.trim().is_empty()
         || input.title.chars().count() > 64
@@ -179,9 +187,10 @@ fn validate_link(input: &LinkInput) -> Result<(), AppError> {
             v.len() > 2048
                 || !(v.starts_with("https://") || v.starts_with("http://") || v.starts_with('/'))
         })
-        || input.url.as_deref().is_some_and(|v| {
-            v.len() > 2048 || !(v.starts_with("https://") || v.starts_with("http://"))
-        })
+        || input
+            .url
+            .as_deref()
+            .is_some_and(|value| !valid_target_url(value))
     {
         return Err(invalid("资源内容无效"));
     }
