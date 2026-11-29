@@ -26,7 +26,10 @@ export function ResourcesPage() {
   const [deleting, setDeleting] = useState<number | null>(null);
   const deletePending = useRef<AbortController | null>(null);
   const { client, notify } = useAdminApplication();
-  const [failure, setFailure] = useState("");
+  const [failure, setFailure] = useState<{
+    action: "upload" | "delete";
+    message: string;
+  } | null>(null);
   const {
     data,
     loadFailure,
@@ -46,12 +49,15 @@ export function ResourcesPage() {
     if (savePending.current || deletePending.current) return;
     if (!file) return;
     if (file.size > 10 * 1024 * 1024) {
-      setFailure(t("图片不能超过 10 MB", "Images must not exceed 10 MB"));
+      setFailure({
+        action: "upload",
+        message: t("图片不能超过 10 MB", "Images must not exceed 10 MB"),
+      });
       return;
     }
     savePending.current = true;
     setSaving(true);
-    setFailure("");
+    setFailure(null);
     try {
       const result = await requestMediaUpload(client, "image", file);
       setUploaded(result.path);
@@ -59,9 +65,11 @@ export function ResourcesPage() {
       if (fileInput.current) fileInput.current.value = "";
       reload();
       notify(t("图片已上传", "Image uploaded"));
-      setFailure("");
     } catch (reason) {
-      setFailure(publicErrorMessage(reason, t("上传失败", "Upload failed")));
+      setFailure({
+        action: "upload",
+        message: publicErrorMessage(reason, t("上传失败", "Upload failed")),
+      });
     } finally {
       savePending.current = false;
       setSaving(false);
@@ -91,7 +99,7 @@ export function ResourcesPage() {
     const controller = new AbortController();
     deletePending.current = controller;
     setDeleting(id);
-    setFailure("");
+    setFailure(null);
     try {
       await client.request(`/api/v1/content/resources/${id}`, isDeleted, {
         method: "DELETE",
@@ -103,20 +111,22 @@ export function ResourcesPage() {
       notify(t("文件已删除", "File deleted"));
     } catch (reason) {
       if (!controller.signal.aborted)
-        setFailure(
-          typeof reason === "object" &&
+        setFailure({
+          action: "delete",
+          message:
+            typeof reason === "object" &&
             reason !== null &&
             "status" in reason &&
             reason.status === 409
-            ? t(
-                "文件仍被引用或记录已变化。请刷新列表，移除引用后再重试。",
-                "This file is referenced or its record has changed. Refresh the list and remove its references before retrying.",
-              )
-            : publicErrorMessage(
-                reason,
-                t("删除文件失败", "Unable to delete file"),
-              ),
-        );
+              ? t(
+                  "文件仍被引用或记录已变化。请刷新列表，移除引用后再重试。",
+                  "This file is referenced or its record has changed. Refresh the list and remove its references before retrying.",
+                )
+              : publicErrorMessage(
+                  reason,
+                  t("删除文件失败", "Unable to delete file"),
+                ),
+        });
     } finally {
       if (deletePending.current === controller) {
         deletePending.current = null;
@@ -137,7 +147,9 @@ export function ResourcesPage() {
           </p>
         </div>
       </PageHeader>
-      {failure && <ErrorState onRetry={reload}>{failure}</ErrorState>}
+      {failure?.action === "delete" && (
+        <ErrorState onRetry={reload}>{failure.message}</ErrorState>
+      )}
       {loadFailure && <ErrorState onRetry={reload}>{loadFailure}</ErrorState>}
       <fieldset
         className="xocs-fieldset"
@@ -159,6 +171,7 @@ export function ResourcesPage() {
           </Button>
         </form>
       </fieldset>
+      {failure?.action === "upload" && <ErrorState>{failure.message}</ErrorState>}
       {uploaded && (
         <p>
           {t("新图片地址：", "New image URL: ")}

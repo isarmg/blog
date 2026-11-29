@@ -15,6 +15,7 @@ try {
       page.on('pageerror', error => errors.push(error.message)); page.on('dialog', dialog => dialog.accept());
       await mockApi(page, { authenticated: true });
       let author = 'Original author', letter = { recipient: '', sender: '', content: '', is_public: false }, media = [];
+      let fileUploadAttempts = 0, fileListReads = 0;
       let family = {
         id: 1, bg_cover: null, man_cover: null, woman_cover: null, man_name: 'Reader', woman_name: 'Writer',
         timing: '2024-01-01', countdown_title: null, countdown_time: null, family_info: 'Original introduction', status: 1,
@@ -50,6 +51,9 @@ try {
           assert.equal(request.headers()['x-file-name'], encodeURIComponent(filename));
           assert.equal(request.headers()['content-type'], noteImage ? image.mimeType : 'application/octet-stream');
           assert.deepEqual(request.postDataBuffer(), image.buffer);
+          if (!noteImage && ++fileUploadAttempts === 1) {
+            return route.fulfill({ status: 503, json: { code: 'unavailable', message: 'SECRET', retryable: true, request_id: 'private-id' } });
+          }
           const resource = { id: noteImage ? 1 : 2, original_name: filename, path: `/media/${'a'.repeat(64)}.png`, resource_type: 'image', size: image.buffer.length, status: 1, create_time: null };
           media = [resource]; return json({ id: resource.id, path: resource.path, mime_type: image.mimeType, size: resource.size });
         }
@@ -59,7 +63,7 @@ try {
           notes[0] = { ...notes[0], ...input, username: author, is_public: Number(input.is_public) }; return json(notes[0]);
         }
         if (pathname === '/api/v1/notes/page') return json({ ...pageOf(notes.filter(note => note.is_public).map(note => ({ ...note, username: author, like_count: 0 })), url) });
-        if (pathname === '/api/v1/content/resources') return json(pageOf(media, url));
+        if (pathname === '/api/v1/content/resources') { fileListReads++; return json(pageOf(media, url)); }
         if (pathname === '/api/v1/content/resources/1') {
           assert.equal(method, 'DELETE'); assert.deepEqual(request.postDataJSON(), { path: media[0].path });
           if (notes.some(note => note.image_path === media[0].path)) return route.fulfill({ status: 409, json: { code: 'content.in_use', message: 'SECRET internal data', retryable: false, request_id: 'private-id' } });
@@ -187,6 +191,9 @@ try {
       await page.goto(`${base}/admin?lang=en#notes`); noteRow = page.getByRole('row').filter({ hasText: 'Edited note' }); await noteRow.getByRole('button', { name: 'Edit', exact: true }).click();
       await page.getByRole('button', { name: 'Remove image', exact: true }).click(); await page.getByRole('button', { name: 'Save changes', exact: true }).click(); await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toHaveCount(0); assert.equal(notes[0].image_path, null);
       await page.goto(`${base}/admin?lang=en#resources`); await fileRow.getByRole('button', { name: 'Delete', exact: true }).click(); await expect(fileRow).toHaveCount(0); assert.deepEqual(media, []);
+      await page.setViewportSize({ width: 320, height: 568 });
+      await expect(page.getByText('No files yet', { exact: true })).toBeVisible();
+      const readsAfterDelete = fileListReads;
       // Create the File in the browser because the chooser fixture fills in a MIME type.
       await page.locator('input[type=file]').evaluate((input, fixture) => {
         const selection = new DataTransfer();
@@ -194,11 +201,29 @@ try {
         input.files = selection.files;
         input.dispatchEvent(new Event('change', { bubbles: true }));
       }, { name: fileName, bytes: [...image.buffer] });
-      await page.getByRole('button', { name: 'Upload', exact: true }).click();
+      const filePicker = page.getByRole('button', { name: 'Choose file: Upload image (PNG, JPEG, GIF, WebP)', exact: true });
+      const uploadFile = page.getByRole('button', { name: 'Upload', exact: true });
+      await filePicker.focus();
+      await page.keyboard.press('Tab');
+      await expect(uploadFile).toBeFocused();
+      await page.keyboard.press('Enter');
+      const uploadFailure = page.getByRole('alert').filter({ hasText: 'The service is temporarily unavailable.' });
+      await expect(uploadFailure).toBeVisible();
+      await expect(uploadFailure.getByRole('button', { name: 'Try again', exact: true })).toHaveCount(0);
+      await expect(filePicker).toHaveAccessibleDescription(fileName);
+      assert.equal(fileUploadAttempts, 1);
+      assert.equal(fileListReads, readsAfterDelete);
+
+      await filePicker.focus();
+      await page.keyboard.press('Tab');
+      await expect(uploadFile).toBeFocused();
+      await page.keyboard.press('Enter');
       await expect(page.getByRole('table', { name: 'File list', exact: true })).toContainText(fileName);
       await expect(page.getByText(media[0].path, { exact: true })).toBeVisible();
+      await expect(uploadFailure).toHaveCount(0);
+      assert.equal(fileUploadAttempts, 2);
+      assert.equal(fileListReads, readsAfterDelete + 1);
 
-      await page.setViewportSize({ width: 320, height: 568 });
       await page.goto(`${base}/admin?lang=en#edit/1`);
       const password = page.getByLabel('Article access password', { exact: true });
       const retentionHelp = 'Leave empty to keep the current password';
