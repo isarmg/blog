@@ -94,7 +94,7 @@
 .original-public .compact-hero h1{font-size:clamp(1.7rem,3vw,2.3rem)}
 .original-public .hero-subtitle{font-size:clamp(1rem,2vw,1.35rem);letter-spacing:.13em;margin:1.5rem 0 0}
 .original-public .article-hero{min-height:40vh;padding:60px 20% 16px;justify-content:flex-start;align-items:flex-end;text-align:left}
-.original-public .hero-article-info{z-index:2;position:relative;max-width:900px;text-shadow:0 2px 8px #0009}
+.original-public .hero-article-info{z-index:2;position:relative;max-width:900px;text-shadow:0 2px 8px #0009;overflow-wrap:anywhere}
 .original-public .article-hero h1{font-size:clamp(1.4rem,2.5vw,2rem);letter-spacing:.025em;margin:0 0 12px}
 .original-public .hero-article-meta{margin:0;font-size:.88rem}
 .original-public .aside-avatar{width:120px;height:120px;background:#fff}

@@ -239,6 +239,7 @@ html:has(.original-public .image-lightbox[open]) { overflow: hidden; scrollbar-g
 .original-public .friend-site-info > div { background: var(--public-soft); border-color: var(--public-accent); }
 .original-public .friend-site-info a { color: var(--public-accent); }
 .original-public .message-comment-wrap { max-width: var(--public-width); padding: 40px var(--public-gutter); box-sizing: border-box; }
+.original-public .article-hero { padding-block-start: calc(var(--public-header-height) + 2 * var(--haze-header-offset, 10px)); }
 .original-public .reading-layout {
   --reading-inset: calc(var(--public-header-height) + 2 * var(--haze-header-offset, 10px));
   max-width: none;
@@ -265,11 +266,11 @@ html:has(.original-public .image-lightbox[open]) { overflow: hidden; scrollbar-g
 .original-public .article-table-scroll { overflow-x: auto; overflow-wrap: normal; }
 .original-public :is(.article-table-scroll, .article-code-panel > pre):focus-visible { outline: 3px solid var(--public-accent); outline-offset: 4px; }
 .original-public .reading-card a { color: var(--public-accent); }
-.original-public .article-end-info { color: var(--public-muted); }
+.original-public .article-end-info { color: var(--public-muted); overflow-wrap: anywhere; }
 .original-public .article-end-info :is(a, button) { color: var(--public-accent); }
 .original-public .article-end-info :is(a, blockquote) { background: var(--public-soft); }
 .original-public .article-end-info blockquote { --xcss-server-corner-extent: var(--xcss-server-corner-panel, 42px); }
-.original-public .article-news { background: var(--public-soft); border-color: var(--public-border); }
+.original-public .article-news { background: var(--public-soft); border-color: var(--public-border); overflow-wrap: anywhere; }
 .original-public .article-news :is(h2, time) { color: var(--public-accent); }
 .original-public :is(.article-copyright-dialog, .push-dialog) {
   box-sizing: border-box;
@@ -393,7 +394,7 @@ html:has(.original-public .image-lightbox[open]) { overflow: hidden; scrollbar-g
 .original-public .love-timer-empty { padding: 18px 0; }
 .original-public .love-timer-empty strong { color: var(--public-rose); font-size: 1.25rem; }
 .original-public .love-timer-empty p { font-size: 1rem; color: var(--public-muted); line-height: 1.8; }
-.original-public .love-countdown { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 8px; margin: 24px 0 0; padding: 0; border: 0; }
+.original-public .love-countdown { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 8px; margin: 24px 0 0; padding: 0; border: 0; overflow-wrap: anywhere; }
 .original-public .love-countdown :is(span, strong) { color: var(--public-ink); font-size: clamp(1rem, 1.6vw, 1.7rem); font-weight: 600; }
 .original-public .love-letter { display: flex; align-items: center; justify-content: flex-start; width: min(430px, 100%); min-height: 160px; box-sizing: border-box; margin: 28px auto 0; padding: 32px 44px; background:linear-gradient(135deg,var(--public-banner-start,#1f5965),var(--public-banner-end,#233c4b)); color: #fff; box-shadow: 0 3px 10px #18334120; text-decoration: none; }
 .original-public .love-letter span { font-size: 2rem; font-weight: 700; }
@@ -454,7 +455,7 @@ html:has(.original-public .image-lightbox[open]) { overflow: hidden; scrollbar-g
 .original-public .favorite-banner-overlay { pointer-events: none; padding-block-end: 76px; }
 .original-public .favorite-banner-overlay button { pointer-events: auto; }
 
-@media (max-width: 1180px) {
+@media (max-width: 73.75em) {
   .original-public .public-header { gap: 12px; }
   .original-public .public-header-controls { margin-left: auto; }
   .original-public .public-header-controls button { font-size: 1rem; }
@@ -473,6 +474,8 @@ html:has(.original-public .image-lightbox[open]) { overflow: hidden; scrollbar-g
   }
   .original-public .public-mobile-title { display: block; padding: 16px 24px; color: #ced9e1; }
   .original-public .public-header nav > a { height: auto; min-height: 48px; padding: 12px 24px; box-sizing: border-box; font-size: 1rem; }
+}
+@media (max-width: 1180px) {
   .original-public .home-layout { grid-template-columns: 260px minmax(0, 1fr); gap: 24px; }
   .original-public .love-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .original-public .love-tabs button { padding: 18px; gap: 16px; }

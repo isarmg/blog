@@ -1,7 +1,7 @@
 import { mediaBackground, safeMediaUrl } from "../../shared/site-media";
 import { isLinkPage, type Link } from "../../api/contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { BrowseError, BrowsePager, useBrowseFocus } from "../BrowsePager";
 import { PublicChrome, useSiteInfo } from "../PublicChrome";
 import { languageHref } from "../../shared/language";
@@ -232,7 +232,16 @@ function FavoriteGroup({ name, items }: { name: string; items: Link[] }) {
 
 function MusicBody({ items }: { items: Link[] }) {
   const [selected, setSelected] = useState(0);
+  const player = useRef<HTMLAudioElement>(null);
+  const restorePlayerFocus = useRef(false);
   const playable = items.filter((item) => safeHttpUrl(item.url));
+  useLayoutEffect(() => {
+    if (!restorePlayerFocus.current) return;
+    restorePlayerFocus.current = false;
+    if (document.activeElement === document.body) {
+      player.current?.focus({ preventScroll: true });
+    }
+  }, [selected]);
   return (
     <div className="music-layout">
       <div className="wall-card">
@@ -249,11 +258,14 @@ function MusicBody({ items }: { items: Link[] }) {
         {playable[selected] && (
           <audio
             key={playable[selected].id}
+            ref={player}
             controls
             src={safeHttpUrl(playable[selected].url) || undefined}
-            onEnded={() =>
-              setSelected((index) => Math.min(index + 1, playable.length - 1))
-            }
+            onEnded={(event) => {
+              if (selected + 1 >= playable.length) return;
+              restorePlayerFocus.current = document.activeElement === event.currentTarget;
+              setSelected((index) => Math.min(index + 1, playable.length - 1));
+            }}
           />
         )}
       </div>
@@ -263,7 +275,10 @@ function MusicBody({ items }: { items: Link[] }) {
           <button
             className={index === selected ? "selected" : ""}
             key={item.id}
-            onClick={() => setSelected(index)}
+            onClick={() => {
+              restorePlayerFocus.current = false;
+              setSelected(index);
+            }}
           >
             {item.title || t("曲目 {0}", "Track {0}", [index + 1])}
             <small>{item.classify}</small>

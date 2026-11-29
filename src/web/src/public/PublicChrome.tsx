@@ -21,7 +21,8 @@ const links = [
   ["🧰", t("百宝箱", "Toolbox"), "/favorite"],
   ["📪", t("留言", "Messages"), "/message"],
 ] as const;
-const mobileNavigation = "(max-width: 1180px)";
+// Match the header breakpoints relative to the browser's preferred text size.
+const mobileNavigation = "(max-width: 73.75em)";
 
 export function useSiteInfo(enabled = true) {
   const [site, setSite] = useState<SiteInfo | null>(null);

@@ -99,14 +99,14 @@
   color: var(--public-accent);
 }
 
-@media (width > 1180px) {
+@media (width > 73.75em) {
   .public-site.original-public .public-header nav > a {
     height: 44px;
     padding-inline: clamp(6px, 3vw - 29px, 12px);
   }
 }
 
-@media (max-width: 1180px) {
+@media (max-width: 73.75em) {
   .public-site.original-public {
     --public-header-height: 58px;
   }

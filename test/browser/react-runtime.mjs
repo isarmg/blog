@@ -395,6 +395,45 @@ async function verifyNavigationCorners(page) {
   await page.setViewportSize({ width: 1024, height: 800 });
 }
 
+async function verifyNavigationWithLargerDefaultFont(engine) {
+  const browser = await engine.launch(engine === chromium
+    ? { args: ['--blink-settings=defaultFontSize=32'] }
+    : { firefoxUserPrefs: { 'font.size.variable.x-western': 32 } });
+  try {
+    const viewport = { width: 1280, height: 900 };
+    const page = await browser.newPage({ locale: 'en', viewport, reducedMotion: 'reduce' });
+    await mockApi(page, { authenticated: false });
+    await page.goto(`${base}/?lang=en`);
+    await waitForApplication(page);
+    await expect(page.locator('html')).toHaveCSS('font-size', '32px');
+
+    const toggle = page.getByRole('button', { name: /^(Open|Close) navigation$/ });
+    const menu = page.getByRole('navigation', { name: 'Main navigation' });
+    const home = menu.getByRole('link', { name: 'Home', exact: true });
+    await expect(toggle).toBeInViewport({ ratio: 1 });
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(menu).toBeHidden();
+
+    await toggle.focus();
+    await page.keyboard.press('Enter');
+    await expect(menu).toBeVisible();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(home).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(toggle).toBeFocused();
+
+    await page.setViewportSize({ ...viewport, width: 2400 });
+    await expect(toggle).toBeHidden();
+    await expect(menu).toBeVisible();
+    await expect(home).toBeFocused();
+    await page.setViewportSize(viewport);
+    await expect(menu).toBeHidden();
+    await expect(toggle).toBeFocused();
+  } finally { await browser.close(); }
+}
+
 async function verifyReturnToTop(page, destination) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.evaluate(() => window.scrollTo({ top: 480, behavior: 'instant' }));
@@ -545,6 +584,7 @@ try {
     } finally {
       await browser.close();
     }
+    await verifyNavigationWithLargerDefaultFont(engine);
   }
 } finally {
   await server.close();

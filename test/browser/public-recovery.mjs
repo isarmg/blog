@@ -126,6 +126,56 @@ async function articleRecovery(browser) {
   } finally { await page.close(); }
 }
 
+async function readingDetailsLayout(browser) {
+  const page = await browser.newPage({ locale: 'en', viewport: { width: 320, height: 640 } });
+  const details = {
+    ...article,
+    article_title: 'IndependentCoastalObservatoryFieldRecordings'.repeat(2),
+    username: 'IndependentCoastalFieldRecordingArchivesCoordinator',
+    sort_name: 'InternationalFieldRecordingObservatory',
+    label_name: 'CoastalMarineResearchDocumentation',
+  };
+  const update = 'https://example.test/' + 'FjordObservatoryFieldRecording'.repeat(4);
+  try {
+    await mockApi(page, { authenticated: false });
+    await page.route('**/api/v1/articles/1', route => route.fulfill({ json: details }));
+    await page.route('**/api/v1/articles/1/news', route => route.fulfill({ json: [
+      { id: 1, content: update, create_time: '2026-10-08 00:00:00' },
+    ] }));
+    await page.goto(`${base}/article/1?lang=en`);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(details.article_title);
+    await expect(page.locator('.hero-article-meta')).toContainText(details.username);
+    await expect(page.locator('.article-end-info blockquote')).toContainText(details.username);
+    await expect(page.locator('.article-end-info > a')).toContainText(details.label_name);
+    await expect(page.locator('.article-news li p')).toHaveText(update);
+    await page.evaluate(() => document.fonts.ready);
+    const regions = [
+      ['.hero-article-info', 'h1, .hero-article-meta'],
+      ['.article-end-info', 'blockquote, a'],
+      ['.article-news', 'li p'],
+    ];
+    for (const fontSize of ['16px', '32px']) {
+      await page.evaluate(size => document.documentElement.style.setProperty('font-size', size, 'important'), fontSize);
+      await expect(page.locator('html')).toHaveCSS('font-size', fontSize);
+      for (const [region, text] of regions) {
+        await expect.poll(() => page.locator(region).evaluate((element, selector) => {
+          const { left, right, top, bottom } = element.getBoundingClientRect();
+          return left >= 0 && right <= innerWidth && [...element.querySelectorAll(selector)].every(node => {
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            return [...range.getClientRects()].every(line =>
+              line.left >= left - 1 && line.right <= right + 1 && line.top >= top - 1 && line.bottom <= bottom + 1);
+          });
+        }, text), { message: `${region} should contain its visible text at ${fontSize}` }).toBe(true);
+      }
+      await expect.poll(() => page.getByRole('heading', { level: 1 }).evaluate(heading => {
+        const header = document.querySelector('.public-header').getBoundingClientRect();
+        return heading.getBoundingClientRect().top >= header.bottom;
+      })).toBe(true);
+    }
+  } finally { await page.close(); }
+}
+
 async function readingLayout(browser) {
   const page = await browser.newPage({ locale: 'en', viewport: { width: 320, height: 750 }, reducedMotion: 'reduce' });
   const columns = Array.from({ length: 8 }, (_, index) => `Station ${index + 1}`);
@@ -867,32 +917,39 @@ async function loveNotesRecovery(browser) {
   } finally { await page.close(); }
 }
 
-async function loveClockLayout(browser) {
+async function loveTimerLayout(browser) {
   const page = await browser.newPage({ locale: 'en', viewport: { width: 320, height: 750 }, reducedMotion: 'reduce' });
+  const countdownTitle = 'InternationalAnniversaryWeekend';
   await page.clock.setFixedTime(new Date('2026-10-08T21:43:57Z'));
   await mockApi(page, { authenticated: false });
   await page.route('**/api/v1/family', route => route.fulfill({ json: [{
     id: 1, man_name: 'Lin', woman_name: 'Yu', timing: '2014-05-10T00:00:00Z',
-    bg_cover: null, man_cover: null, woman_cover: null, countdown_title: null, countdown_time: null, family_info: null,
+    bg_cover: null, man_cover: null, woman_cover: null, family_info: null,
+    countdown_title: countdownTitle, countdown_time: '2026-12-31T00:00:00Z',
   }] }));
   try {
     await page.goto(`${base}/love?lang=en`);
-    const clock = page.locator('.love-clock');
+    const timer = page.locator('.love-timer');
+    const clock = timer.locator('.love-clock');
+    const countdown = timer.locator('.love-countdown');
     await expect(clock.locator('[data-unit]')).toHaveCount(6);
     await expect(clock.locator('[data-unit=minutes]')).toHaveText('43minutes');
     await expect(clock.locator('[data-unit=seconds]')).toHaveText('57seconds');
+    await expect(countdown.locator('span')).toHaveText(`${countdownTitle}：`);
+    await expect(countdown.locator('strong')).toHaveText('84 days to go');
     await page.evaluate(() => document.fonts.ready);
     for (const size of ['16px', '32px']) {
       await page.evaluate(size => document.documentElement.style.setProperty('font-size', size, 'important'), size);
       await expect(page.locator('html')).toHaveCSS('font-size', size);
-      await expect.poll(() => clock.evaluate(node => {
-        const clockBounds = node.getBoundingClientRect();
-        return document.documentElement.scrollWidth === innerWidth && [...node.querySelectorAll('[data-unit]')].every(unit => {
-          const bounds = unit.getBoundingClientRect();
+      await expect.poll(() => timer.evaluate(node => {
+        const timerBounds = node.getBoundingClientRect();
+        const parts = [...node.querySelectorAll('[data-unit], .love-countdown > *')];
+        return document.documentElement.scrollWidth === innerWidth && parts.every(part => {
+          const bounds = part.getBoundingClientRect();
           const range = document.createRange();
-          range.selectNodeContents(unit);
+          range.selectNodeContents(part);
           const text = range.getBoundingClientRect();
-          return bounds.left >= clockBounds.left - 1 && bounds.right <= clockBounds.right + 1 &&
+          return bounds.left >= timerBounds.left - 1 && bounds.right <= timerBounds.right + 1 &&
             text.left >= bounds.left - 1 && text.right <= bounds.right + 1;
         });
       })).toBe(true);
@@ -910,8 +967,11 @@ async function toolboxGroups(browser) {
   await mockApi(page, { authenticated: false, site: { ...site, web_title: longTitle } });
   const classes = ['10', 'constructor', '2', '__proto__', null];
   const audioPath = '/__test-media/toolbox.wav';
-  // A short PCM WAV lets the audio element resolve its metadata locally.
-  const audio = Buffer.from('UklGRjQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YRAAAAAAAAAAAAAAAAAAAAAAAAAA', 'base64');
+  // Two hundred milliseconds of silent PCM plays to its native ended event.
+  const audio = Buffer.alloc(44 + 3_200);
+  Buffer.from('UklGRjQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YRAAAAA=', 'base64').copy(audio);
+  audio.writeUInt32LE(audio.length - 8, 4);
+  audio.writeUInt32LE(audio.length - 44, 40);
   await page.route(`**${audioPath}`, route => route.fulfill({ contentType: 'audio/wav', body: audio }));
   await page.route('**/api/v1/links/page?*', route => {
     const url = new URL(route.request().url());
@@ -995,6 +1055,24 @@ async function toolboxGroups(browser) {
     await expect(nextTrack).toHaveCSS('color', 'rgb(145, 221, 204)');
     await expect(nextTrack.locator('small')).toHaveCSS('color', 'rgb(182, 201, 206)');
     await expect(groups).toHaveCount(0);
+
+    await page.getByRole('button', { name: /^Friends\b/ }).focus();
+    await page.keyboard.press('Tab');
+    await expect(player).toBeFocused();
+    const playTrack = () => player.evaluate(node => {
+      node.muted = true;
+      return node.play();
+    });
+    await playTrack();
+    await expect(page.locator('.music-layout h2').first()).toHaveText('funny 3');
+    await expect(player).toBeFocused();
+    await expect(player).toHaveJSProperty('paused', true);
+    await expect(player).toHaveJSProperty('ended', false);
+
+    await nextTrack.focus();
+    await playTrack();
+    await expect(page.locator('.music-layout h2').first()).toHaveText('funny 4');
+    await expect(nextTrack).toBeFocused();
 
     reads.length = 0;
     await page.goto(`${toolbox}&tab=friends&page=999999999${fragment}`);
@@ -1533,6 +1611,7 @@ try {
     const browser = await engine.launch();
     try {
       await articleRecovery(browser);
+      await readingDetailsLayout(browser);
       await readingLayout(browser);
       await commentReplyRecovery(browser);
       await photoRecovery(browser);
@@ -1541,7 +1620,7 @@ try {
       await lovePhotoRecovery(browser);
       await photoContinuationFocus(browser);
       await loveNotesRecovery(browser);
-      await loveClockLayout(browser);
+      await loveTimerLayout(browser);
       await toolboxGroups(browser);
       await toolboxPager(browser);
       await browsePagerRecovery(browser);
