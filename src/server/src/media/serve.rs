@@ -16,11 +16,14 @@ pub(crate) async fn serve_response(mut request: Request, next: Next) -> Response
     {
         let (parts, body) = request.into_parts();
         let retry = Request::from_parts(parts.clone(), Body::empty());
-        (Request::from_parts(parts, body), Some((suffix, retry)))
+        (
+            Request::from_parts(parts, body),
+            Some((suffix, retry, next.clone())),
+        )
     } else {
         (request, None)
     };
-    let mut response = next.clone().run(request).await;
+    let mut response = next.run(request).await;
     let size = response
         .headers()
         .get(header::CONTENT_RANGE)
@@ -37,7 +40,7 @@ pub(crate) async fn serve_response(mut request: Request, next: Next) -> Response
         }
         (StatusCode::RANGE_NOT_SATISFIABLE, Some(size)) if size > 0 => {
             // A suffix longer than the published file selects its entire extent.
-            if let Some((suffix, mut retry)) = retry
+            if let Some((suffix, mut retry, next)) = retry
                 && suffix > size
             {
                 retry
