@@ -60,7 +60,9 @@ impl TryFrom<SectionInput> for Section {
 
     fn try_from(input: SectionInput) -> Result<Self, Self::Error> {
         let title = input.title.trim();
+        // SQLite's length(title) treats a leading NUL as an empty title.
         if title.is_empty()
+            || title.starts_with('\0')
             || title.chars().count() > 32
             || !(-1000..=1000).contains(&input.priority)
         {

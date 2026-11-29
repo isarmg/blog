@@ -298,6 +298,24 @@ async fn home_section_targets_are_parsed_before_replacing_the_existing_sections(
         .await
         .unwrap();
     let before = public(&app, PUBLIC).await;
+    let invalid_title = admin(
+        &app,
+        &session,
+        "PUT",
+        MANAGE,
+        json!([
+            {"title":"Valid section","kind":"latest","sort_id":null,"priority":0,"enabled":true},
+            {"title":" \0Invalid ","kind":"recommended","sort_id":null,"priority":1,"enabled":false},
+        ]),
+    )
+    .await;
+    let status = invalid_title.status();
+    let error = body_json(invalid_title).await;
+    let saved = admin(&app, &session, "GET", MANAGE, Value::Null).await;
+    assert_eq!(saved.status(), StatusCode::OK);
+    assert_eq!(body_json(saved).await, before);
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{error}");
+    assert_eq!(error["message"], "栏目配置无效");
     for (kind, sort_id) in [
         ("latest", json!(1)),
         ("recommended", json!(1)),
