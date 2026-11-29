@@ -58,7 +58,7 @@ pub fn compiled_inputs() -> Vec<(&'static str, String)> {
     )
     .chain([(
         layout::VENDOR,
-        include!(concat!(env!("OUT_DIR"), "/foundation-inputs.rs")).to_owned(),
+        include!(concat!(env!("OUT_DIR"), "/verification-inputs.rs")).to_owned(),
     )])
     .collect()
 }

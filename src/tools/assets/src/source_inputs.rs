@@ -147,30 +147,15 @@ fn ignored_name(name: &std::ffi::OsStr) -> bool {
     )
 }
 
-fn generated_web_path(path: &Path, allow_package: bool) -> bool {
-    let first = path.components().next().map(|part| part.as_os_str());
-    first.is_some_and(|name| {
-        layout::WEB_GENERATED_DIRECTORIES
-            .iter()
-            .any(|excluded| name == *excluded && !(allow_package && *excluded == "pkg"))
-            || name.to_str().is_some_and(|name| {
-                name.starts_with(".blog-vite-stage-") || name.starts_with(".previous-")
+fn generated_web_entry(name: &std::ffi::OsStr, at_web_root: bool) -> bool {
+    let name = name.to_str();
+    name == Some("node_modules")
+        || at_web_root
+            && name.is_some_and(|name| {
+                matches!(name, "pkg" | "dist")
+                    || name.starts_with(".blog-vite-stage-")
+                    || name.starts_with(".previous-")
             })
-    }) || path
-        .components()
-        .any(|part| ignored_name(part.as_os_str()) || part.as_os_str() == "node_modules")
-}
-
-/// All authored Web directories share one policy. Only import resolution may
-/// admit logical pkg/ paths, which must be redirected to the current stage.
-pub(crate) fn web_relative(path: &Path, allow_package: bool) -> io::Result<String> {
-    let name = relative(path)?;
-    if generated_web_path(path, allow_package) {
-        return Err(invalid(format!(
-            "Generated or ignored Web paths cannot be source inputs: {name}"
-        )));
-    }
-    Ok(name)
 }
 
 fn append_paths(
@@ -191,9 +176,7 @@ fn append_paths(
         let path = entry.path();
         if ignored_name(&name)
             || web.is_none() && name == "target" && root.join("Cargo.toml").is_file()
-            || web.is_some_and(|web| {
-                generated_web_path(path.strip_prefix(web).expect("Web traversal root"), false)
-            })
+            || web.is_some_and(|web| generated_web_entry(&name, root == web))
         {
             continue;
         }
@@ -227,18 +210,10 @@ pub(crate) fn walk(root: &Path, maximum: usize) -> io::Result<Vec<PathBuf>> {
     Ok(paths)
 }
 
-pub(crate) fn web_paths(web: &Path, subtree: &Path) -> io::Result<Vec<PathBuf>> {
+pub(crate) fn web_paths(web: &Path) -> io::Result<Vec<PathBuf>> {
     physical(web)?;
-    if subtree != web {
-        web_relative(
-            subtree
-                .strip_prefix(web)
-                .map_err(|source| io::Error::new(io::ErrorKind::InvalidData, source))?,
-            false,
-        )?;
-    }
     let mut paths = Vec::new();
-    append_paths(subtree, &mut paths, MAX_PACKAGE_FILES, Some(web))?;
+    append_paths(web, &mut paths, MAX_PACKAGE_FILES, Some(web))?;
     Ok(paths)
 }
 
@@ -267,47 +242,25 @@ pub(crate) fn digest(files: &Files) -> String {
     hex_digest(&digest.finalize())
 }
 
-/// A cache belongs to one snapshot only; subsequent snapshots reread all bytes.
-#[derive(Default)]
-pub(crate) struct SnapshotFiles {
-    hashes: BTreeMap<PathBuf, String>,
+pub(crate) fn hash(path: &Path) -> io::Result<String> {
+    Ok(sha(&read(path)?))
 }
 
-impl SnapshotFiles {
-    pub(crate) fn read(&mut self, path: &Path) -> io::Result<Vec<u8>> {
-        let bytes = read(path)?;
-        self.hashes.insert(path.into(), sha(&bytes));
-        Ok(bytes)
-    }
+pub(crate) fn hash_files(repository: &Path, paths: Vec<PathBuf>) -> io::Result<Files> {
+    paths
+        .into_iter()
+        .map(|path| {
+            let name = relative(
+                path.strip_prefix(repository)
+                    .map_err(|source| io::Error::new(io::ErrorKind::InvalidData, source))?,
+            )?;
+            Ok((name, hash(&path)?))
+        })
+        .collect()
+}
 
-    pub(crate) fn hash(&mut self, path: &Path) -> io::Result<String> {
-        if let Some(digest) = self.hashes.get(path) {
-            return Ok(digest.clone());
-        }
-        self.read(path)?;
-        Ok(self
-            .hashes
-            .get(path)
-            .expect("invariant: reading a source records its digest")
-            .clone())
-    }
-
-    pub(crate) fn collect(&mut self, repository: &Path, paths: Vec<PathBuf>) -> io::Result<Files> {
-        paths
-            .into_iter()
-            .map(|path| {
-                let name = relative(
-                    path.strip_prefix(repository)
-                        .map_err(|source| io::Error::new(io::ErrorKind::InvalidData, source))?,
-                )?;
-                Ok((name, self.hash(&path)?))
-            })
-            .collect()
-    }
-
-    pub(crate) fn verification_inputs(&mut self, repository: &Path) -> io::Result<Files> {
-        self.collect(repository, verification_paths(repository)?)
-    }
+pub(crate) fn verification_inputs(repository: &Path) -> io::Result<Files> {
+    hash_files(repository, verification_paths(repository)?)
 }
 
 #[cfg(test)]

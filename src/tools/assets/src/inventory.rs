@@ -1,7 +1,4 @@
-use crate::{
-    layout,
-    source_inputs::{self, SnapshotFiles},
-};
+use crate::{layout, source_inputs};
 use serde_json::{Value, json};
 use std::{
     collections::BTreeMap,
@@ -146,19 +143,17 @@ pub fn builder_source(directory: &Path, requirement: OriginRequirement) -> Resul
 /// Hash authored Web inputs and the sources and evidence of the native builder.
 pub fn snapshot(root: &Path) -> Result<Value> {
     let web = root.join(layout::WEB);
-    let mut hashes = SnapshotFiles::default();
     let web_paths =
-        source_inputs::web_paths(&web, &web).map_err(|source| InventoryError::EnumerateSource {
+        source_inputs::web_paths(&web).map_err(|source| InventoryError::EnumerateSource {
             path: web.clone(),
             source,
         })?;
-    let web_inputs =
-        hashes
-            .collect(&web, web_paths)
-            .map_err(|source| InventoryError::SnapshotSource {
-                path: web.clone(),
-                source,
-            })?;
+    let web_inputs = source_inputs::hash_files(&web, web_paths).map_err(|source| {
+        InventoryError::SnapshotSource {
+            path: web.clone(),
+            source,
+        }
+    })?;
     if !web_inputs.contains_key("package-lock.json") {
         return Err(InventoryError::MissingEvidence("Web package-lock.json"));
     }
@@ -171,22 +166,21 @@ pub fn snapshot(root: &Path) -> Result<Value> {
             OriginRequirement::Optional
         },
     )?;
-    let verification_inputs =
-        hashes
-            .verification_inputs(root)
-            .map_err(|source| InventoryError::SnapshotSource {
-                path: root.to_owned(),
-                source,
-            })?;
+    let verification_inputs = source_inputs::verification_inputs(root).map_err(|source| {
+        InventoryError::SnapshotSource {
+            path: root.to_owned(),
+            source,
+        }
+    })?;
     let mut builder_inputs =
-        hashes
-            .collect(root, walk(&builder)?)
-            .map_err(|source| InventoryError::SnapshotSource {
+        source_inputs::hash_files(root, walk(&builder)?).map_err(|source| {
+            InventoryError::SnapshotSource {
                 path: builder.clone(),
                 source,
-            })?;
+            }
+        })?;
     for name in ["Cargo.toml", "Cargo.lock", ".cargo/config.toml"] {
-        if let Some(digest) = optional_hash(&mut hashes, &root.join(name))? {
+        if let Some(digest) = optional_hash(&root.join(name))? {
             builder_inputs.insert(name.into(), digest);
         }
     }
@@ -230,8 +224,8 @@ fn optional_receipt(path: &Path) -> Result<Option<Value>> {
     }
 }
 
-fn optional_hash(hashes: &mut SnapshotFiles, path: &Path) -> Result<Option<String>> {
-    match hashes.hash(path) {
+fn optional_hash(path: &Path) -> Result<Option<String>> {
+    match source_inputs::hash(path) {
         Ok(digest) => Ok(Some(digest)),
         Err(source) if source.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(source) => Err(InventoryError::SnapshotSource {

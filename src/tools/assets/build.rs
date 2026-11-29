@@ -24,10 +24,9 @@ fn main() -> std::io::Result<()> {
         .nth(Path::new(layout::BUILDER).components().count())
         .expect("Builder package must be in the repository layout");
     assert_eq!(repository.join(layout::BUILDER), package);
-    let mut inputs = source_inputs::SnapshotFiles::default();
     let sources = package.join("src");
     println!("cargo:rerun-if-changed={}", sources.display());
-    let mut builder = inputs.collect(
+    let mut builder = source_inputs::hash_files(
         repository,
         source_inputs::walk(&sources, source_inputs::MAX_VERIFICATION_FILES)?,
     )?;
@@ -39,7 +38,7 @@ fn main() -> std::io::Result<()> {
                 path.strip_prefix(repository)
                     .expect("invariant: builder inputs are inside the repository"),
             )?,
-            inputs.hash(&path)?,
+            source_inputs::hash(&path)?,
         );
     }
     let output = PathBuf::from(
@@ -59,9 +58,9 @@ fn main() -> std::io::Result<()> {
     for name in source_inputs::VERIFICATION_ROOTS {
         println!("cargo:rerun-if-changed={}", repository.join(name).display());
     }
-    let compiled_implementation_basis = inputs.verification_inputs(repository)?;
+    let compiled_implementation_basis = source_inputs::verification_inputs(repository)?;
     fs::write(
-        output.join("foundation-inputs.rs"),
+        output.join("verification-inputs.rs"),
         format!(
             "\"{}\"\n",
             source_inputs::digest(&compiled_implementation_basis)
