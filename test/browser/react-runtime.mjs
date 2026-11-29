@@ -33,6 +33,21 @@ async function verifyArticleCardCorners(card) {
   assert.ok(alignment.scrolled >= 30 && alignment.gap < 1, `The SVG border must stay attached during scrolling: ${JSON.stringify(alignment)}`);
 }
 
+async function verifyArticleCardText(card, coverLineLimit) {
+  const cover = card.locator(':is(.article-card-cover, .original-list-cover) > span');
+  const timestamp = card.locator('small > span');
+  await expect(cover).toBeVisible();
+  await expect(timestamp).toHaveText('2026-10-08 00:00:00 UTC');
+  const lines = element => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return range.getClientRects().length;
+  };
+  await cover.evaluate(() => document.fonts.ready);
+  assert.ok(await cover.evaluate(lines) <= coverLineLimit, 'The default cover text fits without an orphaned last line');
+  assert.equal(await timestamp.evaluate(lines), 1, 'The UTC timestamp fits on one line');
+}
+
 async function verifyHomeSections(page) {
   const sources = [
     { title: 'Latest stories', kind: 'latest', sort_id: null },
@@ -42,6 +57,7 @@ async function verifyHomeSections(page) {
   ].map((section, index) => ({ ...section, id: index + 1, priority: index, enabled: true }));
   const articles = Array.from({ length: 7 }, (_, index) => ({
     ...summary, id: index + 1, article_cover: index === 1 ? fixtureImage : null,
+    view_count: 1384, comment_count: 2, like_count: 9,
   }));
   const requests = [];
   let failure = null;
@@ -243,6 +259,20 @@ try {
       assert.ok(modules.some(response => /\/assets\/PublicApp-/.test(response.url())));
       assert.ok(modules.every(response => !/\/assets\/AdminApp-/.test(response.url())));
 
+      await page.setViewportSize({ width: 1366, height: 900 });
+      await page.goto(`${base}/?lang=zh-CN`);
+      await verifyArticleCardText(page.locator('.article-card').first(), 1);
+
+      await page.setViewportSize({ width: 320, height: 640 });
+      const stats = page.locator('.article-card-stats').first();
+      await expect(stats).toContainText('9 点赞');
+      assert.ok(await stats.evaluate(element => element.scrollWidth <= element.clientWidth), 'All counts fit a narrow home card');
+      await page.goto(`${base}/sort?lang=zh-CN`);
+      await verifyArticleCardText(page.locator('.original-list-card').first(), 1);
+      await page.goto(`${base}/search?q=story&lang=en`);
+      await verifyArticleCardText(page.locator('.original-list-card').first(), 2);
+
+      await page.setViewportSize({ width: 1024, height: 800 });
       await page.goto(`${base}/sort?lang=en`);
       await verifyArticleCardCorners(page.locator('.original-list-card').first());
 

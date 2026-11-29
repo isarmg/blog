@@ -6,6 +6,7 @@ import {
   type ArticleSummary,
 } from "../../api/contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
+import { ArticleCardCover } from "../ArticleCardCover";
 import { PublicChrome } from "../PublicChrome";
 import { languageHref } from "../../shared/language";
 import {
@@ -33,23 +34,17 @@ function articleExcerpt(
 }
 
 function ArticleListCard({ item }: { item: ArticleSummary }) {
-  const cover = safeHttpUrl(item.article_cover);
   const excerpt = articleExcerpt(item.search_snippet || item.excerpt, 140);
   return (
     <a className="original-list-card" href={languageHref(`/article/${item.id}`)}>
-      <div className="original-list-cover">
-        {cover ? (
-          <img src={cover} alt="" loading="lazy" />
-        ) : (
-          <span>
-            {t("遇事不决，可问春风", "Let the spring breeze guide you")}
-          </span>
-        )}
-      </div>
+      <ArticleCardCover
+        className="original-list-cover"
+        src={safeHttpUrl(item.article_cover)}
+      />
       <div className="original-list-body">
         <small>
           {t("📅 发布于 ", "📅 Published ")}
-          {formatUtcTime(item.create_time) || t("最近", "Recently")}
+          <span>{formatUtcTime(item.create_time) || t("最近", "Recently")}</span>
         </small>
         <h3>{item.article_title}</h3>
         <p className="original-list-stats">

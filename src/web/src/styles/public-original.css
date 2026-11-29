@@ -48,7 +48,18 @@
 .original-public .article-card-cover{width:50%;height:100%;flex:none;display:grid;place-items:center;overflow:hidden;background:var(--blog-green);color:#fff;text-align:center;padding:0}
 .original-public .article-card-cover img{width:100%;height:100%;object-fit:cover;transition:transform .8s}
 .original-public .article-card:hover .article-card-cover img{transform:scale(1.15)}
-.original-public .article-card-cover span{max-width:75%;font-size:1.15rem;line-height:1.8;letter-spacing:.28em}
+.original-public :is(.article-card-cover, .original-list-cover) > span {
+  max-inline-size: calc(100% - 2rem);
+  font-size: 1.15rem;
+  line-height: 1.8;
+  letter-spacing: .12em;
+  text-wrap: balance;
+}
+.original-public :is(.article-card-body, .original-list-body) > small > span {
+  display: inline-block;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
 .original-public .article-card-body{min-width:0;flex:1;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;padding:24px 34px;box-sizing:border-box}
 .original-public .article-card-body small,.original-public .article-card-body p{color:var(--blog-gray);font-size:.77rem}
 .original-public .article-card-body h3{width:100%;margin:25px 0 16px;font-size:1.24rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -160,7 +171,6 @@
 .original-public .original-list-cover{display:grid;place-items:center;flex:none;width:50%;height:100%;overflow:hidden;background:#48c9bd;color:#fff;text-align:center}
 .original-public .original-list-cover img{width:100%;height:100%;object-fit:cover;transition:transform .8s}
 .original-public .original-list-card:hover .original-list-cover img{transform:scale(1.12)}
-.original-public .original-list-cover span{max-width:75%;font-size:1.15rem;letter-spacing:.2em;line-height:1.8}
 .original-public .original-list-body{display:flex;flex-direction:column;align-items:flex-start;min-width:0;flex:1;box-sizing:border-box;padding:28px 33px}
 .original-public .original-list-card:nth-of-type(even) .original-list-body{align-items:flex-end;text-align:right}
 .original-public .original-list-body small,
@@ -310,7 +320,7 @@
 /* Keep the original pages' content density: excerpts, counts and taxonomy belong to each card. */
 .original-public .aside-stats{width:100%;gap:8px}
 .original-public .article-card-body h3{margin:3px 0;font-size:1.06rem;line-height:1.45;min-height:1.45em}
-.original-public .article-card-stats{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%}
+.original-public .article-card-stats{display:flex;flex-wrap:wrap;column-gap:.55em;width:100%;overflow-wrap:anywhere}
 .original-public .article-card-tags,.original-public .original-list-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
 .original-public .article-card-tags span,.original-public .original-list-tags span{padding:3px 7px;background:#f1f1f1;color:#777;font-size:.72rem;white-space:nowrap}
 .original-public .article-card:hover .article-card-tags span,.original-public .original-list-card:hover .original-list-tags span{background:#ffe7d5;color:#a65318}

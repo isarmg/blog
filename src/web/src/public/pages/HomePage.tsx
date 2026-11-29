@@ -20,6 +20,7 @@ import { t } from "@xcss/web/admin-ui/i18n";
 import { useEffect, useMemo, useState } from "react";
 import { SlidingTitle } from "../../shared/SlidingTitle";
 import { languageHref } from "../../shared/language";
+import { ArticleCardCover } from "../ArticleCardCover";
 import { PublicChrome } from "../PublicChrome";
 import { PublicDialog } from "../../shared/MediaPreview";
 
@@ -30,34 +31,28 @@ const avatarNameSegmenter = typeof Intl.Segmenter === "function"
 function HomeArticleCard({ item }: { item: ArticleSummary }) {
   return (
     <a className="article-card" href={languageHref(`/article/${item.id}`)}>
-      <div className="article-card-cover">
-        {safeMediaUrl(item.article_cover) ? (
-          <img
-            src={safeMediaUrl(item.article_cover) || ""}
-            alt=""
-            loading="lazy"
-          />
-        ) : (
-          <span>
-            {t("遇事不决，可问春风", "Let the spring breeze guide you")}
-          </span>
-        )}
-      </div>
+      <ArticleCardCover
+        className="article-card-cover"
+        src={safeMediaUrl(item.article_cover)}
+      />
       <div className="article-card-body">
         <small>
           {t("📅 发布于 ", "📅 Published ")}
-          {formatUtcTime(item.create_time) || t("最近", "Recently")}
+          <span>{formatUtcTime(item.create_time) || t("最近", "Recently")}</span>
         </small>
         <h3>
           <SlidingTitle text={item.article_title} />
         </h3>
         <p className="article-card-stats">
-          🔥 {item.view_count}
-          {t(" 热度 💬 ", " views 💬 ")}
-          {item.comment_count}
-          {t(" 评论 🧡 ", " comments 🧡 ")}
-          {item.like_count}
-          {t(" 点赞", " likes")}
+          <span>
+            🔥 {item.view_count}{t(" 热度", " views")}
+          </span>{" "}
+          <span>
+            💬 {item.comment_count}{t(" 评论", " comments")}
+          </span>{" "}
+          <span>
+            🧡 {item.like_count}{t(" 点赞", " likes")}
+          </span>
         </p>
         <span className="article-card-tags">
           {item.sort_name && <span>📁 {item.sort_name}</span>}

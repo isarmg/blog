@@ -1,6 +1,7 @@
 import { formatUtcTime } from "../../shared/utc-time";
 import { isArticlePage } from "../../api/contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
+import { ArticleCardCover } from "../ArticleCardCover";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { PublicChrome } from "../PublicChrome";
 import { languageHref } from "../../shared/language";
@@ -121,25 +122,16 @@ export function SearchPage() {
             href={languageHref(`/article/${item.id}`)}
             key={item.id}
           >
-            <div className="original-list-cover">
-              {safeHttpUrl(item.article_cover) ? (
-                <img
-                  src={safeHttpUrl(item.article_cover) || ""}
-                  alt=""
-                  loading="lazy"
-                />
-              ) : (
-                <span>
-                  {t("遇事不决，可问春风", "Let the spring breeze guide you")}
-                </span>
-              )}
-            </div>
+            <ArticleCardCover
+              className="original-list-cover"
+              src={safeHttpUrl(item.article_cover)}
+            />
             <div className="original-list-body">
               <small>
                 {item.search_snippet
                   ? t("正文匹配", "Content match")
                   : t("标题匹配", "Title match")}{" "}
-                · {formatUtcTime(item.create_time) || "—"}
+                · <span>{formatUtcTime(item.create_time) || "—"}</span>
               </small>
               <h3>
                 <Highlight text={item.article_title} pattern={pattern} />
