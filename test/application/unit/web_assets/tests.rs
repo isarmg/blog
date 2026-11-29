@@ -108,6 +108,7 @@ fn conditional_requests_accept_weak_lists_and_wildcard() {
         etag.to_owned(),
         format!("W/{etag}"),
         format!("\"different\", W/{etag}"),
+        format!("\"prefix,*,suffix\", W/{etag}"),
         "*".to_owned(),
     ] {
         let mut headers = HeaderMap::new();
@@ -121,6 +122,26 @@ fn conditional_requests_accept_weak_lists_and_wildcard() {
             assert!(not_modified.body().is_empty());
             assert!(!not_modified.headers().contains_key(header::CONTENT_LENGTH));
             assert_eq!(not_modified.headers()[header::ETAG], etag);
+        }
+    }
+}
+
+#[test]
+fn opaque_tag_asterisks_preserve_asset_response() {
+    let (assets, _, _) = fixture();
+    let get = response(assets, "/assets/app.js", &Method::GET, &HeaderMap::new());
+    for validator in [r#""prefix,*,suffix""#, r#"W/"other,*,opaque""#] {
+        let mut headers = HeaderMap::new();
+        headers.insert(header::IF_NONE_MATCH, HeaderValue::from_static(validator));
+        for method in [&Method::GET, &Method::HEAD] {
+            let result = response(assets, "/assets/app.js", method, &headers);
+            assert_eq!(result.status(), StatusCode::OK, "{method} {validator}");
+            assert_eq!(result.headers(), get.headers());
+            if method == Method::GET {
+                assert_eq!(result.body(), get.body());
+            } else {
+                assert!(result.body().is_empty());
+            }
         }
     }
 }

@@ -341,14 +341,15 @@ fn asset_response(
     headers: &HeaderMap,
 ) -> Response<Bytes> {
     let html = content_type.starts_with("text/html");
-    // If-None-Match uses weak comparison for GET/HEAD, including lists and wildcard.
+    // If-None-Match is a wildcard field or a list with weak comparison.
     let unchanged = !html
         && headers.get_all(header::IF_NONE_MATCH).iter().any(|value| {
             value.to_str().is_ok_and(|value| {
-                value.split(',').any(|candidate| {
-                    let candidate = candidate.trim();
-                    candidate == "*" || candidate.strip_prefix("W/").unwrap_or(candidate) == etag
-                })
+                value.trim() == "*"
+                    || value.split(',').any(|candidate| {
+                        let candidate = candidate.trim();
+                        candidate.strip_prefix("W/").unwrap_or(candidate) == etag
+                    })
             })
         });
     let mut result = base_response(
