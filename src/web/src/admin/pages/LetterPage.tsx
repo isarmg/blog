@@ -1,7 +1,7 @@
 import { isAdminLetter, type AdminLetter } from "../../api/admin-contracts";
 import { publicErrorMessage } from "../../api/client";
 import { t } from "@xcss/web/admin-ui/i18n";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { useAdminApplication } from "@xcss/web/admin-shell";
 import { isTextLengthValid } from "../text-length";
 import {
@@ -27,6 +27,7 @@ export function LetterPage() {
     [version, setVersion] = useState(0),
     [saving, setSaving] = useState(false);
   const pending = useRef<AbortController | null>(null);
+  const actions = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const controller = new AbortController();
     setOriginal(null);
@@ -56,6 +57,12 @@ export function LetterPage() {
       pending.current = null;
     };
   }, [client, version]);
+  useLayoutEffect(() => {
+    const button = document.activeElement;
+    if (failure && button?.matches("button[type=submit]:focus-visible") && actions.current?.contains(button)) {
+      button.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+    }
+  }, [failure]);
   const dirty =
     original &&
     Object.keys(emptyLetter).some(
@@ -134,7 +141,7 @@ export function LetterPage() {
         </ErrorState>
       )}
       {original ? (
-        <form className="editor-form" onSubmit={(event) => void save(event)}>
+        <form className="editor-form xocs-letter-form" onSubmit={(event) => void save(event)}>
           <fieldset className="xocs-fieldset" disabled={saving}>
             <FormField label={t("收信人", "Recipient")}>
               <TextField
@@ -190,26 +197,30 @@ export function LetterPage() {
               />
               {t(" 公开显示", " Show publicly")}
             </label>
-            <div className="xcss-actions">
-              <Button type="submit" disabled={saving}>
-                {saving
-                  ? t("保存中…", "Saving…")
-                  : t("保存信笺", "Save letter")}
-              </Button>
-              <Button
-                disabled={!dirty || saving}
-                onClick={() => {
-                  setForm(original);
-                  setFailure("");
-                }}
-              >
-                {t("撤销修改", "Reset changes")}
-              </Button>
-              <a href="/letter" target="_blank" rel="noopener noreferrer">
-                {t("查看公开页面", "View public page")}
-              </a>
-            </div>
           </fieldset>
+          <div ref={actions} className="xcss-actions">
+            <Button
+              type="submit"
+              aria-disabled={saving}
+              tabIndex={saving ? -1 : undefined}
+            >
+              {saving
+                ? t("保存中…", "Saving…")
+                : t("保存信笺", "Save letter")}
+            </Button>
+            <Button
+              disabled={!dirty || saving}
+              onClick={() => {
+                setForm(original);
+                setFailure("");
+              }}
+            >
+              {t("撤销修改", "Reset changes")}
+            </Button>
+            <a href="/letter" target="_blank" rel="noopener noreferrer">
+              {t("查看公开页面", "View public page")}
+            </a>
+          </div>
         </form>
       ) : (
         !failure && <LoadingState />

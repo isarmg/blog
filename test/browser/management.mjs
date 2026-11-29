@@ -18,7 +18,8 @@ try {
       let notes = [{ id: 1, user_id: 1, username: author, content: 'Existing note', image_path: null, is_public: 1, create_time: '2026-10-12 04:05:06' }];
       let news = Array.from({ length: 101 }, (_, index) => ({ id: 101-index, content: `Update ${101-index}`, create_time: '2026-10-12 04:05:06' }));
       let adminArticle = { ...article, username: author, view_status: 0, password_required: 1, tips: 'Old hint' }, failNewsPage = 0, failLetterRead = false;
-      let pendingSiteSave;
+      let pendingSiteSave, pendingLetterSave;
+      let delayLetterSave = true;
       let delayNewsPage = 0, delayedNews;
       const sendNews = route => route.fulfill({ json: pageOf(news, new URL(route.request().url())) });
       await page.route('**/media/**', route => route.fulfill({ contentType: 'image/png', body: image.buffer }));
@@ -76,7 +77,13 @@ try {
           const saved = { id: 1, content: input.content, create_time: input.create_time.slice(0,19).replace('T',' ') };
           news = [saved, ...news.filter(item => item.id !== 1)]; return json(saved);
         }
-        if (pathname === '/api/v1/content/letter') { if (method === 'PUT') letter = request.postDataJSON(); return json(letter); }
+        if (pathname === '/api/v1/content/letter') {
+          if (method === 'PUT') {
+            if (delayLetterSave) { delayLetterSave = false; pendingLetterSave = route; return; }
+            letter = request.postDataJSON();
+          }
+          return json(letter);
+        }
         if (pathname === '/api/v1/letter') {
           if (failLetterRead) { failLetterRead = false; return route.fulfill({ status: 503, json: { code: 'unavailable', message: 'SECRET', retryable: true, request_id: 'private-id' } }); }
           return json(letter.is_public ? { recipient: letter.recipient, sender: letter.sender, content: letter.content } : null);
@@ -215,9 +222,36 @@ try {
       await page.getByRole('button', { name: 'Save changes', exact: true }).click(); await expect(page.getByRole('table', { name: 'Article updates', exact: true })).toContainText('Edited oldest update');
       await page.setViewportSize({ width: 1280, height: 900 });
 
+      await page.setViewportSize({ width: 320, height: 640 });
       await page.goto(`${base}/admin?lang=en#letter`); await page.getByLabel('Recipient', { exact: true }).fill('Reading friend'); await page.getByLabel('Sender', { exact: true }).fill('Named author');
-      const letterText = '<img src=x onerror="alert(1)">\nLiteral letter content'; await page.getByLabel('Letter content', { exact: true }).fill(letterText); await page.getByRole('checkbox', { name: 'Show publicly', exact: true }).check();
-      await page.getByRole('button', { name: 'Save letter', exact: true }).click(); await expect(page.getByText('Letter saved', { exact: true })).toBeVisible(); assert.equal(letter.is_public, true);
+      const letterText = '<img src=x onerror="alert(1)">\nLiteral letter content';
+      const letterContent = page.getByLabel('Letter content', { exact: true });
+      const showLetter = page.getByRole('checkbox', { name: 'Show publicly', exact: true });
+      const saveLetter = page.getByRole('button', { name: 'Save letter', exact: true });
+      await letterContent.fill(letterText);
+      await showLetter.check();
+      await showLetter.focus();
+      await page.keyboard.press('Tab');
+      await expect(saveLetter).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect.poll(() => Boolean(pendingLetterSave)).toBe(true);
+      const savingLetter = page.getByRole('button', { name: 'Saving…', exact: true });
+      await expect(savingLetter).toBeFocused();
+      await expect(savingLetter).toBeDisabled();
+      await expect(letterContent).toBeDisabled();
+      await page.keyboard.press('Enter');
+      await pendingLetterSave.fulfill({ status: 503, json: { code: 'unavailable', retryable: true } });
+      await expect(page.getByRole('alert')).toContainText('The service is temporarily unavailable');
+      await expect(letterContent).toHaveValue(letterText);
+      await expect(saveLetter).toBeFocused();
+      await expect(saveLetter).toBeInViewport({ ratio: 1 });
+      await page.keyboard.press('Enter');
+      await expect(page.getByText('Letter saved', { exact: true })).toBeVisible();
+      assert.equal(letter.is_public, true);
+      const letterWrites = mutations.filter(({ path }) => path === '/api/v1/content/letter');
+      assert.equal(letterWrites.length, 2);
+      assert.deepEqual(letterWrites[1], letterWrites[0]);
+      await page.setViewportSize({ width: 1280, height: 900 });
       failLetterRead = true; await page.goto(`${base}/letter?lang=en`); await expect(page.getByRole('alert')).toContainText('The service is temporarily unavailable');
       await expect(page.getByRole('button', { name: 'Open letter', exact: true })).toHaveCount(0); await expect(page.locator('body')).not.toContainText('SECRET');
       await page.getByRole('button', { name: 'Try again', exact: true }).click(); await page.getByRole('button', { name: 'Open letter', exact: true }).click();
