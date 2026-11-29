@@ -462,6 +462,30 @@ async function initialPhotoCollection(browser) {
     await expect(lightbox).toHaveCount(0);
     await expect(opener).toBeFocused();
     await expect(opener).toBeInViewport();
+    assert.equal(await page.evaluate(() => scrollY), position, 'Closing with the opener still in view preserves the page position');
+
+    await page.setViewportSize({ width: 800, height: 320 });
+    await opener.evaluate(node => {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      node.focus({ preventScroll: true });
+    });
+    await expect(opener).not.toBeInViewport();
+    await page.keyboard.press('Enter');
+    await expect(close).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(opener).toBeFocused();
+    assert.equal(await page.evaluate(() => scrollY), 0, 'Closing preserves the position when the opener already started outside the viewport');
+    await expect(opener).not.toBeInViewport();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(opener).toBeInViewport({ ratio: 1 });
+    await opener.press('Enter');
+    await expect(close).toBeFocused();
+    await page.setViewportSize({ width: 800, height: 320 });
+    await expect(gallery.first()).not.toBeInViewport();
+    await page.keyboard.press('Escape');
+    await expect(opener).toBeFocused();
+    await expect(opener).toBeInViewport();
 
     await page.setViewportSize({ width: 320, height: 640 });
     await verifyPhotoThumbnail(gallery.nth(1));

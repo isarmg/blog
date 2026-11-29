@@ -13,6 +13,16 @@ export function safeImageUrl(value: string | null | undefined) {
   }
 }
 
+function isInViewport(element: HTMLElement) {
+  const box = element.getBoundingClientRect();
+  const viewport = window.visualViewport;
+  const left = viewport?.offsetLeft ?? 0;
+  const top = viewport?.offsetTop ?? 0;
+  return box.width > 0 && box.height > 0 &&
+    box.right > left && box.left < left + (viewport?.width ?? window.innerWidth) &&
+    box.bottom > top && box.top < top + (viewport?.height ?? window.innerHeight);
+}
+
 export function PublicDialog({ className, label, onClose, children, closeOnSurface = false }: {
   className: string;
   label: string;
@@ -25,11 +35,16 @@ export function PublicDialog({ className, label, onClose, children, closeOnSurfa
     const node = dialog.current;
     if (!node) return;
     const opener = document.activeElement;
+    const openerWasVisible = opener instanceof HTMLElement && isInViewport(opener);
     node.showModal();
     node.querySelector<HTMLElement>("button:not(:disabled), a[href]")?.focus();
     return () => {
       node.close();
-      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
+      if (!(opener instanceof HTMLElement) || !opener.isConnected) return;
+      opener.focus({ preventScroll: true });
+      if (openerWasVisible && !isInViewport(opener)) {
+        opener.scrollIntoView({ behavior: "instant", block: "nearest", inline: "nearest" });
+      }
     };
   }, []);
   return (
