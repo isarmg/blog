@@ -141,17 +141,49 @@ async function verifyNavigationCorners(page) {
 
   const toggle = page.getByRole('button', { name: /^(Open|Close) navigation$/ });
   const menu = page.getByRole('navigation', { name: 'Main navigation' });
-  await toggle.focus();
-  await page.keyboard.press('Enter');
   const home = menu.getByRole('link', { name: 'Home', exact: true });
+  const love = menu.getByRole('link', { name: 'Home and love', exact: true });
+  const heading = page.getByRole('heading', { level: 1 });
+  await heading.focus();
+  await page.evaluate(() => window.scrollTo({ top: 480, behavior: 'instant' }));
+  await expect(header).not.toBeInViewport();
+  await page.keyboard.press('Shift+Tab');
+  await expect(toggle).toBeFocused();
+  await expect(toggle).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Enter');
   await expect(home).toBeFocused();
   await expect(home).toHaveCSS('outline-style', 'solid');
   await page.keyboard.press('Tab');
-  await expect(menu.getByRole('link', { name: 'Home and love', exact: true })).toBeFocused();
+  await expect(love).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
   await expect(toggle).toBeFocused();
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await expect(home).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(love).toBeFocused();
+  await page.setViewportSize({ width: 320, height: 480 });
+  await expect(toggle).toBeFocused();
+  await expect(menu).toBeHidden();
+
+  await page.keyboard.press('Enter');
+  await expect(home).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(love).toBeFocused();
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await expect(love).toBeFocused();
+  await expect(page.locator('.public-menu-toggle')).toHaveAttribute('aria-expanded', 'false');
+  await heading.focus();
+  await page.setViewportSize({ width: 320, height: 480 });
+  await expect(menu).toBeHidden();
+
+  await toggle.press('Enter');
+  await expect(home).toBeFocused();
+  await toggle.click();
+  await expect(menu).toBeHidden();
+  await expect(toggle).toBeFocused();
 
   await toggle.click();
   const frame = page.locator('.public-nav-frame');

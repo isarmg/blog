@@ -110,6 +110,9 @@ async function readingLayout(browser) {
       await page.goto(articleUrl);
       await waitForApplication(page);
       await page.evaluate(() => document.fonts.ready);
+      if (width === 320) {
+        await page.getByRole('button', { name: 'Switch to dark mode', exact: true }).press('Enter');
+      }
       const desktop = width > 900;
       const nav = toc.locator('nav');
       const details = toc.locator('details');
@@ -125,8 +128,12 @@ async function readingLayout(browser) {
         await page.keyboard.press('Tab');
         await expect(details.getByRole('link', { name: 'Section 1', exact: true })).toBeFocused();
       }
-      await (desktop ? nav : details).getByRole('link', { name: 'Section 4', exact: true }).click();
+      const section = (desktop ? nav : details).getByRole('link', { name: 'Section 4', exact: true });
+      await section.hover();
+      await expect(section).toHaveCSS('color', 'rgb(145, 221, 204)');
+      await section.click();
       await expect(page).toHaveURL(/#section-4$/);
+      await expect(section).toHaveCSS('color', 'rgb(38, 55, 66)');
       await expectBelowHeader(heading);
       if (desktop) await expectBelowHeader(nav);
     }

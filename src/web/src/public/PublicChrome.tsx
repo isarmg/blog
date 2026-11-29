@@ -21,6 +21,7 @@ const links = [
   ["🧰", t("百宝箱", "Toolbox"), "/favorite"],
   ["📪", t("留言", "Messages"), "/message"],
 ] as const;
+const mobileNavigation = "(max-width: 1180px)";
 
 export function useSiteInfo(enabled = true) {
   const [site, setSite] = useState<SiteInfo | null>(null);
@@ -141,6 +142,28 @@ export function PublicChrome({
       window.removeEventListener("scroll", schedule);
       window.cancelAnimationFrame(frame);
     };
+  }, [menuOpen]);
+  useEffect(() => {
+    const layout = window.matchMedia(mobileNavigation);
+    const resizeMenu = ({ matches: mobile }: MediaQueryListEvent) => {
+      const navigation = menu.current;
+      const toggle = menuToggle.current;
+      const focused = document.activeElement;
+      if (mobile) {
+        if (!menuOpen && navigation?.contains(focused)) {
+          toggle?.focus({ preventScroll: true });
+        }
+        return;
+      }
+      if (focused === toggle) {
+        const link = navigation?.querySelector<HTMLAnchorElement>('a[aria-current="page"]')
+          ?? navigation?.querySelector("a");
+        link?.focus({ preventScroll: true });
+      }
+      setMenuOpen(false);
+    };
+    layout.addEventListener("change", resizeMenu);
+    return () => layout.removeEventListener("change", resizeMenu);
   }, [menuOpen]);
   useEffect(() => {
     if (!menuOpen) return;
@@ -267,7 +290,12 @@ export function PublicChrome({
           }
           aria-expanded={menuOpen}
           aria-controls={menuId}
-          onClick={() => setMenuOpen((value) => !value)}
+          onClick={(event) => {
+            if (menuOpen && menu.current?.contains(document.activeElement)) {
+              event.currentTarget.focus({ preventScroll: true });
+            }
+            setMenuOpen(!menuOpen);
+          }}
         >
           {menuOpen ? "✕" : "☰"}
         </button>

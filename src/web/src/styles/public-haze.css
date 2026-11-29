@@ -69,8 +69,13 @@
   backdrop-filter: blur(14px);
 }
 
-.public-site.original-public .public-header.header-hidden {
+.public-site.original-public .public-header.header-hidden:not(:has(:focus-visible)) {
   transform: translateY(calc(-100% - var(--haze-header-offset)));
+  pointer-events: none;
+}
+
+.public-site.original-public .public-header.header-hidden:has(:focus-visible) {
+  transition: none;
 }
 
 .public-site.original-public .public-header-controls button,
@@ -102,7 +107,7 @@
     --public-header-height: 58px;
   }
 
-  .public-site.original-public .public-nav-frame.open {
+  .public-site.original-public .public-nav-frame:is(.open, :focus-within) {
     --haze-menu-gap: 8px;
     --xcss-server-corner-extent: var(--xcss-server-corner-panel, 42px);
     display: grid;
