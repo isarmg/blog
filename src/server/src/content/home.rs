@@ -144,19 +144,19 @@ async fn save_sections(
     sqlx::query("DELETE FROM home_sections")
         .execute(&mut *tx)
         .await?;
-    for item in sections {
+    let mut insert = sqlx::QueryBuilder::<sqlx::Sqlite>::new(
+        "INSERT INTO home_sections(title,kind,sort_id,priority,enabled) ",
+    );
+    insert.push_values(sections, |mut values, item| {
         let (kind, sort_id) = item.kind.database_fields();
-        sqlx::query(
-            "INSERT INTO home_sections(title,kind,sort_id,priority,enabled) VALUES(?,?,?,?,?)",
-        )
-        .bind(item.title)
-        .bind(kind)
-        .bind(sort_id)
-        .bind(item.priority)
-        .bind(item.enabled)
-        .execute(&mut *tx)
-        .await?;
-    }
+        values
+            .push_bind(item.title)
+            .push_bind(kind)
+            .push_bind(sort_id)
+            .push_bind(item.priority)
+            .push_bind(item.enabled);
+    });
+    insert.build().execute(&mut *tx).await?;
     let sections = sqlx::query_as(READ_ALL_SECTIONS)
         .fetch_all(&mut *tx)
         .await?;

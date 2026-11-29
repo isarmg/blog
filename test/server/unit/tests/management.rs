@@ -324,8 +324,8 @@ async fn home_section_targets_are_parsed_before_replacing_the_existing_sections(
         json!([
             {"title":" Latest ","kind":"latest","sort_id":null,"priority":0,"enabled":true},
             {"title":"Recommended","kind":"recommended","sort_id":null,"priority":1,"enabled":false},
-            {"title":"Category","kind":"category","sort_id":1,"priority":2,"enabled":true},
-            {"title":"Repeated category","kind":"category","sort_id":1,"priority":3,"enabled":false},
+            {"title":"Selected category","kind":"category","sort_id":1,"priority":2,"enabled":true},
+            {"title":"Repeated category","kind":"category","sort_id":1,"priority":2,"enabled":false},
         ]),
     )
     .await;
@@ -336,9 +336,12 @@ async fn home_section_targets_are_parsed_before_replacing_the_existing_sections(
     assert!(sections[0]["sort_id"].is_null());
     assert_eq!(sections[1]["kind"], "recommended");
     assert_eq!(sections[2]["kind"], "category");
+    assert_eq!(sections[2]["title"], "Selected category");
     assert_eq!(sections[2]["sort_id"], 1);
+    assert_eq!(sections[2]["priority"], 2);
     assert_eq!(sections[3]["title"], "Repeated category");
     assert_eq!(sections[3]["sort_id"], 1);
+    assert_eq!(sections[3]["priority"], 2);
     let response = admin(
         &app,
         &session,
