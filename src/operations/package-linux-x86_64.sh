@@ -29,31 +29,57 @@ original_source="$source_root"
 mkdir -m 0700 "$work/source"
 git -C "$original_source" archive --format=tar --output="$work/source.tar" "$source_revision"
 python3 - "$original_source" "$source_revision" "$work/source.tar" "$work/source" <<'SOURCE'
-import pathlib,subprocess,sys,tarfile
-repository,revision,archive,destination=sys.argv[1:]
-raw=subprocess.check_output(['git','-C',repository,'ls-tree','-rz','--full-tree',revision])
-expected={}
+from pathlib import Path, PurePosixPath
+import subprocess
+import sys
+import tarfile
+
+repository, revision, archive, destination = sys.argv[1:]
+git = ['git', '-C', repository]
+raw = subprocess.check_output([*git, 'ls-tree', '-rz', '--full-tree', revision])
+expected = {}
 for record in raw.split(b'\0'):
-    if not record: continue
-    identity,name=record.split(b'\t',1);mode,kind,object_id=identity.split()
-    if mode not in (b'100644',b'100755') or kind!=b'blob': raise SystemExit('Source tree contains an unsupported entry')
-    expected[name.decode('utf-8')]=(mode,object_id)
-seen=set()
-with tarfile.open(archive,'r:') as source:
+    if not record:
+        continue
+    identity, name = record.split(b'\t', 1)
+    mode, kind, object_id = identity.split()
+    if mode not in (b'100644', b'100755') or kind != b'blob':
+        raise SystemExit('Source tree contains an unsupported entry')
+    expected[name.decode('utf-8')] = (mode, object_id)
+seen = set()
+with (
+    tarfile.open(archive, 'r:') as source,
+    subprocess.Popen([*git, 'cat-file', '--batch'], stdin=subprocess.PIPE, stdout=subprocess.PIPE) as objects,
+):
     for item in source.getmembers():
-        relative=pathlib.PurePosixPath(item.name)
-        if relative.is_absolute() or '..' in relative.parts: raise SystemExit('Unsafe source archive path')
-        target=pathlib.Path(destination)/relative
-        if item.isdir(): target.mkdir(parents=True,exist_ok=True);continue
-        if not item.isfile() or item.name not in expected or item.name in seen: raise SystemExit('Unexpected source entry')
-        mode,object_id=expected[item.name]
-        content=source.extractfile(item).read()
-        trusted=subprocess.check_output(['git','-C',repository,'cat-file','blob',object_id.decode()])
-        if content!=trusted: raise SystemExit('Source archive bytes differ from the commit')
-        target.parent.mkdir(parents=True,exist_ok=True)
-        target.write_bytes(content);target.chmod(0o755 if mode==b'100755' else 0o644)
+        relative = PurePosixPath(item.name)
+        if relative.is_absolute() or '..' in relative.parts:
+            raise SystemExit('Unsafe source archive path')
+        target = Path(destination) / relative
+        if item.isdir():
+            target.mkdir(parents=True, exist_ok=True)
+            continue
+        if not item.isfile() or item.name not in expected or item.name in seen:
+            raise SystemExit('Unexpected source entry')
+        mode, object_id = expected[item.name]
+        content = source.extractfile(item).read()
+        objects.stdin.write(object_id + b'\n')
+        objects.stdin.flush()
+        # Each batch response is a header, exact blob bytes, and a newline.
+        header = b'%s blob %d\n' % (object_id, len(content))
+        if (objects.stdout.readline(len(header) + 1) != header
+                or objects.stdout.read(len(content)) != content
+                or objects.stdout.read(1) != b'\n'):
+            raise SystemExit('Source archive bytes differ from the commit')
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(content)
+        target.chmod(0o755 if mode == b'100755' else 0o644)
         seen.add(item.name)
-if seen!=set(expected): raise SystemExit('Source archive omitted committed files')
+    objects.stdin.close()
+    if objects.wait() != 0:
+        raise SystemExit('Could not read source commit objects')
+if seen != expected.keys():
+    raise SystemExit('Source archive omitted committed files')
 SOURCE
 source_root="$work/source"
 # Bind the verified private source snapshot to its own exact Git checkout.

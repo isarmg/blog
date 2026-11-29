@@ -10,6 +10,8 @@ from pathlib import Path
 import re
 import shutil
 import struct
+import subprocess
+import sys
 import tarfile
 import tempfile
 from types import SimpleNamespace
@@ -24,6 +26,50 @@ spec.loader.exec_module(stager)
 
 
 class Staging(unittest.TestCase):
+    def test_release_source_archive_compares_exact_git_blob_bytes(self):
+        script = (ROOT / 'src/operations/package-linux-x86_64.sh').read_text()
+        verifier = script.split("<<'SOURCE'\n", 1)[1].split('\nSOURCE\n', 1)[0]
+        with tempfile.TemporaryDirectory() as temporary:
+            work = Path(temporary)
+            repository = work / 'repository'
+            repository.mkdir()
+
+            def git(*args):
+                return subprocess.check_output(['git', '-C', repository, *args])
+
+            git('init', '--quiet')
+            (repository / 'empty').touch()
+            runner = repository / 'runner'
+            payload = b'\x00data\nwith\nnewlines'
+            runner.write_bytes(payload)
+            runner.chmod(0o755)
+            git('-c', 'core.filemode=true', 'add', 'empty', 'runner')
+            git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+                'commit', '--quiet', '-m', 'Source fixture')
+            archive = work / 'source.tar'
+            git('archive', '--output', archive, 'HEAD')
+
+            def extract(destination):
+                return subprocess.run(
+                    [sys.executable, '-I', '-B', '-', repository, 'HEAD', archive, destination],
+                    input=verifier, text=True, capture_output=True, check=False, timeout=10,
+                )
+
+            destination = work / 'verified'
+            result = extract(destination)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual((destination / 'empty').read_bytes(), b'')
+            self.assertEqual((destination / 'runner').read_bytes(), payload)
+            self.assertEqual((destination / 'runner').stat().st_mode & 0o777, 0o755)
+            runner.write_bytes(payload.replace(b'data', b'edit'))
+            with tarfile.open(archive, 'w') as tampered:
+                tampered.add(repository / 'empty', 'empty')
+                tampered.add(runner, 'runner')
+            result = extract(work / 'tampered')
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('Source archive bytes differ from the commit', result.stderr)
+            self.assertFalse((work / 'tampered/runner').exists())
+
     def test_receipt_and_staged_bytes(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
