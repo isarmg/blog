@@ -303,6 +303,10 @@ export function ArticleEditor({ id }: { id?: number }) {
   }
   const accessPasswordIssue = !article.view_status
     && articlePasswordError(article.password, hasExistingPassword);
+  const accessPasswordDescription = [
+    hasExistingPassword && "xocs-article-password-help",
+    accessPasswordIssue && "xocs-article-password-error",
+  ].filter(Boolean).join(" ") || undefined;
   return (
     <section className="xcss-content-stack">
       <PageHeader>
@@ -553,22 +557,20 @@ export function ArticleEditor({ id }: { id?: number }) {
                     <FormField label={t("文章访问密码", "Article access password")}>
                       <TextField
                         type="password"
-                        aria-describedby={accessPasswordIssue ? "xocs-article-password-error" : undefined}
+                        aria-describedby={accessPasswordDescription}
                         aria-invalid={!!accessPasswordIssue || undefined}
-                        placeholder={
-                          hasExistingPassword
-                            ? t(
-                                "留空则保留原密码",
-                                "Leave empty to keep the current password",
-                              )
-                            : t("至少 12 字节", "At least 12 bytes")
-                        }
+                        placeholder={hasExistingPassword ? undefined : t("至少 12 字节", "At least 12 bytes")}
                         value={article.password || ""}
                         onChange={(event) =>
                           change("password", event.target.value || null)
                         }
                       />
                     </FormField>
+                    {hasExistingPassword && (
+                      <span id="xocs-article-password-help" className="xocs-field-help">
+                        {t("留空则保留原密码", "Leave empty to keep the current password")}
+                      </span>
+                    )}
                     {accessPasswordIssue && (
                       <p id="xocs-article-password-error" role="alert">
                         {accessPasswordIssue}

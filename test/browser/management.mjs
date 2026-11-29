@@ -186,8 +186,23 @@ try {
       await expect(page.getByRole('table', { name: 'File list', exact: true })).toContainText(fileName);
       await expect(page.getByText(media[0].path, { exact: true })).toBeVisible();
 
-      await page.goto(`${base}/admin?lang=en#edit/1`); await page.getByRole('textbox', { name: /^Password hint\b/ }).fill('A useful hint');
-      await page.getByRole('button', { name: 'Save article', exact: true }).click(); await expect(page.getByRole('region', { name: 'Articles', exact: true })).toBeVisible(); assert.equal(adminArticle.tips, 'A useful hint');
+      await page.setViewportSize({ width: 320, height: 568 });
+      await page.goto(`${base}/admin?lang=en#edit/1`);
+      const password = page.getByLabel('Article access password', { exact: true });
+      const retentionHelp = 'Leave empty to keep the current password';
+      await page.getByRole('checkbox', { name: 'Allow comments', exact: true }).focus();
+      await page.keyboard.press('Tab');
+      await expect(password).toBeFocused();
+      await expect(password).toHaveValue('');
+      await expect(password).toHaveAccessibleDescription(retentionHelp);
+      await expect(page.getByText(retentionHelp, { exact: true })).toBeInViewport({ ratio: 1 });
+      await page.getByRole('textbox', { name: /^Password hint\b/ }).fill('A useful hint');
+      await page.getByRole('button', { name: 'Save article', exact: true }).click();
+      await expect(page.getByRole('region', { name: 'Articles', exact: true })).toBeVisible();
+      assert.equal(adminArticle.tips, 'A useful hint');
+      const articleWrite = mutations.findLast(item => item.path === '/api/v1/content/articles/1' && item.method === 'PUT');
+      assert.equal(articleWrite.body.view_status, false);
+      assert.equal(articleWrite.body.password, null);
       await page.setViewportSize({ width: 320, height: 900 });
       await page.goto(`${base}/admin?lang=en#edit/1`);
       const updates = page.getByRole('table', { name: 'Article updates', exact: true });
