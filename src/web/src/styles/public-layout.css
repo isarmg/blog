@@ -76,7 +76,22 @@
 .original-public .muted { color: var(--public-muted); }
 .original-public .home-layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 32px; }
 .original-public .home-aside { padding-top: 32px; gap: 24px; }
-.original-public .announcement { margin: 32px 0; min-height: 64px; background: var(--public-surface); color: var(--public-muted); }
+.original-public .announcement { margin: 32px 0; min-height: 64px; padding-inline: 26px; background: var(--public-surface); color: var(--public-muted); }
+.original-public .aside-search-field {
+  display: flex;
+  height: 35px;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 2px solid var(--public-border);
+  background: var(--public-surface);
+  --xcss-server-corner-extent: var(--xcss-server-corner-control, 27px);
+}
+.public-site.original-public .aside-search > .aside-search-field > :is(input, button) {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.original-public .aside-search-field > :is(input, button):focus-visible { outline-offset: -3px; }
 .original-public .section-heading { margin-bottom: 20px; color: var(--public-ink); }
 .original-public .section-heading h2 { font-size: 1.2rem; }
 .original-public .section-heading > a { display: inline-flex; align-items: center; min-height: 44px; }
@@ -90,7 +105,7 @@
 .original-public .article-card-cover { width: 100%; height: auto; aspect-ratio: 16/9; padding: 0; }
 .original-public .article-card-cover img { width: 100%; height: 100%; object-fit: cover; }
 .original-public .article-card-body,
-.original-public .article-card:nth-child(even) .article-card-body { height: auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 20px; }
+.original-public .article-card:nth-child(even) .article-card-body { height: auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 20px 26px; }
 .original-public .article-card-body h3 { min-width: 0; margin: 0; font-size: 1.18rem; line-height: 1.5; white-space: nowrap; }
 .original-public .article-card-body :is(small, .article-card-stats) { color: var(--public-muted); font-size: .8rem!important; }
 .original-public .article-card-tags { margin-top: auto; padding-top: 4px; flex-wrap: wrap; }
@@ -104,7 +119,7 @@
   margin: 0; border: 1px solid var(--public-border); background: var(--public-surface); color: var(--public-ink);
 }
 .original-public .original-list-cover { width: 100%; height: 100%; min-height: 220px; }
-.original-public .original-list-body { min-width: 0; min-height: 0; padding: 24px; }
+.original-public .original-list-body { min-width: 0; min-height: 0; padding: 24px 26px; }
 .original-public .original-list-body h3 { font-size: 1.2rem; line-height: 1.5; white-space: normal; }
 .original-public .original-list-body p { color: var(--public-muted); }
 .original-public .search-form { max-width: none; margin: 0 0 28px; }
@@ -171,7 +186,7 @@
 .original-public .wall-list > .wall-card:nth-of-type(even),
 .original-public.page-jotting .wall-list > .wall-card,
 .original-public.page-jotting .wall-list > .wall-card:nth-of-type(even) {
-  width: 100%; margin: 0; padding: 24px; border: 1px solid var(--public-border);
+  width: 100%; margin: 0; padding: 24px 26px; border: 1px solid var(--public-border);
   background: var(--public-surface); color: var(--public-ink); box-shadow: none;
 }
 .original-public .wall-list > :is(.pager, [role=alert]) { grid-column: 1/-1; }
@@ -180,12 +195,52 @@
 .original-public .wall-list > .wall-card :is(p, small) { color: inherit; }
 .original-public .favorite-page, .original-public .friend-page { max-width: none; padding-inline: 0; background: transparent; }
 .original-public .favorite-link-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 24px; }
-.original-public .friend-site-info { max-width: none; }
+.original-public .favorite-groups h2 { color: var(--public-ink); }
+.original-public :is(.favorite-link-card small, .favorite-empty, .favorite-group-empty) { color: var(--public-muted); }
+.original-public .favorite-group-empty { padding-inline: 26px; background: var(--public-surface); border-color: var(--public-border); }
+.original-public .friend-site-info {
+  max-width: none;
+  padding: 24px clamp(24px, 3vw, 36px);
+  color: var(--public-ink);
+}
+.original-public .friend-site-info h2 { margin-top: 0; }
+.original-public .friend-site-info > div { background: var(--public-soft); border-color: var(--public-accent); }
+.original-public .friend-site-info a { color: var(--public-accent); }
 .original-public .message-comment-wrap { max-width: var(--public-width); padding: 40px var(--public-gutter); box-sizing: border-box; }
 .original-public .reading-layout { max-width: none; grid-template-columns: minmax(0, 1fr) 280px; gap: 32px; }
 .original-public .reading-article { max-width: none; width: 100%; padding: clamp(24px, 3vw, 56px); background: var(--public-surface); color: var(--public-ink); }
 .original-public .reading-article .article-markdown > :is(p, ul, ol, blockquote) { max-width: 90ch; }
 .original-public .reading-card a { color: var(--public-accent); }
+.original-public .article-end-info { color: var(--public-muted); }
+.original-public .article-end-info :is(a, button) { color: var(--public-accent); }
+.original-public .article-end-info :is(a, blockquote) { background: var(--public-soft); }
+.original-public .article-end-info blockquote { --xcss-server-corner-extent: var(--xcss-server-corner-panel, 42px); }
+.original-public .article-news { background: var(--public-soft); border-color: var(--public-border); }
+.original-public .article-news :is(h2, time) { color: var(--public-accent); }
+.original-public :is(.article-copyright-dialog, .push-dialog) {
+  box-sizing: border-box;
+  padding: clamp(24px, 4vw, 35px);
+  background: var(--public-surface);
+  color: var(--public-ink);
+}
+.original-public :is(.article-copyright-dialog, .push-dialog) h2 { padding-inline-end: 44px; color: var(--public-ink); }
+.original-public .article-copyright-dialog a { color: var(--public-accent); }
+.original-public .push-dialog > a {
+  background: var(--public-accent);
+  color: var(--public-surface);
+  --xcss-server-corner-extent: var(--xcss-server-corner-control, 27px);
+}
+.original-public :is(.article-copyright-dialog > button, .push-close) {
+  right: 16px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: var(--public-soft);
+  color: var(--public-ink);
+  --xcss-server-corner-extent: var(--xcss-server-corner-control, 27px);
+}
 .original-public .article-comments h3 { color: var(--public-ink); }
 .original-public .message-comment-wrap .article-comments { background: var(--public-surface); color: var(--public-ink); border-color: var(--public-border); }
 .original-public .public-comment-head strong { color: var(--public-ink); }
@@ -200,7 +255,29 @@
 .original-public .comment-form > button { justify-self: start; }
 .original-public .comment-actions button,
 .original-public .comment-form .text-action { min-height: 44px; color: var(--public-accent); }
-.original-public .message-form-wrap .message-anonymous { color: #fff; font-size: .85rem; line-height: 1.6; }
+.original-public .message-form-wrap .message-anonymous { font-size: .85rem; line-height: 1.6; }
+.original-public .message-form-wrap form { box-sizing: border-box; }
+.original-public .message-hero:not([data-public-cover]) .message-form-wrap { text-shadow: none; }
+.original-public.page-message .message-hero:not([data-public-cover]) .message-form-wrap form {
+  background: var(--public-surface);
+  border-color: var(--public-border);
+}
+.original-public .message-hero:not([data-public-cover]) .message-form-wrap input { color: var(--public-ink); }
+.original-public .message-hero:not([data-public-cover]) .message-form-wrap input::placeholder { color: var(--public-muted); }
+.original-public .message-hero:not([data-public-cover]) .message-form-wrap button {
+  background: var(--public-soft);
+  border-color: var(--public-border);
+  color: var(--public-ink);
+}
+.original-public.theme-dark .letter-page {
+  --letter-fold: #7d5d70;
+  --letter-envelope-fill: linear-gradient(150deg, #473745, var(--public-surface));
+  background: radial-gradient(circle at 15% 20%, #403041, transparent 45%), var(--public-soft);
+  color: var(--public-ink);
+}
+.original-public.theme-dark .letter-envelope-front { border-color: var(--public-border); }
+.original-public.theme-dark .letter-paper { background: var(--public-surface); }
+.original-public.theme-dark .letter-envelope button { color: var(--public-rose); }
 .original-public .public-empty-state {
   grid-column: 1/-1; padding: clamp(28px, 4vw, 56px); border: 1px dashed var(--public-border); background: var(--public-surface); color: var(--public-muted); text-align: center;
 }
@@ -282,7 +359,7 @@
 .original-public .love-panel .travel-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; }
 .original-public .love-panel .travel-photo-image { aspect-ratio: 3/2; }
 .original-public .love-moments-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); align-items: start; gap: 24px; }
-.original-public .love-moment-card { min-width: 0; padding: 24px; border: 1px solid var(--public-border); background: var(--public-surface); }
+.original-public .love-moment-card { min-width: 0; padding: 24px 26px; border: 1px solid var(--public-border); background: var(--public-surface); }
 .original-public .love-moment-card small { color: var(--public-muted); font-size: .85rem; }
 .original-public .love-moment-card p { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.9; }
 .original-public .love-wishes { padding: 28px; border: 1px solid var(--public-border); background: var(--public-surface); }
@@ -401,9 +478,11 @@
   .original-public .sliding-title { overflow-x: auto; scrollbar-width: none; }
   .original-public .sliding-title::-webkit-scrollbar { display: none; }
   .original-public .reference-petals { display: none; }
+  .original-public .message-barrage-item { max-width: calc(100% - 14px); box-sizing: border-box; white-space: normal; overflow-wrap: anywhere; }
+  .original-public :is(.letter-envelope-front, .letter-paper) { transition: none; }
 }
 
-/* Public surface extents are retained while the shared renderer uses G4 geometry. */
+/* Public surface extents for the shared G3 renderer. */
 .original-public .public-menu-toggle { --xcss-server-corner-extent: var(--xcss-server-corner-control, 27px); }
 .original-public .article-card,
 .original-public .article-card:nth-child(even) { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
@@ -419,6 +498,8 @@
 .original-public.page-jotting .wall-list > .wall-card,
 .original-public.page-jotting .wall-list > .wall-card:nth-of-type(even) { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
 .original-public .comment-form textarea { --xcss-server-corner-extent: var(--xcss-server-corner-control, 27px); }
+.original-public :is(.message-barrage-item, .message-form-wrap button) { --xcss-server-corner-extent: var(--xcss-server-corner-control, 27px); }
+.original-public :is(.letter-envelope-front, .letter-paper) { --xcss-server-corner-extent: var(--xcss-server-corner-dialog, 54px); }
 .original-public .public-empty-state { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
 .original-public .public-empty-state button { --xcss-server-corner-extent: var(--xcss-server-corner-control, 27px); }
 .original-public .public-feedback { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
@@ -438,9 +519,3 @@
 .original-public .love-avatar,.original-public .love-avatar img,
 .original-public .love-tab-icon,.original-public .love-heart,
 .original-public .journey-turn,.original-public .reference-petals > span { --xcss-server-corner-extent: 0px; }
-
-/* Keep text clear of the active continuous corners without changing vertical spacing. */
-.original-public :is(.article-card, .original-list-card):is([data-blog-server-corner-state="paint"], [data-blog-server-corner-state="clip"]) > :is(.article-card-body, .original-list-body),
-.original-public :is(.wall-card, .love-moment-card, .favorite-group-empty, .announcement):is([data-blog-server-corner-state="paint"], [data-blog-server-corner-state="clip"]),
-.original-public .wall-list > .wall-card:is([data-blog-server-corner-state="paint"], [data-blog-server-corner-state="clip"]),
-.original-public.page-jotting .wall-list > .wall-card:is([data-blog-server-corner-state="paint"], [data-blog-server-corner-state="clip"]) { padding-inline: 26px; }

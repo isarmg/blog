@@ -150,7 +150,7 @@ function HomeAside({
           <input type="hidden" name="lang" value={searchLanguage} />
         )}
         <label htmlFor="home-search">{t("搜索", "Search")}</label>
-        <div>
+        <div className="aside-search-field">
           <input
             id="home-search"
             name="q"

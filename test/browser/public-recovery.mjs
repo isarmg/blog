@@ -432,6 +432,11 @@ async function correctedPage(browser) {
 async function modalFocus(page, dialog, first, last) {
   await expect(dialog).toBeVisible();
   await expect.poll(() => dialog.evaluate(node => node.matches(':modal'))).toBe(true);
+  await expect.poll(() => dialog.evaluate(node => {
+    const { left, right } = node.getBoundingClientRect();
+    return left >= 0 && right <= innerWidth;
+  })).toBe(true);
+  await expect(first).toHaveCSS('border-image-source', /blob:/);
   await expect(first).toBeFocused();
   await page.keyboard.press('Shift+Tab');
   await expect(last).toBeFocused();
@@ -444,7 +449,7 @@ async function modalFocus(page, dialog, first, last) {
 }
 
 async function publicModals(browser) {
-  const page = await browser.newPage({ locale: 'en', viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
+  const page = await browser.newPage({ locale: 'en', viewport: { width: 320, height: 640 }, reducedMotion: 'reduce' });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await mockApi(page, { authenticated: false });
@@ -473,6 +478,14 @@ async function publicModals(browser) {
     await page.keyboard.press('Escape');
     await expect(lightbox).toHaveCount(0);
     await expect(illustration).toBeFocused();
+
+    await page.goto(`${base}/letter?lang=en`);
+    const envelope = page.getByRole('button', { name: 'Open letter', exact: true });
+    await expect(page.locator('.letter-envelope-front')).toHaveCSS('border-image-source', /blob:/);
+    await envelope.click();
+    await expect(page.locator('.letter-paper')).toHaveCSS('border-image-source', /blob:/);
+    await page.getByRole('button', { name: 'Close letter', exact: true }).click();
+    await expect(envelope).toBeFocused();
 
     let pendingSite;
     await page.route('**/api/v1/site', route => { pendingSite = route; });
