@@ -317,8 +317,14 @@ fn base_response(status: StatusCode, content_type: &str, size: usize) -> Respons
     let mut builder = Response::builder()
         .status(status)
         .header(header::CONTENT_TYPE, content_type)
-        .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
-        .header(header::REFERRER_POLICY, "same-origin");
+        .header(
+            header::X_CONTENT_TYPE_OPTIONS,
+            HeaderValue::from_static("nosniff"),
+        )
+        .header(
+            header::REFERRER_POLICY,
+            HeaderValue::from_static("same-origin"),
+        );
     if status != StatusCode::NOT_MODIFIED {
         builder = builder.header(header::CONTENT_LENGTH, size.to_string());
     }
@@ -356,13 +362,11 @@ fn asset_response(
     );
     result.headers_mut().insert(
         header::CACHE_CONTROL,
-        if html {
+        HeaderValue::from_static(if html {
             "no-store, max-age=0"
         } else {
             "public, no-cache"
-        }
-        .parse()
-        .expect("constant cache header"),
+        }),
     );
     if !html {
         result
@@ -384,15 +388,13 @@ fn error_response(status: StatusCode, method: &Method) -> Response<Bytes> {
         b"Internal server error\n"
     };
     let mut result = base_response(status, "text/plain; charset=utf-8", message.len());
-    result.headers_mut().insert(
-        header::CACHE_CONTROL,
-        "no-store".parse().expect("constant cache header"),
-    );
+    result
+        .headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     if status == StatusCode::METHOD_NOT_ALLOWED {
-        result.headers_mut().insert(
-            header::ALLOW,
-            "GET, HEAD".parse().expect("constant allow header"),
-        );
+        result
+            .headers_mut()
+            .insert(header::ALLOW, HeaderValue::from_static("GET, HEAD"));
     }
     if method != Method::HEAD {
         *result.body_mut() = Bytes::from_static(message);
