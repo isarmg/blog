@@ -1,0 +1,91 @@
+use super::*;
+use anyhow::Result;
+use std::fs;
+
+#[test]
+fn exact_bytes_and_unlisted_outputs_are_checked() {
+    let temp = tempfile::tempdir().unwrap();
+    fs::write(temp.path().join("index.html"), b"<p>hello</p>").unwrap();
+    let inventory = Inventory {
+        format: "blog-browser-assets-v1".into(),
+        files: vec![Asset {
+            path: "index.html".into(),
+            content_type: "text/html".into(),
+            size: 12,
+            sha256: digest(b"<p>hello</p>"),
+        }],
+    };
+    verify_assets(&inventory, temp.path(), b"prefix<p>hello</p>suffix").unwrap();
+    assert!(verify_assets(&inventory, temp.path(), b"another executable").is_err());
+    fs::write(temp.path().join("extra.js"), b"unrecorded").unwrap();
+    assert!(verify_assets(&inventory, temp.path(), b"<p>hello</p>").is_err());
+}
+#[test]
+fn self_consistent_receipt_cannot_replace_the_identity_embedded_in_binary() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let dist = temp.path().join("dist");
+    fs::create_dir(&dist)?;
+    fs::write(dist.join("index.html"), "hello")?;
+    let inventory = Inventory {
+        format: "blog-browser-assets-v1".into(),
+        files: vec![Asset {
+            path: "index.html".into(),
+            content_type: "text/html".into(),
+            size: 5,
+            sha256: digest(b"hello"),
+        }],
+    };
+    let inventory_bytes = serde_json::to_vec(&inventory)?;
+    let identity = Identity {
+        format: "blog-build-v1".into(),
+        product: "blog".into(),
+        version: "1.0.1".into(),
+        source_revision: "a".repeat(40),
+        target: TARGET.into(),
+        web_assets_sha256: digest(&inventory_bytes),
+        source_dirty: true,
+        source_tree_sha256: "b".repeat(64),
+        build_mode: NativeMode::Candidate,
+        schema_sha256: "d".repeat(64),
+        core_source_sha256: "e".repeat(64),
+    };
+    let identity_bytes = serde_json::to_vec(&identity)?;
+    let binary_bytes = [
+        b"hello".as_slice(),
+        inventory_bytes.as_slice(),
+        digest(&inventory_bytes).as_bytes(),
+        identity_bytes.as_slice(),
+        digest(&identity_bytes).as_bytes(),
+    ]
+    .concat();
+    let binary = temp.path().join("blog");
+    let receipt_path = temp.path().join("blog.blog-assets.json");
+    fs::write(&binary, &binary_bytes)?;
+    let mut receipt = Receipt {
+        format: "blog-assets-receipt-v1".into(),
+        binary_sha256: digest(&binary_bytes),
+        inventory_sha256: digest(&inventory_bytes),
+        identity_sha256: digest(&identity_bytes),
+        inventory,
+        identity,
+    };
+    fs::write(&receipt_path, serde_json::to_vec(&receipt)?)?;
+    verify(&binary, &dist, &receipt_path)?;
+    receipt.identity.source_tree_sha256 = "c".repeat(64);
+    receipt.identity_sha256 = digest(&serde_json::to_vec(&receipt.identity)?);
+    fs::write(&receipt_path, serde_json::to_vec(&receipt)?)?;
+    assert!(verify(&binary, &dist, &receipt_path).is_err());
+    Ok(())
+}
+#[test]
+fn receipt_cannot_hide_unknown_fields_or_cross_project_paths() {
+    assert!(
+        serde_json::from_str::<Inventory>(
+            r#"{"format":"blog-browser-assets-v1","files":[],"extra":true}"#
+        )
+        .is_err()
+    );
+    for invalid in [".", "../other", "/tmp/other"] {
+        assert!(path(Path::new("/tmp/test"), invalid).is_err());
+    }
+}
