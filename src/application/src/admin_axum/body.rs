@@ -1,17 +1,15 @@
 //! Bounded readers for untrusted administrator HTTP bodies, shared by both adapters.
 use super::{RequestId, error};
 use crate::admin_core::{ADMIN_BODY_MAX_BYTES, ADMIN_BODY_READERS_GLOBAL, ADMIN_BODY_TIMEOUT};
+use crate::body_read::{ReadBodyError, bounded_bytes};
 use axum::{
-    body::{Body, to_bytes},
+    body::Body,
     extract::Request,
     http::{HeaderMap, HeaderValue, StatusCode, header},
     response::Response,
 };
 use bytes::Bytes;
-use std::{
-    error::Error,
-    sync::{Arc, OnceLock},
-};
+use std::sync::{Arc, OnceLock};
 use tokio::sync::{Semaphore, SemaphorePermit, TryAcquireError};
 
 #[derive(Clone)]
@@ -120,27 +118,25 @@ async fn read_bounded(
     scope: Scope,
     id: Option<&RequestId>,
 ) -> Result<Bytes, Box<Response>> {
-    match tokio::time::timeout(ADMIN_BODY_TIMEOUT, to_bytes(body, ADMIN_BODY_MAX_BYTES)).await {
+    match tokio::time::timeout(
+        ADMIN_BODY_TIMEOUT,
+        bounded_bytes(body, ADMIN_BODY_MAX_BYTES),
+    )
+    .await
+    {
         Ok(Ok(bytes)) => Ok(bytes),
-        Ok(Err(failure)) => {
-            let oversized = failure
-                .source()
-                .is_some_and(<dyn std::error::Error>::is::<http_body::LengthLimitError>);
-            Err(Box::new(error(
-                if oversized {
-                    StatusCode::PAYLOAD_TOO_LARGE
-                } else {
-                    StatusCode::BAD_REQUEST
-                },
-                if oversized {
-                    scope.too_large()
-                } else {
-                    scope.invalid()
-                },
-                false,
-                id,
-            )))
-        }
+        Ok(Err(ReadBodyError::TooLarge)) => Err(Box::new(error(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            scope.too_large(),
+            false,
+            id,
+        ))),
+        Ok(Err(ReadBodyError::Frame(_))) => Err(Box::new(error(
+            StatusCode::BAD_REQUEST,
+            scope.invalid(),
+            false,
+            id,
+        ))),
         Err(_) => Err(Box::new(error(
             StatusCode::REQUEST_TIMEOUT,
             "auth.body_timeout",

@@ -1,7 +1,7 @@
 //! Optional media selected by the site owner, never bundled fallback assets.
 use crate::{AppError, invalid};
 use serde::{Deserialize, Serialize};
-use url_encoding::address::Url;
+use url::Url;
 
 macro_rules! site_media {
     ($($field:ident),+ $(,)?) => {

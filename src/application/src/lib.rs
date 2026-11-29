@@ -12,6 +12,7 @@ pub mod admin_auth;
 pub mod admin_axum;
 pub mod admin_core;
 pub mod admin_sqlite;
+mod body_read;
 pub mod config;
 pub mod configuration_contract;
 pub mod contracts;

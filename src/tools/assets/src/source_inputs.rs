@@ -1,8 +1,8 @@
 //! Source input rules shared by the builder's build script and runtime checks.
 //!
 //! The compiled implementation basis deliberately remains conservative: it
-//! includes the complete foundation, relocated test/include data and legal
-//! documentation. The full source verification receipt retains this coverage
+//! includes vendored dependencies, test inputs and provenance records.
+//! The full source verification receipt retains this coverage
 //! independently of Cargo's selected compilation units.
 
 use crate::layout;
@@ -18,12 +18,8 @@ pub(crate) type Files = BTreeMap<String, String>;
 pub(crate) const MAX_FILE: u64 = 32 * 1024 * 1024;
 pub(crate) const MAX_PACKAGE_FILES: usize = 16_384;
 pub(crate) const MAX_VERIFICATION_FILES: usize = 131_072;
-pub(crate) const VERIFICATION_ROOTS: [&str; 4] = [
-    layout::FOUNDATION,
-    "docs/dependencies",
-    "test",
-    "compliance/licenses/upstream",
-];
+pub(crate) const VERIFICATION_ROOTS: [&str; 4] =
+    [layout::VENDOR, "docs/dependencies", "test", "compliance"];
 
 fn invalid(message: impl Into<String>) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message.into())
@@ -158,7 +154,7 @@ fn generated_web_path(path: &Path, allow_package: bool) -> bool {
             .iter()
             .any(|excluded| name == *excluded && !(allow_package && *excluded == "pkg"))
             || name.to_str().is_some_and(|name| {
-                name.starts_with(".rust-web-stage-") || name.starts_with(".previous-")
+                name.starts_with(".blog-vite-stage-") || name.starts_with(".previous-")
             })
     }) || path
         .components()
@@ -294,10 +290,6 @@ impl SnapshotFiles {
             .get(path)
             .expect("invariant: reading a source records its digest")
             .clone())
-    }
-
-    pub(crate) fn files(&mut self, root: &Path) -> io::Result<Files> {
-        self.collect(root, walk(root, MAX_PACKAGE_FILES)?)
     }
 
     pub(crate) fn collect(&mut self, repository: &Path, paths: Vec<PathBuf>) -> io::Result<Files> {

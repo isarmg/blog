@@ -1,5 +1,6 @@
 .idea/
 .vscode/
+!/vendor/**/.vscode/
 .DS_Store
 
 /target/
@@ -26,5 +27,5 @@ __pycache__/
 # Legacy package-local Cargo output.
 /test/browser-domain/target/
 
-# Atomic frontend staging directories.
-/src/web/.rust-web-stage-*/
+# Atomic Vite staging directories.
+/src/web/.blog-vite-stage-*/

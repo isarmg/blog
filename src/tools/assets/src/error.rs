@@ -54,8 +54,6 @@ pub enum LockError {
 #[derive(Debug, thiserror::Error)]
 pub enum DistributionError {
     #[error(transparent)]
-    Configuration(#[from] crate::assets::AssetError),
-    #[error(transparent)]
     Source(#[from] crate::inventory::InventoryError),
     #[error(
         "distribution must be a generated directory separate from authored source and source ancestors"
@@ -147,44 +145,11 @@ pub enum BuildError {
     #[error(transparent)]
     Inventory(#[from] crate::inventory::InventoryError),
     #[error(transparent)]
-    Graph(#[from] crate::graph::GraphError),
-    #[error(transparent)]
-    Assets(#[from] crate::assets::AssetError),
-    #[error(transparent)]
-    BrowserModule(#[from] crate::BrowserModuleError),
-    #[error(transparent)]
     Command(#[from] crate::ProcessError),
-    #[error("runtime receipt requires distribution inside its configured source root")]
-    ExternalDistribution,
-    #[error("source changed during {0}; previous outputs were preserved")]
-    SourceChanged(BuildPhase),
-    #[error("create browser build staging directory")]
+    #[error("source changed during the Web build")]
+    SourceChanged,
+    #[error("create Web build staging directory")]
     Staging(#[source] io::Error),
-    #[error("create build output directory {path:?}")]
-    CreateOutput {
-        path: PathBuf,
-        #[source]
-        source: io::Error,
-    },
-    #[error("write package source metadata {path:?}")]
-    WriteMetadata {
-        path: PathBuf,
-        #[source]
-        source: io::Error,
-    },
-}
-
-#[derive(Debug)]
-pub enum BuildPhase {
-    BrowserCompilation,
-    AssetLinking,
-}
-
-impl std::fmt::Display for BuildPhase {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str(match self {
-            Self::BrowserCompilation => "browser compilation",
-            Self::AssetLinking => "asset linking",
-        })
-    }
+    #[error("Vite distribution must contain index.html and its build marker")]
+    IncompleteDistribution,
 }

@@ -1,10 +1,8 @@
 //! References in saved content that retain managed media, including drafts.
-use pulldown_cmark::{
-    CodeBlockKind, Event, Options, Parser, Tag, TagEnd,
-    autolink::{LinkFinder, LinkKind},
-};
+use linkify::{LinkFinder, LinkKind};
+use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
 use sqlx::{Row, SqliteConnection};
-use url_encoding::address::Url;
+use url::Url;
 
 use super::formats::MediaFilename;
 use crate::AppError;
@@ -16,7 +14,7 @@ enum TextContext {
 }
 
 fn decoded_reference(value: &str) -> String {
-    let mut decoded = url_encoding::percent::percent_decode_str(value)
+    let mut decoded = percent_encoding::percent_decode_str(value)
         .decode_utf8_lossy()
         .into_owned();
     // HTML attributes may use numeric entities; Markdown and ordinary URL
@@ -58,7 +56,7 @@ fn decoded_reference(value: &str) -> String {
             }
         }
         output.push_str(rest);
-        output = url_encoding::percent::percent_decode_str(&output)
+        output = percent_encoding::percent_decode_str(&output)
             .decode_utf8_lossy()
             .into_owned();
         if output == decoded {
@@ -77,7 +75,7 @@ fn text_contains_reference(value: &str, path: &str) -> bool {
     if decoded.contains(path) || url_references(value, path) || url_references(&decoded, path) {
         return true;
     }
-    // The browser uses this same tokenizer: backslash escapes depend on the
+    // Parse Markdown contexts before interpreting media references. Backslash escapes depend on the
     // Markdown context and must never be stripped from arbitrary stored text.
     // Its destinations have already decoded CommonMark escapes and entities;
     // only URL percent decoding remains, not another HTML-entity pass.
@@ -112,7 +110,7 @@ fn text_contains_reference(value: &str, path: &str) -> bool {
         }
         Event::Start(Tag::Image { dest_url, .. } | Tag::Link { dest_url, .. }) => {
             dest_url.contains(path)
-                || url_encoding::percent::percent_decode_str(&dest_url)
+                || percent_encoding::percent_decode_str(&dest_url)
                     .decode_utf8_lossy()
                     .contains(path)
                 || url_references(&dest_url, path)
@@ -215,7 +213,7 @@ fn url_references(value: &str, path: &str) -> bool {
     let base = Url::parse("https://media.invalid/").expect("static media reference base");
     base.join(value.trim()).is_ok_and(|url| {
         matches!(url.scheme(), "http" | "https")
-            && url_encoding::percent::percent_decode_str(url.path()).decode_utf8_lossy() == path
+            && percent_encoding::percent_decode_str(url.path()).decode_utf8_lossy() == path
     })
 }
 

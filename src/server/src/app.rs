@@ -117,7 +117,7 @@ pub enum AppError {
     #[error("文件名编码无效")]
     FileNameEncoding(#[source] std::str::Utf8Error),
     #[error("媒体地址无效")]
-    MediaUrl(#[source] url_encoding::address::ParseError),
+    MediaUrl(#[source] url::ParseError),
     #[error("随机封面必须是图片地址数组或每行一个地址")]
     MediaCovers(#[source] serde_json::Error),
     #[error("信笺存储内容无效")]
@@ -263,7 +263,7 @@ pub(crate) fn router(state: RouterState, web: Option<PathBuf>) -> Result<Router,
                 .fallback_service(
                     ServeDir::new(&state.media).append_index_html_on_directories(false),
                 )
-                .layer(axum::middleware::from_fn(media::cache_response)),
+                .layer(axum::middleware::from_fn(media::serve_response)),
         )
         .merge(admin_routes)
         .merge(blog_application::admin_axum::administrator_router(

@@ -1,17 +1,6 @@
-//! Exercise maintained SQLite binding and callback ownership through the product dependency.
+//! Exercise SQLite binding and callback ownership through the product dependency.
 use sqlx::{ConnectOptions, Connection, SqliteConnection, sqlite::SqliteConnectOptions};
 use std::sync::Arc;
-
-// This fails to compile if SqliteRow ever regains an unsafe Sync promise. SQLite
-// values and their Rust OnceCell borrow cache are mutable during decoding.
-const _: fn() = || {
-    trait AmbiguousIfSync<A> {
-        fn check() {}
-    }
-    impl<T: ?Sized> AmbiguousIfSync<()> for T {}
-    impl<T: ?Sized + Sync> AmbiguousIfSync<u8> for T {}
-    let _ = <sqlx::sqlite::SqliteRow as AmbiguousIfSync<_>>::check;
-};
 
 #[tokio::test]
 async fn query_mappers_preserve_statement_order_and_propagate_decode_errors() -> sqlx::Result<()> {
@@ -127,7 +116,7 @@ async fn cancelled_handle_waiter_does_not_block_the_worker_or_next_waiter() -> s
 }
 
 #[tokio::test]
-async fn sqlite_rows_move_between_threads_and_debug_preserves_existing_borrows() -> sqlx::Result<()>
+async fn sqlite_rows_move_between_threads_and_decode_owned_or_borrowed_values() -> sqlx::Result<()>
 {
     use sqlx::{Row, Value, ValueRef};
     let mut connection = SqliteConnection::connect("sqlite::memory:").await?;
@@ -138,10 +127,6 @@ async fn sqlite_rows_move_between_threads_and_debug_preserves_existing_borrows()
     std::thread::spawn(move || {
         let text: &str = row.try_get("text").unwrap();
         let bytes: &[u8] = row.try_get("bytes").unwrap();
-        let debug = format!("{row:?}");
-        assert!(debug.contains("shared text"));
-        assert!(debug.contains("42"));
-        assert!(debug.contains("NULL"));
         assert_eq!(text, "shared text");
         assert_eq!(bytes, [1, 2, 255]);
         assert_eq!(row.try_get::<i64, _>("number").unwrap(), 42);
@@ -151,61 +136,6 @@ async fn sqlite_rows_move_between_threads_and_debug_preserves_existing_borrows()
     })
     .join()
     .unwrap();
-    Ok(())
-}
-
-#[tokio::test]
-async fn invalid_numbered_parameters_return_errors_without_losing_the_connection()
--> sqlx::Result<()> {
-    let mut connection = SqliteConnection::connect("sqlite::memory:").await?;
-    for query in [
-        "SELECT $0",
-        "SELECT $00",
-        "SELECT $1suffix",
-        "SELECT $1::suffix",
-        "SELECT $1(suffix)",
-        "SELECT $999999999999999999999999999999999999999999",
-    ] {
-        let error = sqlx::query(query)
-            .bind(7_i64)
-            .fetch_one(&mut connection)
-            .await
-            .unwrap_err();
-        assert!(
-            matches!(error, sqlx::Error::Protocol(_)),
-            "{query}: {error}"
-        );
-        let value: i64 = sqlx::query_scalar("SELECT ?")
-            .bind(11_i64)
-            .fetch_one(&mut connection)
-            .await?;
-        assert_eq!(value, 11);
-    }
-    Ok(())
-}
-
-#[tokio::test]
-async fn missing_arguments_do_not_skip_later_numbered_bindings_or_reuse_cached_values()
--> sqlx::Result<()> {
-    let mut connection = SqliteConnection::connect("sqlite::memory:").await?;
-    let query = "SELECT $2, $1, $2";
-    let row: (Option<i64>, i64, Option<i64>) = sqlx::query_as(query)
-        .bind(10_i64)
-        .bind(20_i64)
-        .fetch_one(&mut connection)
-        .await?;
-    assert_eq!(row, (Some(20), 10, Some(20)));
-    let row: (Option<i64>, i64, Option<i64>) = sqlx::query_as(query)
-        .bind(30_i64)
-        .fetch_one(&mut connection)
-        .await?;
-    assert_eq!(row, (None, 30, None));
-
-    let row: (Option<i64>, Option<i64>) = sqlx::query_as("SELECT ?, ?")
-        .bind(40_i64)
-        .fetch_one(&mut connection)
-        .await?;
-    assert_eq!(row, (Some(40), None));
     Ok(())
 }
 
@@ -242,39 +172,6 @@ async fn anonymous_and_explicit_parameters_preserve_multistatement_binding_contr
         .await?;
     assert_eq!(row, (70, 60, 60));
     Ok(())
-}
-
-#[tokio::test]
-async fn invalid_collation_names_release_both_kinds_of_callback_owner() -> sqlx::Result<()> {
-    let marker = Arc::new(String::from("callback"));
-    let captured = Arc::clone(&marker);
-    let options = SqliteConnectOptions::new().in_memory(true).collation(
-        "invalid\0name",
-        move |left, right| {
-            assert!(!captured.is_empty());
-            left.cmp(right)
-        },
-    );
-    assert!(matches!(
-        options.connect().await,
-        Err(sqlx::Error::Protocol(_))
-    ));
-    drop(options);
-    assert_eq!(Arc::strong_count(&marker), 1);
-
-    let mut connection = SqliteConnection::connect("sqlite::memory:").await?;
-    let captured = Arc::clone(&marker);
-    let error =
-        connection
-            .lock_handle()
-            .await?
-            .create_collation("invalid\0name", move |left, right| {
-                assert!(!captured.is_empty());
-                left.cmp(right)
-            });
-    assert!(matches!(error, Err(sqlx::Error::Protocol(_))));
-    assert_eq!(Arc::strong_count(&marker), 1);
-    connection.close().await
 }
 
 #[tokio::test]

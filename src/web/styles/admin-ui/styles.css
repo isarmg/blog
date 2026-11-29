@@ -1,7 +1,0 @@
-/* Shared geometry precedes behavior, palette, authentication and component layout. */
-@import "./geometry.css";
-@import "./base.css";
-@import "./content-blocks.css";
-@import "./auth.css";
-@import "./account-settings.css";
-@import "./select.css";

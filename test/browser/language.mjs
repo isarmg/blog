@@ -54,15 +54,15 @@ try {
         // Hash navigation can reuse the old document's network-idle state.
         // Wait for the actual successful list result, not just its page region.
         if (adminEmptyStates[adminPage]) {
-          await expect(page.locator('.blog-admin-shell .blog-empty')).toHaveText(adminEmptyStates[adminPage]);
-          await expect(page.locator('.blog-admin-shell .blog-loading')).toHaveCount(0);
+          await expect(page.locator('.xcss-admin-shell .xcss-empty')).toHaveText(adminEmptyStates[adminPage]);
+          await expect(page.locator('.xcss-admin-shell .xcss-loading')).toHaveCount(0);
         } else if (adminPage === 'labels') {
           await expect(page.getByRole('combobox', { name: 'Category', exact: true })).toBeEnabled();
           const category = page.getByRole('combobox', { name: 'Category', exact: true });
           await category.click();
           await expect(page.getByRole('option', { name: '中文分类', exact: true })).toBeVisible();
           await category.press('Escape');
-          await expect(page.locator('.blog-admin-shell .blog-loading')).toHaveCount(0);
+          await expect(page.locator('.xcss-admin-shell .xcss-loading')).toHaveCount(0);
         }
         assert.equal(await page.getByRole('alert').count(), 0, `${path}: ${await page.getByRole('alert').allTextContents()}`);
         await assertEnglish(page);

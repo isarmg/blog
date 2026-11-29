@@ -1,5 +1,4 @@
-// Keep startup failures visible even when the Rust/WASM module cannot load.
-// Successful application rendering remains owned by Rust.
+// Keep startup failures visible while the application bundle loads.
 export async function startApplication(initialize) {
   const html = document.documentElement;
   if (html.dataset.blogStartup) throw new Error("Application startup already began");

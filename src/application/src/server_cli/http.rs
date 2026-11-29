@@ -33,8 +33,8 @@ fn json_data_reason(error: &dyn std::error::Error) -> &'static str {
     while let Some(error) = source {
         let json_error = error.downcast_ref::<serde_json::Error>().or_else(|| {
             error
-                .downcast_ref::<serde::error_path::Error<serde_json::Error>>()
-                .map(serde::error_path::Error::inner)
+                .downcast_ref::<serde_path_to_error::Error<serde_json::Error>>()
+                .map(serde_path_to_error::Error::inner)
         });
         if let Some(error) = json_error {
             // Inspect only the serializer's stable category prefixes. Neither

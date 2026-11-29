@@ -1,11 +1,5 @@
 #!/usr/bin/env python3
-"""Check local documentation links and Rust's literal documentation inputs.
-
-Project documentation is checked without network access. Original upstream prose
-under docs/dependencies/origins/<origin>/ remains reference material; its relative
-links can describe files outside the retained product. The origins index itself
-and all current guides are checked normally.
-"""
+"""Check project documentation links and literal Rust documentation inputs."""
 from __future__ import annotations
 
 import html
@@ -134,9 +128,7 @@ def documents(root: Path) -> list[Path]:
     paths.extend((root / 'src/tools').rglob('*.md'))
     paths.extend(root / name for name in (
         'src/interface/README.md', 'src/interface/dom/README.md', 'src/interface/macros/README.md'))
-    origin_root = root / 'docs/dependencies/origins'
-    return sorted(path for path in set(paths) if path.is_file() and
-                  not (path.is_relative_to(origin_root) and len(path.relative_to(origin_root).parts) > 1))
+    return sorted(path for path in set(paths) if path.is_file())
 
 
 def check_links(root: Path) -> tuple[list[str], int]:
@@ -252,6 +244,8 @@ def check_inputs(root: Path) -> tuple[list[str], int]:
                 if not target.is_relative_to(root.resolve()) or not target.is_file():
                     errors.append(f'{path.relative_to(root)}:{line}: missing local documentation input: {name}')
     for path in source_files(root, 'Cargo.toml'):
+        if path.is_relative_to(root / 'vendor'):
+            continue
         readme = tomllib.loads(path.read_text()).get('package', {}).get('readme')
         if isinstance(readme, str):
             count += 1

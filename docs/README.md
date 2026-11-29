@@ -1,6 +1,6 @@
 # Blog 文档
 
-服务端和构建工具支持 AMD64 Linux GNU/glibc，浏览器界面使用 Rust/WASM。所有日期、时间输入、显示和日志日界统一使用 UTC。
+服务端和构建工具支持 AMD64 Linux GNU/glibc，Web 使用 React、TypeScript 和 Vite。所有日期、时间输入、显示和日志日界统一使用 UTC。
 
 ## 安装与使用
 
@@ -24,9 +24,9 @@
 | [完整编码方案](../RUST_CODING_RULES.md) | 类型设计、错误、持久化、并发、测试与项目适配 |
 | [测试目录](../test/README.md) | 测试分层、私有单元测试接线和验证命令 |
 | [浏览器测试](browser-testing.md) | Node/Playwright 环境、测试入口与覆盖范围 |
-| [源码布局与校验](source-layout.md) | 本地依赖解析、源码摘要、来源和许可材料 |
-| [依赖文档](dependencies/README.md) | 按职责组织的说明、当前包目录、本地来源资料与 API 文档 |
-| [Cargo 依赖关系](RUST_SOURCE_ARCHITECTURE.md) | 从当前 manifest 生成的构建入口和直接消费者 |
-| [第三方源码清单](THIRD_PARTY_RUST_SOURCES.md) | 当前实现与原始名称、版本、许可证的映射 |
+| [源码布局与校验](source-layout.md) | 离线解析、更新依赖、源码摘要和许可材料 |
+| [依赖文档](dependencies/README.md) | 直接依赖、API 文档和浏览器测试工具 |
+| [Cargo 依赖关系](RUST_SOURCE_ARCHITECTURE.md) | 构建入口、目标及依赖图查看方法 |
+| [第三方源码](THIRD_PARTY_RUST_SOURCES.md) | Cargo 锁文件、上游许可证和来源记录 |
 
 项目入口见[仓库首页](../README.md)，许可证见 [LICENSE](../LICENSE)。版本发布说明由 [GitHub Releases](https://github.com/isarmg/blog/releases) 提供。

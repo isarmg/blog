@@ -15,7 +15,6 @@ use std::{
 
 pub mod build;
 mod error;
-pub mod wasm;
 
 pub use error::Error;
 type Result<T> = std::result::Result<T, Error>;

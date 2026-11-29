@@ -32,7 +32,7 @@ function observeApplicationRequests(page){
 }
 export async function waitForApplication(page){
   const {expect}=await import('./dependencies.mjs');
-  await expect(page.locator('html')).toHaveAttribute('data-blog-runtime','blog-interface');
+  await expect(page.locator('html')).toHaveAttribute('data-blog-runtime','react');
   for(let pass=0;pass<2;pass++){
     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     await expect.poll(()=>[...(applicationRequests.get(page)??[])].map(request=>request.url()),{message:`Current application reads: ${page.url()}`}).toEqual([]);

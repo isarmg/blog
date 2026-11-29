@@ -1,4 +1,5 @@
 use super::*;
+use axum::body::to_bytes;
 use http_body::Frame;
 use std::{
     convert::Infallible,
@@ -185,6 +186,27 @@ async fn slow_body_deadline_and_cancellation_drop_body_and_permit() {
     drop(read);
     assert!(dropped.load(Ordering::SeqCst));
     assert_eq!(admission.0.available_permits(), ADMIN_BODY_READERS_GLOBAL);
+}
+
+#[tokio::test(start_paused = true)]
+async fn continuously_ready_empty_frames_respect_the_deadline() {
+    let stream =
+        futures::stream::iter((0..4096).map(|_| Ok::<_, Infallible>(Frame::data(Bytes::new()))));
+    let mut read = std::pin::pin!(read_bounded(
+        Body::new(http_body_util::StreamBody::new(stream)),
+        Scope::Login,
+        None,
+    ));
+    std::future::poll_fn(|cx| {
+        assert!(read.as_mut().poll(cx).is_pending());
+        Poll::Ready(())
+    })
+    .await;
+    tokio::time::advance(ADMIN_BODY_TIMEOUT).await;
+    assert_eq!(
+        read.await.unwrap_err().status(),
+        StatusCode::REQUEST_TIMEOUT
+    );
 }
 
 #[tokio::test]

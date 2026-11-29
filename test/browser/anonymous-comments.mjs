@@ -134,7 +134,7 @@ try {
           }
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
           const header = await page.locator('.public-header').evaluate(element => {
-            const surface = element.querySelector(':scope > [data-blog-server-corner-decoration]') || element;
+            const surface = element.querySelector(':scope > [data-xcss-server-corner-decoration]') || element;
             const style = getComputedStyle(surface);
             return { background: style.backgroundColor, blur: style.backdropFilter };
           });

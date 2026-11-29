@@ -2,23 +2,20 @@ use super::*;
 
 const RECEIPT_FIXTURE: [(&str, &str); 6] = [
     (
-        "compliance/licenses/upstream/example/LICENSE",
+        "compliance/licenses/integrated/example/LICENSE",
         "upstream license\n",
     ),
     ("docs/dependencies/example/README.md", "dependency docs\n"),
+    ("test/example/case.rs", "#[test]\nfn case() {}\n"),
     (
-        "src/foundation/example/Cargo.toml",
+        "vendor/example-1.0.0/Cargo.toml",
         "[package]\nname='example'\nversion='1.0.0'\n",
     ),
+    ("vendor/example-1.0.0/src/lib.rs", "pub const VALUE:u8=1;\n"),
     (
-        "src/foundation/example/src/lib.rs",
-        "pub const VALUE:u8=1;\n",
-    ),
-    (
-        "src/foundation/example/src/target/data.rs",
+        "vendor/example-1.0.0/src/target/data.rs",
         "pub const DATA:u8=1;\n",
     ),
-    ("test/example/case.rs", "#[test]\nfn case() {}\n"),
 ];
 
 fn fixture() -> io::Result<tempfile::TempDir> {
@@ -35,10 +32,10 @@ fn fixture() -> io::Result<tempfile::TempDir> {
 fn full_verification_preserves_existing_receipt_encoding_and_source_coverage() -> io::Result<()> {
     let repository = fixture()?;
     for ignored in [
-        "src/foundation/example/target/generated",
+        "vendor/example-1.0.0/target/generated",
         "test/__pycache__/generated",
         "docs/dependencies/.git/generated",
-        "compliance/licenses/upstream/.pytest_cache/generated",
+        "compliance/licenses/integrated/.pytest_cache/generated",
     ] {
         let path = repository.path().join(ignored);
         fs::create_dir_all(path.parent().unwrap())?;
@@ -53,7 +50,7 @@ fn full_verification_preserves_existing_receipt_encoding_and_source_coverage() -
     // independently calculated with Python hashlib over these fixture bytes.
     assert_eq!(
         digest(&inputs),
-        "0f5df871b4fdcb32273dc2babdb0254c9c139af3b25a0589be717c0b57ac6e36"
+        "408e6a606e1d8ee9b0931e5233b41dc36402e06ce2e7ddf7088373870a5e3444"
     );
     Ok(())
 }
@@ -102,7 +99,7 @@ fn authored_web_inputs_cover_custom_directories_and_exclude_generated_material()
         "dist/old.js",
         "node_modules/package/entry.js",
         "custom/node_modules/package/entry.js",
-        ".rust-web-stage-example/pkg/bridge.js",
+        ".blog-vite-stage-example/pkg/bridge.js",
         ".previous-example/assets/old.js",
         "custom/__pycache__/old",
     ]) {
@@ -150,8 +147,7 @@ fn verification_rejects_linked_sources_and_special_objects() -> io::Result<()> {
     let _listener = UnixListener::bind(&socket)?;
     assert!(verification_paths(root).is_err());
     fs::remove_file(socket)?;
-    fs::create_dir(root.join("src"))?;
-    symlink("missing", root.join("src/foundation"))?;
+    symlink("missing", root.join("vendor"))?;
     assert!(verification_paths(root).is_err());
     Ok(())
 }

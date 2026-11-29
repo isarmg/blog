@@ -1,5 +1,4 @@
-// New Rust-domain coverage. Production assets and WASM are real; API payloads
-// and the OS clipboard are explicit disposable adapters, never live writes.
+// Use built browser assets with disposable API responses and clipboard state.
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { chromium, firefox, expect } from './dependencies.mjs';

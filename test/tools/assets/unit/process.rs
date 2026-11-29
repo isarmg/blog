@@ -292,13 +292,4 @@ fn cancellation_latch_fixture() {
     )
     .unwrap_err();
     assert!(format!("{error:#}").contains("command cancelled"));
-    tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .unwrap()
-        .block_on(async {
-            tokio::time::timeout(Duration::from_millis(100), cancellation())
-                .await
-                .expect("Previously latched cancellation must wake late listeners");
-        });
 }

@@ -107,17 +107,18 @@ A setext title
             self.assertEqual(len(errors), 1)
             self.assertIn('escapes repository', errors[0])
 
-    def test_only_original_prose_is_exempt(self):
+    def test_vendored_docs_and_manifest_are_outside_the_project_doc_check(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            origin = root / 'docs/dependencies/origins/original-1.0'
+            origin = root / 'vendor/example-1.0.0'
             origin.mkdir(parents=True)
-            (root / 'README.md').write_text('')
+            (root / 'README.md').write_text('[index](missing.md)')
             (origin / 'README.md').write_text('[old](missing.md)')
-            (origin.parent / 'README.md').write_text('[index](missing.md)')
+            (origin / 'Cargo.toml').write_text('[package]\nreadme="missing.md"\n')
             errors, _ = check.check_links(root)
             self.assertEqual(len(errors), 1)
-            self.assertIn('origins/README.md', errors[0])
+            self.assertIn('README.md', errors[0])
+            self.assertEqual(check.check_inputs(root), ([], 0))
 
     def test_rust_literals_ignore_comments_and_string_examples(self):
         source = r'''// include_str!("absent.md")
@@ -134,10 +135,10 @@ const B: &[u8] = include_bytes!(
 '''
         self.assertEqual([name for _, name in check.rust_includes(source)], ['guide.md', '../other.md'])
 
-    def test_missing_documentation_build_inputs_fail_even_in_original_sources(self):
+    def test_missing_documentation_build_inputs_fail_in_project_sources(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            source = root / 'src/foundation/test'
+            source = root / 'src/component'
             source.mkdir(parents=True)
             (source / 'lib.rs').write_text('#![doc = include_str!("missing.md")]\ninclude_bytes!("fixture.bin");\n')
             (source / 'Cargo.toml').write_text('[package]\nname = "test"\nreadme = "other.md"\n')

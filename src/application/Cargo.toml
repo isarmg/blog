@@ -10,96 +10,51 @@ build = "../tools/assets/src/platform_contract.rs"
 
 [features]
 default = ["tracing"]
-tracing = ["tracing/registry"]
+tracing = ["dep:tracing-subscriber"]
 
 [dependencies]
-num-traits = { path = "../foundation/math/numeric-traits", package = "blog-math-numeric-traits" }
-schemars = { path = "../foundation/format/json-schema",package = "blog-format-json-schema"}
-argon2 = {  features = ["std"], path = "../foundation/crypto/password-derivation",package = "blog-crypto-password-derivation"}
-base64 = {  path = "../foundation/encoding/application-base-encoding",package = "blog-encoding-application-base-encoding"}
-getrandom = {  path = "../foundation/platform/system-entropy",package = "blog-platform-system-entropy"}
-hmac = {  path = "../foundation/crypto/message-authentication",package = "blog-crypto-message-authentication"}
-sha2 = { default-features = false, features = ["alloc"], path = "../foundation/crypto/secure-hash", package = "blog-crypto-secure-hash" }
-subtle = {  path = "../foundation/crypto/constant-time-comparison",package = "blog-crypto-constant-time-comparison"}
-thiserror = {  path = "../foundation/diagnostics/typed-error",package = "blog-diagnostics-typed-error"}
-bytes = {  path = "../foundation/encoding/byte-buffer",package = "blog-encoding-byte-buffer"}
-mime = {  path = "../foundation/network/media-type",package = "blog-network-media-type"}
-tokio = {  features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"], path = "../foundation/runtime/task-scheduler",package = "blog-runtime-task-scheduler"}
-serde = {  features = ["derive", "error-path"], path = "../foundation/format/data-model",package = "blog-format-data-model",default-features = true,optional = false}
-serde_json = {  path = "../foundation/format/json",package = "blog-format-json"}
-async-trait = {  path = "../foundation/syntax/async-trait",package = "blog-syntax-async-trait"}
-sqlx = {  default-features = false, path = "../foundation/storage/sqlite-access",package = "blog-storage-sqlite-access"}
-rustix = {  features = ["event", "fs", "process"], path = "../foundation/platform/system-calls",package = "blog-platform-system-calls"}
-libsqlite3-sys = {  path = "../foundation/storage/sqlite-native",package = "blog-storage-sqlite-native"}
-tempfile = {  path = "../foundation/filesystem/temporary-storage",package = "blog-filesystem-temporary-storage"}
-libc = { path = "../foundation/platform/system-abi",package = "blog-platform-system-abi"}
-tokio-util = {  features = ["rt"], path = "../foundation/runtime/scheduled-io",package = "blog-runtime-scheduled-io"}
-socket2 = {  path = "../foundation/platform/socket-options",package = "blog-platform-socket-options"}
-chrono = {  default-features = false, features = ["now"], path = "../foundation/format/date-time",package = "blog-format-date-time"}
-http = {  path = "../foundation/network/http-message",package = "blog-network-http-message"}
+argon2 = { workspace = true, features = ["std"] }
+async-trait = { workspace = true }
+axum = { workspace = true, features = ["json", "query", "tower-log", "tracing"] }
+base64 = { workspace = true }
+bytes = { workspace = true }
+chrono = { workspace = true, features = ["now"] }
+futures = { workspace = true, features = ["executor"] }
+getrandom = { workspace = true, features = ["std"] }
+hmac = { workspace = true }
+http = { workspace = true }
+http-body = { workspace = true }
+http-body-util = { workspace = true }
+hyper = { workspace = true, features = ["http1", "server"] }
+hyper-util = { workspace = true }
+libc = { workspace = true }
+libsqlite3-sys = { workspace = true }
+mime = { workspace = true }
+num-traits = { workspace = true, features = ["std"] }
+rustix = { workspace = true, features = ["event", "fs", "process"] }
+schemars = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+serde_path_to_error = { workspace = true }
+sha2 = { workspace = true }
+socket2 = { workspace = true }
+sqlx = { workspace = true }
+subtle = { workspace = true }
+tempfile = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = [
+    "fs", "io-util", "macros", "net", "rt-multi-thread",
+    "signal", "sync", "time",
+] }
+tokio-util = { workspace = true, features = ["rt"] }
+tower = { workspace = true, features = ["util"] }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true, optional = true }
+url = { workspace = true }
 
 [dev-dependencies]
-# Fixtures assert how synthetic peer information is handled. The product uses its own HTTP/1 listener.
-axum = { default-features = false, features = ["tokio"], path = "../foundation/network/request-router", package = "blog-network-request-router" }
-tokio = { default-features = false, features = ["test-util"], path = "../foundation/runtime/task-scheduler", package = "blog-runtime-task-scheduler" }
-
-[dependencies.axum]
-path = "../foundation/network/request-router"
-package = "blog-network-request-router"
-default-features = false
-features = ["json", "query", "tower-log", "tracing"]
-
-[dependencies.http-body]
-path = "../foundation/network/body-stream"
-package = "blog-network-body-stream"
-default-features = true
-features = [
-    "utilities",
-]
-
-[dependencies.hyper]
-features = [
-    "http1",
-    "server",
-    "tokio",
-]
-path = "../foundation/network/http-transport"
-package = "blog-network-http-transport"
-default-features = true
-
-[dependencies.tower]
-features = [
-    "util",
-]
-path = "../foundation/network/request-pipeline"
-package = "blog-network-request-pipeline"
-default-features = true
-
-[dependencies.futures]
-path = "../foundation/runtime/async-toolkit"
-package = "blog-runtime-async-toolkit"
-default-features = false
-features = ["executor"]
-
-[dependencies.tracing]
-path = "../foundation/diagnostics/structured-events"
-package = "blog-diagnostics-structured-events"
-default-features = false
-features = ["std"]
-
-[dependencies.url-encoding]
-path = "../foundation/network/web-address"
-package = "blog-network-web-address"
-default-features = true
-features = [
-    "parser",
-    "std",
-]
-
-
-[[test]]
-name = "body_collection"
-path = "../../test/application/integration/body_collection.rs"
+axum = { workspace = true, features = ["tokio"] }
+tokio = { workspace = true, features = ["test-util"] }
 
 [[test]]
 name = "crypto_vectors"

@@ -5,8 +5,8 @@
 ## 项目约束
 
 - 业务源码放在 `src/`，测试实现和专用输入放在 `test/`；使用 `#[path]` 连接私有单元测试，不把测试实现迁回业务文件。
-- 使用 edition 2024 和 Rust 1.100.0。原生仅支持 Linux AMD64 GNU/glibc；浏览器使用 WASM。
-- 依赖是本仓库维护的实现，保持职责划分、本地路径、唯一 workspace 和 Cargo.lock。原始归档、来源身份和许可证保存在 `compliance/`，审计按原始身份执行。
+- 使用 edition 2024 和 Rust 1.100.0。服务端仅支持 Linux AMD64 GNU/glibc。Web 使用 React、TypeScript 和 Vite。
+- 本仓库的项目包通过根 workspace 使用路径依赖。第三方 Rust 依赖使用 crates.io 发布版本，由唯一的 Cargo.lock 锁定并用 cargo vendor 同步到 `vendor/`。审计直接读取 Cargo.lock。
 - 只支持当前代码与数据格式；不新增旧版本迁移、兼容分支或未使用的配置、参数、trait、泛型。
 - 优先可维护性。两种实现同样正确时选择更短、更直接的实现；性能改动先测量，并保留行为证据。
 - 文档描述当前接口、架构、配置与使用方法；改进记录和维护过程由 Git 与 GitHub Releases 承担。

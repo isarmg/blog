@@ -4,7 +4,7 @@ use std::error::Error as _;
 #[tokio::test]
 async fn media_parse_failures_retain_sources_without_echoing_values() {
     let json_error = serde_json::from_str::<Vec<String>>(r#"["private-cover",false]"#).unwrap_err();
-    let url_error = url_encoding::address::Url::parse("http://[private-host]").unwrap_err();
+    let url_error = url::Url::parse("http://[private-host]").unwrap_err();
     let errors = [
         AppError::MediaCovers(json_error),
         AppError::MediaUrl(url_error),

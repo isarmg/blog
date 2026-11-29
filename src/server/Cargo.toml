@@ -9,70 +9,43 @@ build = "build.rs"
 description = "博客 HTTP 服务、内容业务与管理员 API"
 
 [dependencies]
-schemars = { path = "../foundation/format/json-schema",package = "blog-format-json-schema"}
-thiserror = { path = "../foundation/diagnostics/typed-error", package = "blog-diagnostics-typed-error" }
-async-trait = { path = "../foundation/syntax/async-trait",package = "blog-syntax-async-trait"}
-chrono = { default-features = false, features = ["std"], path = "../foundation/format/date-time", package = "blog-format-date-time" }
-clap = {  features = ["derive"], path = "../foundation/cli/arguments",package = "blog-cli-arguments"}
-sha2 = { default-features = false, features = ["alloc"], path = "../foundation/crypto/secure-hash", package = "blog-crypto-secure-hash" }
-serde = {  features = ["derive"], path = "../foundation/format/data-model",package = "blog-format-data-model"}
-serde_json = { path = "../foundation/format/json",package = "blog-format-json"}
-sqlx = {  default-features = false, features = ["json", "derive"], path = "../foundation/storage/sqlite-access",package = "blog-storage-sqlite-access"}
-tokio = {  features = ["macros", "rt-multi-thread", "net", "signal", "fs", "sync"], path = "../foundation/runtime/task-scheduler",package = "blog-runtime-task-scheduler"}
-tower-http = {  features = ["fs", "trace"], path = "../foundation/network/http-middleware",package = "blog-network-http-middleware"}
-tempfile = { path = "../foundation/filesystem/temporary-storage",package = "blog-filesystem-temporary-storage"}
-blog-application = {  features = ["tracing"], path = "../application"}
-pulldown-cmark = { default-features = false, path = "../foundation/assets/markdown-parser", package = "blog-assets-markdown-parser" }
-
-[build-dependencies]
-schemars = { path = "../foundation/format/json-schema",package = "blog-format-json-schema"}
-serde = {  features = ["derive"], path = "../foundation/format/data-model",package = "blog-format-data-model"}
-sha2 = { default-features = false, features = ["alloc"], path = "../foundation/crypto/secure-hash", package = "blog-crypto-secure-hash" }
-serde_json = { path = "../foundation/format/json",package = "blog-format-json"}
-# Build scripts reuse schema and asset helpers, not the runtime log collector.
-blog-application = { default-features = false, path = "../application" }
+async-trait = { workspace = true }
+axum = { workspace = true, features = ["json"] }
+blog-application = { features = ["tracing"], path = "../application" }
+chrono = { workspace = true, features = ["std"] }
+linkify = { workspace = true }
+clap = { workspace = true, features = ["derive"] }
+percent-encoding = { workspace = true }
+pulldown-cmark = { workspace = true }
+schemars = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+sqlx = { workspace = true, features = ["derive", "json"] }
+tempfile = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["fs", "macros", "net", "rt-multi-thread", "signal", "sync"] }
+tower-http = { workspace = true, features = ["fs", "trace"] }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true, features = ["smallvec", "tracing-log"] }
+url = { workspace = true }
 
 [dev-dependencies]
-# The dependency contracts also exercise local time transitions and timestamp serialization.
-chrono = { default-features = false, features = ["clock", "serde"], path = "../foundation/format/date-time", package = "blog-format-date-time" }
-anyhow = { path = "../foundation/diagnostics/error-context", package = "blog-diagnostics-error-context" }
-tokio = { default-features = false, features = ["test-util"], path = "../foundation/runtime/task-scheduler", package = "blog-runtime-task-scheduler" }
-http-body = { path = "../foundation/network/body-stream", package = "blog-network-body-stream" }
+anyhow = { workspace = true }
+chrono = { workspace = true, features = ["serde"] }
+http-body = { workspace = true }
+tokio = { workspace = true, features = ["test-util"] }
+tower = { workspace = true, features = ["util"] }
+
+[build-dependencies]
+blog-application = { default-features = false, path = "../application" }
+schemars = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
 
 [features]
 maintenance = []
-
-
-[dependencies.axum]
-path = "../foundation/network/request-router"
-package = "blog-network-request-router"
-default-features = false
-features = ["json"]
-
-[dependencies.url-encoding]
-path = "../foundation/network/web-address"
-package = "blog-network-web-address"
-default-features = false
-features = [
-    "parser",
-    "std",
-]
-
-[dependencies.tracing]
-path = "../foundation/diagnostics/structured-events"
-package = "blog-diagnostics-structured-events"
-default-features = false
-# The blog supplies its own structured log sink; keep the log bridge and inline spans.
-features = ["registry", "log-tracer", "smallvec"]
-
-[dev-dependencies.tower]
-features = [
-    "util",
-]
-path = "../foundation/network/request-pipeline"
-package = "blog-network-request-pipeline"
-default-features = true
-
 
 [[test]]
 name = "date_time_contracts"
@@ -85,14 +58,6 @@ path = "../../test/server/integration/deployment_contract.rs"
 [[test]]
 name = "maintenance"
 path = "../../test/server/integration/maintenance.rs"
-
-[[test]]
-name = "media_paths"
-path = "../../test/server/integration/media_paths.rs"
-
-[[test]]
-name = "media_ranges"
-path = "../../test/server/integration/media_ranges.rs"
 
 [[test]]
 name = "record_derives"

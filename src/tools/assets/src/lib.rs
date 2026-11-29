@@ -1,14 +1,8 @@
 #![forbid(unsafe_code)]
-pub mod assets;
-mod browser_module;
 mod error;
-pub use browser_module::BrowserModuleError;
-pub use error::{BuildError, BuildPhase, DistributionError, LockError, PublishError};
+pub use error::{BuildError, DistributionError, LockError, PublishError};
 pub use process::ProcessError;
-pub mod dev;
-pub mod graph;
 pub mod inventory;
-pub mod javascript;
 mod layout;
 mod process;
 pub mod server_build;
@@ -35,10 +29,8 @@ pub(crate) fn error_chain(error: &(dyn std::error::Error + 'static)) -> String {
 }
 
 pub const RUST: &str = env!("CARGO_PKG_RUST_VERSION");
-pub const BRIDGE_ABI: &str = "blog-browser-bridge/1";
-pub const TARGET: &str = "wasm32-unknown-unknown";
 
-/// Latch CLI cancellation, stop owned commands and close local preview servers.
+/// Latch CLI cancellation, stop owned commands.
 /// Signal handlers belong to the executable; calling this installs none.
 pub fn request_cancellation() {
     process::cancel();
@@ -65,7 +57,7 @@ pub fn compiled_inputs() -> Vec<(&'static str, String)> {
             .map(|(name, digest)| (name, digest.to_owned())),
     )
     .chain([(
-        layout::FOUNDATION,
+        layout::VENDOR,
         include!(concat!(env!("OUT_DIR"), "/foundation-inputs.rs")).to_owned(),
     )])
     .collect()
@@ -79,7 +71,7 @@ pub struct Options {
     pub dist: Option<PathBuf>,
 }
 
-/// A stable product lock covers compilation, linking and paired publication.
+/// A stable product lock covers compilation and publication.
 /// Its file is never renamed, removed or repaired by a competing producer.
 pub(crate) struct BuildLock {
     root: PathBuf,
@@ -211,9 +203,16 @@ fn validate_distribution(root: &Path, output: &Path) -> std::result::Result<(), 
         || output == root.join(layout::WEB)
         || (output.starts_with(root.join("src"))
             && !output.starts_with(root.join(layout::WEB).join("dist")))
-        || ["test", "crates", "tools", "compliance", "docs"]
-            .iter()
-            .any(|directory| output.starts_with(root.join(directory)))
+        || [
+            "test",
+            "crates",
+            "tools",
+            "compliance",
+            "docs",
+            layout::VENDOR,
+        ]
+        .iter()
+        .any(|directory| output.starts_with(root.join(directory)))
         || output == root.join(layout::WEB).join("pkg")
     {
         return Err(DistributionError::AuthoredDirectory);
@@ -222,14 +221,10 @@ fn validate_distribution(root: &Path, output: &Path) -> std::result::Result<(), 
 }
 
 pub fn distribution(options: &Options) -> std::result::Result<PathBuf, DistributionError> {
-    let output = match &options.dist {
-        Some(path) => path.clone(),
-        None => PathBuf::from(
-            assets::Config::read(&options.root.join(layout::WEB))?
-                .web
-                .dist,
-        ),
-    };
+    let output = options
+        .dist
+        .clone()
+        .unwrap_or_else(|| Path::new(layout::WEB).join("dist"));
     resolve_distribution(&options.root, output)
 }
 
@@ -272,26 +267,38 @@ fn resolve_distribution(
     Ok(output)
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum CargoAction {
-    Build,
+#[derive(Clone, Copy)]
+pub enum WebAction {
     Check,
     Test,
 }
 
-impl CargoAction {
-    fn as_str(self) -> &'static str {
-        match self {
-            Self::Build => "build",
-            Self::Check => "check",
-            Self::Test => "test",
-        }
-    }
+pub fn web_action(options: &Options, action: WebAction) -> Result<()> {
+    let script = match action {
+        WebAction::Check => "check",
+        WebAction::Test => "test:unit",
+    };
+    run_npm(options, script, &[])?;
+    Ok(())
 }
 
-pub fn cargo_action(options: &Options, action: CargoAction) -> Result<()> {
-    let (package, _) = graph::resolve_policy(options)?;
-    run_cargo_action(options, action, &package)
+fn run_npm(options: &Options, script: &str, arguments: &[&std::ffi::OsStr]) -> Result<()> {
+    let mut command = Command::new("npm");
+    if options.offline {
+        command.arg("--offline");
+    }
+    command
+        .args(["run", script])
+        .current_dir(options.root.join(layout::WEB));
+    if !arguments.is_empty() {
+        command.arg("--").args(arguments);
+    }
+    process::run(
+        &mut command,
+        process::Policy::build(64 * 1024 * 1024).live_stdout(),
+        "Run Web build command",
+    )?;
+    Ok(())
 }
 
 fn cargo_command(root: &Path, manifest: &Path, action: &str) -> Command {
@@ -303,48 +310,6 @@ fn cargo_command(root: &Path, manifest: &Path, action: &str) -> Command {
         .arg(manifest)
         .current_dir(root);
     command
-}
-
-fn run_cargo_action(options: &Options, action: CargoAction, package: &str) -> Result<()> {
-    let mut command = cargo_command(
-        &options.root,
-        &options.root.join("Cargo.toml"),
-        action.as_str(),
-    );
-    command.args(["--package", package]);
-    if action != CargoAction::Test {
-        command.args(["--target", TARGET]);
-    }
-    if action == CargoAction::Build && !options.debug {
-        command.args(["--profile", "web-release"]);
-    }
-    command.env("CARGO_TARGET_DIR", target_directory(options));
-    if env::var_os("CARGO_BUILD_JOBS").is_none() {
-        command.env("CARGO_BUILD_JOBS", "2");
-    }
-    if env::var_os("CARGO_PROFILE_DEV_DEBUG").is_none() {
-        command.env("CARGO_PROFILE_DEV_DEBUG", "0");
-    }
-    if env::var_os("CARGO_PROFILE_TEST_DEBUG").is_none() {
-        command.env("CARGO_PROFILE_TEST_DEBUG", "0");
-    }
-    process::run(
-        &mut command,
-        process::Policy::build(64 * 1024 * 1024).live_stdout(),
-        "Run Cargo browser action",
-    )?;
-    Ok(())
-}
-
-fn target_directory(options: &Options) -> PathBuf {
-    let path = env::var_os("BLOG_WASM_TARGET_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| options.root.join("target/blog-browser"));
-    if path.is_absolute() {
-        path
-    } else {
-        options.root.join(path)
-    }
 }
 
 fn validate_generated(directory: &Path) -> std::result::Result<(), PublishError> {
@@ -383,11 +348,7 @@ fn validate_generated(directory: &Path) -> std::result::Result<(), PublishError>
     Ok(())
 }
 
-fn receipt_destination(
-    path: &Path,
-    pkg: &Path,
-    dist: &Path,
-) -> std::result::Result<PathBuf, PublishError> {
+fn receipt_destination(path: &Path, dist: &Path) -> std::result::Result<PathBuf, PublishError> {
     if !path.is_absolute() {
         return Err(PublishError::RelativeReceipt);
     }
@@ -401,23 +362,8 @@ fn receipt_destination(
             source,
         })?
         .join(name);
-    for output in [pkg, dist] {
-        let parent = output
-            .parent()
-            .expect("invariant: generated output has a parent");
-        let name = output
-            .file_name()
-            .expect("invariant: generated output has a filename");
-        let output = parent
-            .canonicalize()
-            .map_err(|source| PublishError::Canonicalize {
-                path: parent.to_path_buf(),
-                source,
-            })?
-            .join(name);
-        if path.starts_with(output) {
-            return Err(PublishError::OverlappingReceipt);
-        }
+    if path.starts_with(dist) {
+        return Err(PublishError::OverlappingReceipt);
     }
     Ok(path)
 }
@@ -455,22 +401,19 @@ fn backup_output(output: &Path, backup: &Path) -> std::result::Result<bool, Publ
     }
 }
 
-fn replace_pair(
+fn publish_distribution(
     _owner: &BuildLock,
-    pkg: &Path,
-    stage_pkg: &Path,
     dist: &Path,
-    stage_dist: &Path,
+    staged: &Path,
     backup: &Path,
     receipt: Option<(&Path, &[u8])>,
 ) -> std::result::Result<(), PublishError> {
-    validate_generated(pkg)?;
     validate_generated(dist)?;
     let receipt = receipt
         .map(|(path, bytes)| -> std::result::Result<_, PublishError> {
             use std::io::Write;
             use std::os::unix::fs::PermissionsExt;
-            let path = receipt_destination(path, pkg, dist)?;
+            let path = receipt_destination(path, dist)?;
             let parent = path
                 .parent()
                 .expect("invariant: normalized absolute receipt has a parent");
@@ -495,56 +438,26 @@ fn replace_pair(
             Ok((temporary, path))
         })
         .transpose()?;
-    let old_pkg = backup.join("previous-pkg");
-    let old_dist = backup.join("previous-dist");
-    let had_pkg = backup_output(pkg, &old_pkg)?;
-    let had_dist = match backup_output(dist, &old_dist) {
-        Ok(present) => present,
-        Err(error) => {
-            return Err(restore_outputs(
-                error,
-                &if had_pkg {
-                    vec![(old_pkg.as_path(), pkg)]
-                } else {
-                    vec![]
-                },
-            ));
-        }
-    };
-    if let Err(error) = rename_output(stage_pkg, pkg) {
-        let mut restore = Vec::new();
-        if had_pkg {
-            restore.push((old_pkg.as_path(), pkg));
-        }
-        if had_dist {
-            restore.push((old_dist.as_path(), dist));
-        }
-        return Err(restore_outputs(error, &restore));
+    let previous = backup.join("previous-dist");
+    let had_previous = backup_output(dist, &previous)?;
+    if let Err(error) = rename_output(staged, dist) {
+        return Err(if had_previous {
+            restore_outputs(error, &[(previous.as_path(), dist)])
+        } else {
+            error
+        });
     }
-    let mut published_dist = false;
-    let publish = (|| -> std::result::Result<(), PublishError> {
-        rename_output(stage_dist, dist)?;
-        published_dist = true;
-        if let Some((temporary, path)) = receipt {
-            temporary
-                .persist_noclobber(path)
-                .map_err(PublishError::PersistReceipt)?;
+    if let Some((temporary, path)) = receipt
+        && let Err(error) = temporary.persist_noclobber(path)
+    {
+        let mut restore = vec![(dist, staged)];
+        if had_previous {
+            restore.push((previous.as_path(), dist));
         }
-        Ok(())
-    })();
-    if let Err(error) = publish {
-        let mut restore = Vec::new();
-        if published_dist {
-            restore.push((dist, stage_dist));
-        }
-        restore.push((pkg, stage_pkg));
-        if had_pkg {
-            restore.push((old_pkg.as_path(), pkg));
-        }
-        if had_dist {
-            restore.push((old_dist.as_path(), dist));
-        }
-        return Err(restore_outputs(error, &restore));
+        return Err(restore_outputs(
+            PublishError::PersistReceipt(error),
+            &restore,
+        ));
     }
     Ok(())
 }
@@ -558,143 +471,59 @@ pub fn build(options: &Options) -> Result<Value> {
 
 pub(crate) fn build_locked(options: &Options, owner: &BuildLock) -> Result<Value> {
     owner.validate(&options.root)?;
-    inventory::physical(&options.root)?;
-    let web = options.root.join(layout::WEB);
-    let config = assets::Config::read(&web)?;
-    let runtime_root = if config.web.runtime_root == assets::RuntimeRoot::Product {
-        options.root.clone()
-    } else {
-        web.clone()
-    };
-    let dist = resolve_distribution(
-        &options.root,
-        options
-            .dist
-            .clone()
-            .unwrap_or_else(|| config.web.dist.clone().into()),
-    )?;
-    validate_generated(&web.join("pkg"))?;
+    let dist = distribution(options)?;
     validate_generated(&dist)?;
-    let inventory_path = env::var_os("BLOG_FRONTEND_METADATA_FILE")
-        .map(|path| receipt_destination(Path::new(&path), &web.join("pkg"), &dist))
+    let receipt = env::var_os("BLOG_FRONTEND_METADATA_FILE")
+        .map(|path| receipt_destination(Path::new(&path), &dist))
         .transpose()?;
-    if inventory_path.is_some() && !dist.starts_with(&runtime_root) {
-        return Err(BuildError::ExternalDistribution);
-    }
     let before = inventory::snapshot(&options.root)?;
-    let (package_name, csr_graph, mut rust_runtime) = graph::build_receipts(options, &before)?;
-    let package = package_name.replace('-', "_");
-    let bindings_tool = json!({
-        "package": "blog-assets",
-        "execution": "in-process",
-        "backend": "browser-module",
-        "manifest": format!("{}/Cargo.toml", layout::BUILDER),
-        "lockfile": "Cargo.lock",
-        "source_snapshot_sha256": inventory::sha(&serde_json::to_vec(&before).expect("invariant: a JSON source snapshot serializes to bytes")),
-    });
-    run_cargo_action(options, CargoAction::Build, &package_name)?;
-    if inventory::snapshot(&options.root)? != before {
-        return Err(BuildError::SourceChanged(BuildPhase::BrowserCompilation));
-    }
+    let parent = dist
+        .parent()
+        .expect("invariant: distribution path has a parent");
     let stage = tempfile::Builder::new()
-        .prefix(".rust-web-stage-")
-        .tempdir_in(&web)
+        .prefix(".blog-vite-stage-")
+        .tempdir_in(parent)
         .map_err(BuildError::Staging)?;
-    let stage_pkg = stage.path().join("pkg");
-    let stage_dist = stage.path().join("dist");
-    for path in [&stage_pkg, &stage_dist] {
-        fs::create_dir(path).map_err(|source| BuildError::CreateOutput {
-            path: path.to_path_buf(),
-            source,
-        })?;
+    let staged = stage.path().join("dist");
+    let mut arguments = vec![
+        std::ffi::OsStr::new("--outDir"),
+        staged.as_os_str(),
+        std::ffi::OsStr::new("--emptyOutDir"),
+    ];
+    if options.debug {
+        arguments.extend([
+            std::ffi::OsStr::new("--mode"),
+            std::ffi::OsStr::new("development"),
+        ]);
     }
-    let profile = if options.debug {
-        "debug"
-    } else {
-        "web-release"
-    };
-    let binary = target_directory(options)
-        .join(TARGET)
-        .join(profile)
-        .join(format!("{package}.wasm"));
-    browser_module::generate(&binary, &stage_pkg, &package)?;
-    let generated = inventory::files(&stage_pkg)?;
-    let mut metadata = inventory::public_provenance(&before, &rust_runtime);
-    let object = metadata
-        .as_object_mut()
-        .expect("invariant: public provenance is an object");
-    let Value::Object(fields) = json!({
-        "format": 2,
-        "rust": RUST,
-        "browser_bridge": BRIDGE_ABI,
-        "package": package,
-        "profile": profile,
-        "files": generated,
-        "asset_builder": "blog-assets",
-        "csr_graph": csr_graph,
-        "bindings_tool": bindings_tool,
-    }) else {
-        unreachable!("invariant: a JSON object expression produces an object");
-    };
-    object.extend(fields);
-    let mut provenance = serde_json::to_vec(&metadata)
-        .expect("invariant: JSON package metadata serializes to bytes");
-    provenance.push(b'\n');
-    let metadata_path = stage_pkg.join("blog-assets.json");
-    fs::write(&metadata_path, &provenance).map_err(|source| BuildError::WriteMetadata {
-        path: metadata_path,
-        source,
-    })?;
-    let (outputs, mut runtime) =
-        assets::Linker::new(&web, &stage_pkg, config).finish(&provenance)?;
-    rust_runtime["outputs"] = json!(
-        outputs
-            .iter()
-            .filter(|(name, _)| name.ends_with(".wasm"))
-            .map(|(name, bytes)| json!({"path":name,"sha256":inventory::sha(bytes)}))
-            .collect::<Vec<_>>()
-    );
-    runtime["rust"] = rust_runtime;
-    assets::write_outputs(&stage_dist, &outputs)?;
+    run_npm(options, "build", &arguments)?;
+    let files = inventory::files(&staged)?;
+    if !files.contains_key("index.html") || !files.contains_key("assets/blog-assets.json") {
+        return Err(BuildError::IncompleteDistribution);
+    }
     if inventory::snapshot(&options.root)? != before {
-        return Err(BuildError::SourceChanged(BuildPhase::AssetLinking));
+        return Err(BuildError::SourceChanged);
     }
-    runtime["distribution"] = json!(if let Ok(relative) = dist.strip_prefix(&runtime_root) {
-        inventory::relative(relative)?
-    } else {
-        dist.to_str()
-            .expect("invariant: distribution validated UTF-8")
-            .to_owned()
-    });
-    let mut runtime_bytes = serde_json::to_vec_pretty(&runtime)
-        .expect("invariant: JSON runtime metadata serializes to bytes");
-    runtime_bytes.push(b'\n');
-    // Metadata is staged with the output and published as a create-new file only
-    // after every source/hash/license/budget gate has passed.
-    replace_pair(
-        owner,
-        &web.join("pkg"),
-        &stage_pkg,
-        &dist,
-        &stage_dist,
-        stage.path(),
-        inventory_path
-            .as_deref()
-            .map(|path| (path, runtime_bytes.as_slice())),
-    )?;
-    let summary = json!({
+    let runtime = json!({
+        "format": 1,
+        "bundler": "vite",
+        "runtime": "react",
         "distribution": dist,
-        "files": outputs.len(),
-        "bytes": outputs.values().map(Vec::len).sum::<usize>(),
-        "runtime": runtime,
+        "source": before,
+        "files": files,
     });
-    println!(
-        "Built {} ({} files, {} bytes)",
-        dist.display(),
-        summary["files"],
-        summary["bytes"]
-    );
-    Ok(summary)
+    let receipt_bytes = serde_json::to_vec(&runtime).expect("invariant: source receipt is JSON");
+    publish_distribution(
+        owner,
+        &dist,
+        &staged,
+        stage.path(),
+        receipt
+            .as_deref()
+            .map(|path| (path, receipt_bytes.as_slice())),
+    )?;
+    println!("Built {}", dist.display());
+    Ok(runtime)
 }
 
 #[cfg(test)]

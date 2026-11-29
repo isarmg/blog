@@ -104,8 +104,12 @@ class PackageIntegrity(unittest.TestCase):
         import package
         cls.package = package
 
-    def fixture(self, root, *, dirty=True):
-        inventory = {'format': 'blog-browser-assets-v1', 'files': []}
+    def fixture(self, root, *, dirty=True, web_assets=None):
+        inventory = {'format': 'blog-browser-assets-v1', 'files': [
+            {'path': f'assets/{name}', 'sha256': hashlib.sha256(value).hexdigest(),
+             'size': len(value), 'content_type': 'text/plain'}
+            for name, value in sorted((web_assets or {}).items())
+        ]}
         inventory_bytes = json.dumps(inventory, separators=(',', ':')).encode()
         build_identity = CompiledBuildIdentity().identity()
         build_identity.update(source_dirty=dirty, web_assets_sha256=hashlib.sha256(inventory_bytes).hexdigest())
@@ -395,7 +399,8 @@ class PackageIntegrity(unittest.TestCase):
             work = Path(temporary)
             payload = work / 'payload'
             payload.mkdir()
-            self.fixture(payload)
+            web_licenses = {name: name.encode() for name in stager.WEB_LICENSES}
+            self.fixture(payload, web_assets=web_licenses)
             metadata = work / 'metadata'
             shutil.copytree(payload / 'share/build', metadata)
             (metadata / 'server.blog-assets.json').unlink()
@@ -408,10 +413,7 @@ class PackageIntegrity(unittest.TestCase):
                 target = source / 'src/tools/packaging' / name
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(ROOT / 'src/tools/packaging' / name, target)
-            for origin in ('src/application/LICENSE', 'src/interface/LICENSE', 'src/web/styles/LICENSE',
-                           'src/tools/assets/LICENSE', 'src/interface/dom/LICENSE',
-                           'src/interface/macros/LICENSE', 'src/web/styles/web-fonts/CJK-LICENSE.txt',
-                           'src/web/styles/web-fonts/NORMAL-LICENSE.txt', 'LICENSE',
+            for origin in ('src/application/LICENSE', 'src/tools/assets/LICENSE', 'LICENSE',
                            'deploy/linux-x86_64/config.json.example', 'deploy/linux-x86_64/README.md',
                            *(f'docs/{name}.md' for name in
                              ('getting-started', 'configuration', 'usage', 'operations', 'contracts'))):
@@ -421,6 +423,15 @@ class PackageIntegrity(unittest.TestCase):
             manifest = source / 'src/server/Cargo.toml'
             manifest.parent.mkdir(parents=True, exist_ok=True)
             manifest.write_text('[package]\nversion = "1.0.1"\n')
+            vendor = source / 'vendor/example-1.0.0'
+            (vendor / 'legal').mkdir(parents=True)
+            (vendor / 'Cargo.toml').write_text('[package]\nlicense-file = "legal/terms.txt"\n')
+            (vendor / 'legal/terms.txt').write_text('Example terms')
+            (vendor / 'NOTICE').write_text('Example notice')
+            web_assets = source / 'src/web/dist/assets'
+            web_assets.mkdir(parents=True)
+            for name, value in web_licenses.items():
+                (web_assets / name).write_bytes(value)
             original_license = (source / 'LICENSE').read_bytes()
             stamp = dict(source_revision='a' * 40, source_dirty=True, source_tree_sha256='c' * 64)
 
@@ -451,6 +462,13 @@ class PackageIntegrity(unittest.TestCase):
                         self.assertIn(prefix + name, packed.getnames())
                     with packed.extractfile(prefix + 'LICENSE') as license:
                         self.assertEqual(license.read(), original_license)
+                    for name, value in web_licenses.items():
+                        with packed.extractfile(prefix + 'licenses/web/' + name) as license:
+                            self.assertEqual(license.read(), value)
+                    for name, content in (('legal/terms.txt', b'Example terms'),
+                                          ('NOTICE', b'Example notice')):
+                        with packed.extractfile(prefix + 'licenses/vendor/example-1.0.0/' + name) as notice:
+                            self.assertEqual(notice.read(), content)
                 # The real payload is copied; only Cargo and Git commands are
                 # substituted. The changed legal input must invalidate staging.
                 with patch.object(stager, 'stage_documentation', side_effect=change_material):

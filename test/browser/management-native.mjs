@@ -42,7 +42,7 @@ for (const engine of [chromium, firefox].filter(engine=>requestedEngines.include
   await page.addInitScript(()=>{
     window.__blogSelectEvents=[];
     for(const type of ['pointermove','pointerdown','mousedown','pointerup','mouseup','click','focusin'])document.addEventListener(type,event=>{
-      const target=event.target instanceof Element?event.target:null,option=target?.closest('[role=option]'),select=target?.closest('.blog-select');
+      const target=event.target instanceof Element?event.target:null,option=target?.closest('[role=option]'),select=target?.closest('.xcss-select');
       if(!select&&!['pointerdown','pointerup','click'].includes(type))return;
       const record={type,tag:target?.tagName,role:target?.getAttribute('role'),id:target?.id,option:option?.getAttribute('data-option-index'),expanded:select?.querySelector('[role=combobox]')?.getAttribute('aria-expanded'),x:event.clientX,y:event.clientY,scrollY,panelScroll:select?.querySelector('[role=listbox]')?.scrollTop,rect:option?.getBoundingClientRect().toJSON(),panel:select?.querySelector('[role=listbox]')?.getBoundingClientRect().toJSON()};
       window.__blogSelectEvents.push(record);if(window.__blogSelectEvents.length>80)window.__blogSelectEvents.shift();
@@ -101,7 +101,7 @@ for (const engine of [chromium, firefox].filter(engine=>requestedEngines.include
     await trigger.click();
     await page.getByRole('option', { name: value, exact: true }).click();
     try{await expect(trigger).toContainText(value);}catch(error){
-      const diagnostic=await page.evaluate(()=>({events:window.__blogSelectEvents,controls:[...document.querySelectorAll('.blog-select')].map(select=>({label:select.querySelector('[role=combobox]')?.getAttribute('aria-label'),expanded:select.querySelector('[role=combobox]')?.getAttribute('aria-expanded'),value:select.querySelector('select')?.value,options:[...select.querySelectorAll('[role=option]')].map(option=>({label:option.textContent,rect:option.getBoundingClientRect().toJSON()})),panel:select.querySelector('[role=listbox]')?.getBoundingClientRect().toJSON()}))}));
+      const diagnostic=await page.evaluate(()=>({events:window.__blogSelectEvents,controls:[...document.querySelectorAll('.xcss-select')].map(select=>({label:select.querySelector('[role=combobox]')?.getAttribute('aria-label'),expanded:select.querySelector('[role=combobox]')?.getAttribute('aria-expanded'),value:select.querySelector('select')?.value,options:[...select.querySelectorAll('[role=option]')].map(option=>({label:option.textContent,rect:option.getBoundingClientRect().toJSON()})),panel:select.querySelector('[role=listbox]')?.getBoundingClientRect().toJSON()}))}));
       throw new Error(`${error.message}\nSelect event diagnostic: ${JSON.stringify(diagnostic)}`,{cause:error});
     }
   }
@@ -172,7 +172,7 @@ for (const engine of [chromium, firefox].filter(engine=>requestedEngines.include
     phase = 'Files native picker upload';
     await admin('resources', 'Files');
     await chooseFile(page.getByRole('button', { name: /^Choose file:/ }), file);
-    await expect(page.locator('.blog-file-picker-name')).toHaveText(file.name);
+    await expect(page.getByText(file.name, { exact: true })).toBeVisible();
     own.media = await click('POST', '/api/v1/content/upload', page.getByRole('button', { name: 'Upload', exact: true }));
     assert.equal(own.media.path, `/media/${createHash('sha256').update(file.buffer).digest('hex')}.png`);
     await expect(page.getByRole('table', { name: 'File list' }).getByRole('row').filter({ hasText: file.name })).toBeVisible();

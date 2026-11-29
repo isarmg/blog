@@ -73,10 +73,8 @@ async fn public_search_treats_punctuation_as_literal_and_keeps_utf8_terms() {
         "春日记",
         "春日",
     ] {
-        let encoded = url_encoding::percent::utf8_percent_encode(
-            term,
-            url_encoding::percent::NON_ALPHANUMERIC,
-        );
+        let encoded =
+            percent_encoding::utf8_percent_encode(term, percent_encoding::NON_ALPHANUMERIC);
         let page = articles(&app, &format!("search={encoded}")).await;
         assert_eq!(page["total"], 1, "{term}");
         assert_eq!(page["items"][0]["id"], 1, "{term}");

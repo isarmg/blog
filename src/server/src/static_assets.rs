@@ -36,13 +36,11 @@ pub fn verify() -> Result<(), AssetError> {
 }
 
 pub async fn serve(request: Request) -> Response {
-    blog_application::web_assets::wasm::response(
+    blog_application::web_assets::response(
+        ASSETS,
         request.uri().path(),
         request.method(),
         request.headers(),
-        |path, method, headers| {
-            blog_application::web_assets::response(ASSETS, path, method, headers)
-        },
     )
     .map(axum::body::Body::from)
 }

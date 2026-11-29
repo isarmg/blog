@@ -400,7 +400,6 @@ pub fn source_stamp(root: &Path) -> Result<SourceStamp> {
         format!("{}/node_modules/", layout::WEB),
         format!("{}/.previous-", layout::WEB),
         format!("{}/target/", layout::BUILDER),
-        format!("{}/target/", layout::BROWSER),
         "test/browser-domain/target/".into(),
         ".local-run/".into(),
     ];

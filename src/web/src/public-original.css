@@ -70,7 +70,7 @@
 @media(prefers-reduced-motion:reduce){.original-public .hero-down,.original-public .aside-profile,.original-public .cursor{animation:none}}
 
 /* Original proportions and artwork details. Maple comes from the local maple-font
-   checkout through the project's @blog/styles/web-fonts build (same source commit). */
+   published @xcss/web package. */
 .original-public,
 .original-public button,
 .original-public input,
@@ -112,11 +112,11 @@
 .original-public .article-end-info>a{display:inline-block;margin:10px 0 22px;padding:8px 14px;background:#e8f8f6;color:#269b91}
 .original-public .article-end-info blockquote{margin:0;padding:18px 22px;border-left:4px solid var(--blog-green);background:#f5f9f8;line-height:2}
 .original-public .article-end-info button{padding:0;border:0;background:none;color:#38f;cursor:pointer;font:inherit}
-.original-public .article-copyright-backdrop{position:fixed;z-index:110;inset:0;display:grid;place-items:center;padding:18px;background:#0008}
 .original-public .article-copyright-dialog{position:fixed;inset:0;margin:auto;width:min(650px,calc(100% - 36px));height:fit-content;max-height:calc(100% - 36px);overflow:auto;padding:35px;border:0;background:#fff;color:#555;box-shadow:0 15px 50px #0003;line-height:1.9}
 .original-public .article-copyright-dialog>button{position:absolute;top:12px;right:17px;border:0;background:none;font-size:1.7rem;cursor:pointer}
 .original-public .article-copyright-dialog a{color:#38f}
-.original-public .article-copyright-dialog::backdrop,.original-public .push-dialog::backdrop{background:transparent}
+.original-public .article-copyright-dialog::backdrop{background:#0008}
+.original-public .push-dialog::backdrop{background:#101b2ab8}
 .original-public .article-comments{border-top:1px dashed #ddd}
 .original-public .article-comments h3{font-size:1.25rem;font-weight:500;color:#555}
 .original-public .comment-floor{padding:10px 0;border-bottom:1px solid #eee}
@@ -281,7 +281,6 @@
 .original-public .love-tabs button{border:0;padding:20px 10px;background:#fff;box-shadow:0 1px 20px -6px #0005;cursor:pointer;font:inherit;color:#57616b}
 .original-public .love-tabs button.active,.original-public .love-tabs button:hover{background:#fff1f4;color:#d6627b}
 .original-public .love-wishes{background:#fff;padding:24px}.original-public .love-content .travel-grid{margin-top:20px}
-.original-public .push-backdrop{position:fixed;inset:0;z-index:1100;display:grid;place-items:center;padding:20px;background:#101b2ab8}
 .original-public .push-dialog{position:fixed;inset:0;margin:auto;width:min(650px,calc(100% - 40px));height:fit-content;max-height:90vh;overflow:auto;padding:26px 30px 32px;border:0;background:#fff;color:#555;text-align:center;box-shadow:0 15px 45px #0004}
 .original-public .push-dialog h2{margin:0 0 15px;font-size:1.25rem;color:#777}.original-public .push-dialog h3{font-size:1.6rem;margin:10px 0 18px}.original-public .push-dialog img{display:block;width:100%;max-height:340px;object-fit:cover}
 .original-public .push-dialog>a{display:inline-block;margin-top:22px;padding:10px 32px;border-radius:30px;background:var(--blog-green);color:#fff;text-decoration:none}.original-public .push-close{position:absolute;top:10px;right:13px;border:0;background:none;font-size:1.8rem;cursor:pointer;color:#777}
@@ -480,47 +479,47 @@
 @media(max-width:650px){.original-public .home-hero{height:420px;min-height:0}.original-public .public-main{padding-left:16px;padding-right:16px}.original-public .home-aside{grid-template-columns:1fr}.original-public .article-grid{grid-template-columns:1fr}.original-public .article-card,.original-public .article-card:nth-child(even){height:300px;min-height:0}.original-public .article-card-body,.original-public .article-card:nth-child(even) .article-card-body{height:130px}.original-public .journey-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.original-public .journey-item{padding-top:16px}.original-public .travel-page{padding-top:10px}.original-public .travel-content{padding:25px 8px}.original-public .page-jotting .wall-layout{padding:16px}.original-public .public-header .brand{width:70px}}
 
 /* Public surface extents are retained while the shared renderer uses G4 geometry. */
-.original-public .home-aside>section,.original-public .aside-search { --blog-server-corner-extent: var(--blog-server-corner-panel, 42px); }
-.original-public .aside-recommended img { --blog-server-corner-extent: var(--blog-server-corner-photo, 31.0568993271%); --blog-server-corner-mode: clip; }
-.original-public .aside-categories a { --blog-server-corner-extent: var(--blog-server-corner-notification, 48px); }
-.original-public .reading-card:not(.reading-article) { --blog-server-corner-extent: var(--blog-server-corner-notification, 48px); }
-.original-public .article-markdown blockquote { --blog-server-corner-extent: var(--blog-server-corner-panel, 42px); }
-.original-public .wall-card { --blog-server-corner-extent: var(--blog-server-corner-notification, 48px); }
-.original-public .wall-photo-button { --blog-server-corner-extent: 36px; }
-.original-public .section-squares { --blog-server-corner-extent: var(--blog-server-corner-photo, 31.0568993271%); --blog-server-corner-mode: clip; }
-.original-public .reading-toc nav,.original-public .reading-toc details { --blog-server-corner-extent: var(--blog-server-corner-panel, 42px); }
-.original-public .article-end-info>a { --blog-server-corner-extent: var(--blog-server-corner-control, 27px); }
-.original-public .article-copyright-dialog { --blog-server-corner-extent: var(--blog-server-corner-dialog, 54px); }
-.original-public .original-tag-panel button { --blog-server-corner-extent: var(--blog-server-corner-control, 27px); }
-.original-public .original-list-tag { --blog-server-corner-extent: 8px; }
-.original-public .search-form input { --blog-server-corner-extent: var(--blog-server-corner-control, 27px); }
-.original-public .favorite-banner { --blog-server-corner-extent: var(--blog-server-corner-notification, 48px); }
-.original-public .favorite-feature-links button { --blog-server-corner-extent: var(--blog-server-corner-notification, 48px); }
-.original-public .favorite-link-card { --blog-server-corner-extent: var(--blog-server-corner-notification, 48px); }
-.original-public .travel-grid button { --blog-server-corner-extent: var(--blog-server-corner-notification, 48px); }
-.original-public .message-hero form { --blog-server-corner-extent: var(--blog-server-corner-panel, 42px); }
-.original-public .message-comment-wrap .article-comments { --blog-server-corner-extent: var(--blog-server-corner-notification, 48px); }
-.original-public .article-news { --blog-server-corner-extent: var(--blog-server-corner-notification, 48px); }
-.original-public .article-markdown pre { --blog-server-corner-extent: var(--blog-server-corner-panel, 42px); padding-block-start: 60px; }
-.original-public .article-copy-code { top: 16px; right: 16px; --blog-server-corner-extent: var(--blog-server-corner-control, 27px); }
-.original-public .push-dialog { --blog-server-corner-extent: var(--blog-server-corner-dialog, 54px); }
+.original-public .home-aside>section,.original-public .aside-search { --xcss-server-corner-extent: var(--xcss-server-corner-panel, 42px); }
+.original-public .aside-recommended img { --xcss-server-corner-extent: var(--xcss-server-corner-photo, 31.0568993271%); --xcss-server-corner-mode: clip; }
+.original-public .aside-categories a { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
+.original-public .reading-card:not(.reading-article) { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
+.original-public .article-markdown blockquote { --xcss-server-corner-extent: var(--xcss-server-corner-panel, 42px); }
+.original-public .wall-card { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
+.original-public .wall-photo-button { --xcss-server-corner-extent: 36px; }
+.original-public .section-squares { --xcss-server-corner-extent: var(--xcss-server-corner-photo, 31.0568993271%); --xcss-server-corner-mode: clip; }
+.original-public .reading-toc nav,.original-public .reading-toc details { --xcss-server-corner-extent: var(--xcss-server-corner-panel, 42px); }
+.original-public .article-end-info>a { --xcss-server-corner-extent: var(--xcss-server-corner-control, 27px); }
+.original-public .article-copyright-dialog { --xcss-server-corner-extent: var(--xcss-server-corner-dialog, 54px); }
+.original-public .original-tag-panel button { --xcss-server-corner-extent: var(--xcss-server-corner-control, 27px); }
+.original-public .original-list-tag { --xcss-server-corner-extent: 8px; }
+.original-public .search-form input { --xcss-server-corner-extent: var(--xcss-server-corner-control, 27px); }
+.original-public .favorite-banner { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
+.original-public .favorite-feature-links button { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
+.original-public .favorite-link-card { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
+.original-public .travel-grid button { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
+.original-public .message-hero form { --xcss-server-corner-extent: var(--xcss-server-corner-panel, 42px); }
+.original-public .message-comment-wrap .article-comments { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
+.original-public .article-news { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
+.original-public .article-markdown pre { --xcss-server-corner-extent: var(--xcss-server-corner-panel, 42px); padding-block-start: 60px; }
+.original-public .article-copy-code { top: 16px; right: 16px; --xcss-server-corner-extent: var(--xcss-server-corner-control, 27px); }
+.original-public .push-dialog { --xcss-server-corner-extent: var(--xcss-server-corner-dialog, 54px); }
 .original-public .push-close { top: 20px; right: 20px; }
-.original-public .push-dialog img { --blog-server-corner-extent: 36px; --blog-server-corner-mode: clip; }
-.original-public .article-card-tags span,.original-public .original-list-tags span { --blog-server-corner-extent: 8px; }
-.original-public .friend-page { --blog-server-corner-extent: var(--blog-server-corner-panel, 42px); }
-.original-public .favorite-group-empty { --blog-server-corner-extent: var(--blog-server-corner-notification, 48px); }
-.original-public .wall-list>.wall-card { --blog-server-corner-extent: var(--blog-server-corner-notification, 48px); }
-.original-public .travel-photo-empty { --blog-server-corner-extent: var(--blog-server-corner-notification, 48px); }
-.original-public .message-form-wrap form { --blog-server-corner-extent: var(--blog-server-corner-panel, 42px); }
-.original-public .hero-poem { --blog-server-corner-extent: var(--blog-server-corner-notification, 48px); }
-.original-public .aside-featured img { --blog-server-corner-extent: 36px; --blog-server-corner-mode: clip; }
-.original-public .aside-labels a { --blog-server-corner-extent: 8px; }
-.original-public .announcement { --blog-server-corner-extent: var(--blog-server-corner-notification, 48px); }
-.original-public.page-jotting .wall-layout { --blog-server-corner-extent: var(--blog-server-corner-notification, 48px); }
-.original-public .travel-content>.original-tag-panel button { --blog-server-corner-extent: var(--blog-server-corner-control, 27px); }
-.original-public.page-message .message-form-wrap form { --blog-server-corner-extent: var(--blog-server-corner-panel, 42px); }
+.original-public .push-dialog img { --xcss-server-corner-extent: 36px; --xcss-server-corner-mode: clip; }
+.original-public .article-card-tags span,.original-public .original-list-tags span { --xcss-server-corner-extent: 8px; }
+.original-public .friend-page { --xcss-server-corner-extent: var(--xcss-server-corner-panel, 42px); }
+.original-public .favorite-group-empty { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
+.original-public .wall-list>.wall-card { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
+.original-public .travel-photo-empty { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
+.original-public .message-form-wrap form { --xcss-server-corner-extent: var(--xcss-server-corner-panel, 42px); }
+.original-public .hero-poem { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
+.original-public .aside-featured img { --xcss-server-corner-extent: 36px; --xcss-server-corner-mode: clip; }
+.original-public .aside-labels a { --xcss-server-corner-extent: 8px; }
+.original-public .announcement { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
+.original-public.page-jotting .wall-layout { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
+.original-public .travel-content>.original-tag-panel button { --xcss-server-corner-extent: var(--xcss-server-corner-control, 27px); }
+.original-public.page-message .message-form-wrap form { --xcss-server-corner-extent: var(--xcss-server-corner-panel, 42px); }
 
 .original-public .aside-search input,.original-public .aside-search button,
 .original-public .aside-avatar,.original-public .public-comment img,
 .original-public .back-top,
-.original-public .journey-image { --blog-server-corner-extent: 0px; }
+.original-public .journey-image { --xcss-server-corner-extent: 0px; }

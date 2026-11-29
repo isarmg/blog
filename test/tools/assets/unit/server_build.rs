@@ -121,27 +121,25 @@ fn source_stamp_covers_untracked_authored_bytes_and_ignores_generated_outputs() 
     }
     fs::create_dir_all(temp.path().join("target"))?;
     fs::write(temp.path().join("target/generated"), "generated output")?;
-    fs::create_dir_all(temp.path().join("src/foundation/example-1/src/target"))?;
+    fs::create_dir_all(temp.path().join("vendor/example-1.0.0/src/target"))?;
     fs::write(
-        temp.path().join("src/foundation/example-1/Cargo.toml"),
+        temp.path().join("vendor/example-1.0.0/Cargo.toml"),
         "[package]\nname='example'\nversion='1.0.0'\n",
     )?;
     fs::write(
-        temp.path()
-            .join("src/foundation/example-1/src/target/data.rs"),
+        temp.path().join("vendor/example-1.0.0/src/target/data.rs"),
         "pub const DATA:u8=1;",
     )?;
     let with_source_target = source_stamp(temp.path())?;
     fs::write(
-        temp.path()
-            .join("src/foundation/example-1/src/target/data.rs"),
+        temp.path().join("vendor/example-1.0.0/src/target/data.rs"),
         "pub const DATA:u8=2;",
     )?;
     assert_ne!(
         with_source_target.source_tree_sha256,
         source_stamp(temp.path())?.source_tree_sha256
     );
-    fs::remove_dir_all(temp.path().join("src/foundation"))?;
+    fs::remove_dir_all(temp.path().join("vendor"))?;
     assert_eq!(source_stamp(temp.path())?, original);
     fs::create_dir_all(temp.path().join("test/browser-domain/target/debug"))?;
     fs::write(

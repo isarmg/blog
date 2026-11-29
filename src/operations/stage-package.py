@@ -17,6 +17,7 @@ sys.path.insert(0, str(SOURCE / 'src/tools/packaging'))
 import package
 
 TARGET = 'x86_64-unknown-linux-gnu'
+WEB_LICENSES = ('THIRD_PARTY_LICENSES.md', 'OFL.txt', 'CJK-LICENSE.txt', 'NORMAL-LICENSE.txt')
 
 
 def command(arguments, *, env=None):
@@ -57,6 +58,24 @@ def stage_documentation(destination, revision, *, source):
             value = value.replace('](development.md)',
                                   f'](https://github.com/isarmg/blog/blob/{revision}/docs/development.md)')
         write(destination / relative, value.encode('utf-8'))
+
+
+def stage_vendor_licenses(destination, vendor):
+    prefixes = ('LICENSE', 'LICENCE', 'COPYING', 'COPYRIGHT', 'NOTICE', 'UNLICENSE')
+    for manifest in sorted(vendor.glob('*/Cargo.toml')):
+        crate = manifest.parent
+        metadata = tomllib.loads(package.read_regular(manifest).decode('utf-8'))['package']
+        paths = {
+            Path(path.name) for path in crate.iterdir()
+            if path.name.upper().startswith(prefixes) and path.is_file()
+        }
+        if name := metadata.get('license-file'):
+            path = Path(name)
+            if path.is_absolute() or '..' in path.parts:
+                raise ValueError(f'Vendor license path escapes {crate.name}')
+            paths.add(path)
+        for path in sorted(paths):
+            write(destination / crate.name / path, package.read_regular(crate / path))
 
 
 def build_setup(identity, metadata):
@@ -169,14 +188,15 @@ def build(binary, metadata, output, *, kind='candidate'):
         for path in sorted((SOURCE / 'compliance').rglob('*')):
             if path.is_file():
                 write(stage / 'share' / path.relative_to(SOURCE), package.read_regular(path))
-        for origin in ('src/application/LICENSE', 'src/interface/LICENSE', 'src/web/styles/LICENSE',
-                       'src/tools/assets/LICENSE', 'src/interface/dom/LICENSE',
-                       'src/interface/macros/LICENSE', 'src/web/styles/web-fonts/CJK-LICENSE.txt',
-                       'src/web/styles/web-fonts/NORMAL-LICENSE.txt'):
+        stage_vendor_licenses(stage / 'share/licenses/vendor', SOURCE / 'vendor')
+        for origin in ('src/application/LICENSE', 'src/tools/assets/LICENSE'):
             write(stage / 'share/licenses' / origin, package.read_regular(SOURCE / origin))
-        for path in sorted((SOURCE / 'src/web/licenses').glob('*')):
-            if path.is_file():
-                write(stage / 'share/licenses/src/web/licenses' / path.name, package.read_regular(path))
+        web_digests = {asset['path']: asset['sha256'] for asset in receipt['inventory']['files']}
+        for name in WEB_LICENSES:
+            value = package.read_regular(SOURCE / 'src/web/dist/assets' / name)
+            if hashlib.sha256(value).hexdigest() != web_digests.get(f'assets/{name}'):
+                raise ValueError(f'Web license differs from the embedded artifact: {name}')
+            write(stage / 'share/licenses/web' / name, value)
         # Setup is not the final source consumer: installers, manuals and legal
         # material above also belong to the exact source tree in this identity.
         if before != current_source_stamp():

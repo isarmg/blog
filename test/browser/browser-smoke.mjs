@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import {createHash} from 'node:crypto';
 import { chromium, expect } from './dependencies.mjs';
 import { pageOf, site } from './browser-fixtures.mjs';
 import { readFile } from 'node:fs/promises';
@@ -16,8 +15,8 @@ const wall = Array.from({ length: 12 }, (_, index) => ({
 const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
 try {
   const page = await browser.newPage({ locale: 'zh-CN' });
-  const errors = [], wasmUrls = new Set();
-  page.on('response', response => { if (new URL(response.url()).pathname.endsWith('.wasm')) wasmUrls.add(response.url()); });
+  const errors = [], scriptUrls = new Set();
+  page.on('response', response => { if (new URL(response.url()).pathname.endsWith('.js')) scriptUrls.add(response.url()); });
   page.on('pageerror', error => errors.push(error.message));
   if (!process.env.BLOG_SMOKE_URL) await page.route('http://blog.test/**', async route => {
     const url = new URL(route.request().url());
@@ -39,7 +38,7 @@ try {
     }
     const asset = url.pathname.startsWith('/assets/') || /\.(png|svg)$/.test(url.pathname);
     const target = asset ? path.join(dist, url.pathname) : path.join(dist, 'index.html');
-    const contentType = target.endsWith('.wasm') ? 'application/wasm' : target.endsWith('.js') ? 'application/javascript' : target.endsWith('.css') ? 'text/css' : target.endsWith('.woff2') ? 'font/woff2' : target.endsWith('.png') ? 'image/png' : target.endsWith('.svg') ? 'image/svg+xml' : 'text/html';
+    const contentType = target.endsWith('.js') ? 'application/javascript' : target.endsWith('.css') ? 'text/css' : target.endsWith('.woff2') ? 'font/woff2' : target.endsWith('.png') ? 'image/png' : target.endsWith('.svg') ? 'image/svg+xml' : 'text/html';
     try {
       await route.fulfill({ status: 200, contentType, body: await readFile(target) });
     } catch (error) {
@@ -60,36 +59,27 @@ try {
       const items = page.locator(route === '/' ? '.aside-latest p' : '.message-barrage-item span');
       await expect(items).toHaveText(expected.map(row => row.message));
     }
-    await expect(page.locator("html")).toHaveAttribute("data-blog-runtime", "blog-interface");
+    await expect(page.locator("html")).toHaveAttribute("data-blog-runtime", "react");
     await page.getByRole('heading', { name: heading }).first().waitFor();
     console.log(`${route}: rendered`);
   }
   if (process.env.BLOG_SMOKE_URL) {
-    assert.ok(wasmUrls.size, 'Axum served an independent WASM artifact');
-    const wasmUrl = [...wasmUrls][0];
-    const identity = await page.request.get(wasmUrl, {headers: {'Accept-Encoding': 'identity'}});
-    const gzip = await page.request.get(wasmUrl, {headers: {'Accept-Encoding': 'gzip'}});
-    assert.equal(identity.status(), 200);assert.equal(gzip.status(), 200);
-    assert.equal(identity.headers()['content-encoding'], undefined);
-    assert.equal(gzip.headers()['content-encoding'], 'gzip');
-    assert.equal(gzip.headers()['content-type'], 'application/wasm');
-    assert.match(gzip.headers().vary, /(?:^|,)\s*Accept-Encoding\s*(?:,|$)/i);
-    const raw = await identity.body();
-    assert.ok(raw.equals(await gzip.body()), 'Negotiated gzip decodes to the exact WASM');
-    assert.ok(Number(gzip.headers()['content-length']) < raw.length, 'The negotiated representation saves transfer bytes');
-    assert.notEqual(gzip.headers().etag, identity.headers().etag);
+    assert.ok(scriptUrls.size, 'Axum served the Vite JavaScript entry');
+    const scriptUrl = [...scriptUrls][0];
+    const script = await page.request.get(scriptUrl);
+    assert.equal(script.status(), 200);
+    assert.match(script.headers()['content-type'], /javascript/);
+    assert.ok((await script.body()).length > 0);
+    const head = await page.request.head(scriptUrl);
+    assert.equal(head.status(), 200);
+    assert.equal((await head.body()).length, 0);
+    assert.equal(head.headers().etag, script.headers().etag);
+    const unchanged = await page.request.get(scriptUrl, {headers: {'If-None-Match': script.headers().etag}});
+    assert.equal(unchanged.status(), 304);
     const metadata = await (await page.request.get(`${base}/assets/blog-assets.json`)).json();
-    assert.equal(createHash('sha256').update(raw).digest('hex'), metadata.files['blog_browser_bg.wasm']);
-    const head = await page.request.head(wasmUrl, {headers: {'Accept-Encoding': 'gzip'}});
-    assert.equal(head.status(), 200);assert.equal((await head.body()).length, 0);
-    assert.equal(head.headers()['content-length'], gzip.headers()['content-length']);
-    assert.equal(head.headers().etag, gzip.headers().etag);
-    const unchanged = await page.request.get(wasmUrl, {headers: {'Accept-Encoding': 'gzip', 'If-None-Match': gzip.headers().etag}});
-    assert.equal(unchanged.status(), 304);assert.equal((await unchanged.body()).length, 0);
-    const refused = await page.request.get(wasmUrl, {headers: {'Accept-Encoding': 'gzip;q=0, identity;q=1'}});
-    assert.equal(refused.status(), 200);assert.equal(refused.headers()['content-encoding'], undefined);
-    assert.ok(raw.equals(await refused.body()));
-    console.log('Axum: WASM MIME, gzip bytes, source inventory, representation ETags, HEAD, 304 and gzip refusal passed');
+    assert.equal(metadata.bundler, 'vite');
+    assert.equal(metadata.runtime, 'react');
+    console.log('Axum: JavaScript MIME, ETags, HEAD and Vite build marker passed');
   }
   if (!process.env.BLOG_SMOKE_URL) {
     await page.goto(`${base}/`);
@@ -161,7 +151,7 @@ try {
     await page.locator('form button[type="submit"]').click();
     await page.getByRole('region', { name: '文章管理', exact: true }).waitFor();
     for (const label of ['总览', '首页栏目', '分类管理', '标签管理', '评论管理', '随笔管理', '留言板管理', '文件管理', '内容资源', '恋爱笔记', '网站设置']) {
-      const navigation = page.locator('.blog-header-navigation');
+      const navigation = page.getByRole('navigation', { name: '后台导航' });
       await navigation.getByRole('button', { name: label, exact: true }).click();
       await expect(navigation.locator('[aria-current="page"]')).toHaveText(label);
       await page.getByRole('region', { name: label, exact: true }).waitFor();

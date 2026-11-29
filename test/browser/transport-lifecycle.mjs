@@ -50,7 +50,7 @@ try {
       await page.route('**/api/v1/categories', route => route.continue());
       const expected = opened + 1;
       await page.goto(`${base}/admin?lang=en#new`);
-      await expect(page.locator('html')).toHaveAttribute('data-blog-runtime', 'blog-interface');
+      await expect(page.locator('html')).toHaveAttribute('data-blog-runtime', 'react');
       await expect.poll(() => opened).toBe(expected);
       await expect(page.getByRole('alert').first()).toBeVisible();
       await expect.poll(() => canceled, { timeout: 3_000 }).toBe(expected);

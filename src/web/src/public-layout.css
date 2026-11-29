@@ -324,8 +324,8 @@
   .original-public .public-header > nav.open,
   .original-public.theme-dark .public-header > nav.open { display: grid; }
   .original-public .public-header > nav.open {
-    --blog-server-corner-extent: var(--blog-server-corner-control, 27px);
-    --blog-server-corner-mode: clip;
+    --xcss-server-corner-extent: var(--xcss-server-corner-control, 27px);
+    --xcss-server-corner-mode: clip;
   }
   .original-public .public-mobile-title { display: block; padding: 16px 24px; color: #ced9e1; }
   .original-public .public-header nav > a { height: auto; min-height: 48px; padding: 12px 24px; box-sizing: border-box; font-size: 1rem; }
@@ -404,40 +404,40 @@
 }
 
 /* Public surface extents are retained while the shared renderer uses G4 geometry. */
-.original-public .public-menu-toggle { --blog-server-corner-extent: var(--blog-server-corner-control, 27px); }
+.original-public .public-menu-toggle { --xcss-server-corner-extent: var(--xcss-server-corner-control, 27px); }
 .original-public .article-card,
-.original-public .article-card:nth-child(even) { --blog-server-corner-extent: var(--blog-server-corner-notification, 48px); }
-.original-public .original-tag-panel { --blog-server-corner-extent: var(--blog-server-corner-panel, 42px); }
-.original-public .original-list-card { --blog-server-corner-extent: var(--blog-server-corner-notification, 48px); }
-.original-public :is(.search-form button, .pager button, .travel-more, .comment-form > button[type=submit]) { --blog-server-corner-extent: var(--blog-server-corner-control, 27px); }
-.original-public .travel-banner { --blog-server-corner-extent: var(--blog-server-corner-notification, 48px); }
-.original-public .travel-grid .travel-photo-card { --blog-server-corner-extent: var(--blog-server-corner-notification, 48px); }
-.original-public .travel-photo-image { --blog-server-corner-extent: var(--blog-server-corner-photo, 31.0568993271%); --blog-server-corner-mode: clip; }
-.original-public .journey-picture { --blog-server-corner-extent: var(--blog-server-corner-photo, 31.0568993271%); --blog-server-corner-mode: clip; }
+.original-public .article-card:nth-child(even) { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
+.original-public .original-tag-panel { --xcss-server-corner-extent: var(--xcss-server-corner-panel, 42px); }
+.original-public .original-list-card { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
+.original-public :is(.search-form button, .pager button, .travel-more, .comment-form > button[type=submit]) { --xcss-server-corner-extent: var(--xcss-server-corner-control, 27px); }
+.original-public .travel-banner { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
+.original-public .travel-grid .travel-photo-card { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
+.original-public .travel-photo-image { --xcss-server-corner-extent: var(--xcss-server-corner-photo, 31.0568993271%); --xcss-server-corner-mode: clip; }
+.original-public .journey-picture { --xcss-server-corner-extent: var(--xcss-server-corner-photo, 31.0568993271%); --xcss-server-corner-mode: clip; }
 .original-public .wall-list > .wall-card,
 .original-public .wall-list > .wall-card:nth-of-type(even),
 .original-public.page-jotting .wall-list > .wall-card,
-.original-public.page-jotting .wall-list > .wall-card:nth-of-type(even) { --blog-server-corner-extent: var(--blog-server-corner-notification, 48px); }
-.original-public .comment-form textarea { --blog-server-corner-extent: var(--blog-server-corner-control, 27px); }
-.original-public .public-empty-state { --blog-server-corner-extent: var(--blog-server-corner-notification, 48px); }
-.original-public .public-empty-state button { --blog-server-corner-extent: var(--blog-server-corner-control, 27px); }
-.original-public .public-feedback { --blog-server-corner-extent: var(--blog-server-corner-notification, 48px); }
-.original-public .public-feedback button { --blog-server-corner-extent: var(--blog-server-corner-control, 27px); }
-.original-public .love-pair-card { --blog-server-corner-extent: 63px; }
-.original-public .love-letter { --blog-server-corner-extent: var(--blog-server-corner-notification, 48px); }
-.original-public .love-story-card p { --blog-server-corner-extent: var(--blog-server-corner-panel, 42px); }
-.original-public .love-tabs button { --blog-server-corner-extent: var(--blog-server-corner-panel, 42px); }
-.original-public .original-tag-panel.love-photo-filters button { --blog-server-corner-extent: var(--blog-server-corner-control, 27px); }
-.original-public .love-moment-card { --blog-server-corner-extent: var(--blog-server-corner-notification, 48px); }
-.original-public .love-wishes { --blog-server-corner-extent: var(--blog-server-corner-notification, 48px); }
+.original-public.page-jotting .wall-list > .wall-card:nth-of-type(even) { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
+.original-public .comment-form textarea { --xcss-server-corner-extent: var(--xcss-server-corner-control, 27px); }
+.original-public .public-empty-state { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
+.original-public .public-empty-state button { --xcss-server-corner-extent: var(--xcss-server-corner-control, 27px); }
+.original-public .public-feedback { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
+.original-public .public-feedback button { --xcss-server-corner-extent: var(--xcss-server-corner-control, 27px); }
+.original-public .love-pair-card { --xcss-server-corner-extent: 63px; }
+.original-public .love-letter { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
+.original-public .love-story-card p { --xcss-server-corner-extent: var(--xcss-server-corner-panel, 42px); }
+.original-public .love-tabs button { --xcss-server-corner-extent: var(--xcss-server-corner-panel, 42px); }
+.original-public .original-tag-panel.love-photo-filters button { --xcss-server-corner-extent: var(--xcss-server-corner-control, 27px); }
+.original-public .love-moment-card { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
+.original-public .love-wishes { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
 @media (max-width: 600px) {
-  .original-public .love-pair-card { --blog-server-corner-extent: 31.5px; }
+  .original-public .love-pair-card { --xcss-server-corner-extent: 31.5px; }
 }
-.original-public .love-panel .travel-photo-image { --blog-server-corner-extent: var(--blog-server-corner-photo, 31.0568993271%); --blog-server-corner-mode: clip; }
+.original-public .love-panel .travel-photo-image { --xcss-server-corner-extent: var(--xcss-server-corner-photo, 31.0568993271%); --xcss-server-corner-mode: clip; }
 
 .original-public .love-avatar,.original-public .love-avatar img,
 .original-public .love-tab-icon,.original-public .love-heart,
-.original-public .journey-turn,.original-public .reference-petals > span { --blog-server-corner-extent: 0px; }
+.original-public .journey-turn,.original-public .reference-petals > span { --xcss-server-corner-extent: 0px; }
 
 /* Keep text clear of the active continuous corners without changing vertical spacing. */
 .original-public :is(.article-card, .original-list-card):is([data-blog-server-corner-state="paint"], [data-blog-server-corner-state="clip"]) > :is(.article-card-body, .original-list-body),

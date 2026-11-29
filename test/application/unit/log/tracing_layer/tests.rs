@@ -1,6 +1,6 @@
 use super::*;
 use crate::log::tests::json_lines;
-use tracing::collector::prelude::*;
+use tracing_subscriber::prelude::*;
 
 #[derive(Clone)]
 struct Output(Arc<Mutex<Vec<u8>>>);
@@ -20,7 +20,7 @@ fn tracing_events_inherit_scope_and_safe_fields_without_legacy_error_messages() 
     let layer = BlogStructuredLayer::new("example")
         .unwrap()
         .with_writer(output.clone());
-    let subscriber = tracing::collector::registry().with(layer.clone());
+    let subscriber = tracing_subscriber::registry().with(layer.clone());
     tracing::subscriber::with_default(subscriber, || {
         let span = tracing::info_span!(
             "device",
@@ -65,7 +65,7 @@ fn common_events_keep_registered_templates_and_reject_unknown_names() {
     let layer = BlogStructuredLayer::new("example")
         .unwrap()
         .with_writer(output.clone());
-    let subscriber = tracing::collector::registry().with(layer.clone());
+    let subscriber = tracing_subscriber::registry().with(layer.clone());
     tracing::subscriber::with_default(subscriber, || {
         tracing::error!(
             event = "common.runtime.started",
@@ -93,7 +93,7 @@ fn malformed_structured_fields_are_rejected_instead_of_becoming_missing_defaults
     let layer = BlogStructuredLayer::new("example")
         .unwrap()
         .with_writer(output.clone());
-    let subscriber = tracing::collector::registry().with(layer.clone());
+    let subscriber = tracing_subscriber::registry().with(layer.clone());
     tracing::subscriber::with_default(subscriber, || {
         tracing::info!(event = 17_u64);
         tracing::info!(request_id = true);
@@ -115,7 +115,7 @@ fn installed_layer_keeps_the_held_log_directory_after_renaming() {
     let layer = BlogStructuredLayer::new("example")
         .unwrap()
         .with_writer(output.clone());
-    let subscriber = tracing::collector::registry().with(layer.clone());
+    let subscriber = tracing_subscriber::registry().with(layer.clone());
     let parent = tempfile::tempdir().unwrap();
     let directory = parent.path().join("logs");
     fs::create_dir(&directory).unwrap();

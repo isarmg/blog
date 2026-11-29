@@ -25,40 +25,32 @@ fn compiled_builder_binds_every_source_file() -> Result<()> {
 }
 
 #[test]
-fn failed_publish_preserves_previous_pair() -> Result<()> {
+fn failed_publish_preserves_previous_distribution() -> Result<()> {
     let dir = tempfile::tempdir()?;
-    for name in ["pkg", "dist", "stage-pkg", "backups"] {
+    for name in ["dist", "backups"] {
         fs::create_dir(dir.path().join(name))?;
     }
-    fs::write(dir.path().join("pkg/old"), "old package")?;
     fs::write(dir.path().join("dist/old"), "old dist")?;
-    fs::write(dir.path().join("pkg/blog-assets.json"), "{}")?;
     fs::write(dir.path().join("dist/blog-assets.json"), "{}")?;
     let receipt = dir.path().join("receipt.json");
     let owner = BuildLock::acquire(dir.path())?;
-    let result = replace_pair(
+    let result = publish_distribution(
         &owner,
-        &dir.path().join("pkg"),
-        &dir.path().join("stage-pkg"),
         &dir.path().join("dist"),
         &dir.path().join("missing-dist"),
         &dir.path().join("backups"),
         Some((&receipt, b"new receipt")),
     );
     assert!(result.is_err());
-    assert_eq!(
-        fs::read_to_string(dir.path().join("pkg/old"))?,
-        "old package"
-    );
     assert_eq!(fs::read_to_string(dir.path().join("dist/old"))?, "old dist");
     assert!(!receipt.exists());
-    assert_eq!(fs::read_dir(dir.path())?.count(), 5);
+    assert_eq!(fs::read_dir(dir.path())?.count(), 3);
     Ok(())
 }
 
 fn publication_fixture() -> Result<tempfile::TempDir> {
     let dir = tempfile::tempdir()?;
-    for name in ["pkg", "dist", "stage-pkg", "stage-dist", "backups"] {
+    for name in ["dist", "stage-dist", "backups"] {
         let path = dir.path().join(name);
         fs::create_dir(&path)?;
         if name != "backups" {
@@ -70,7 +62,7 @@ fn publication_fixture() -> Result<tempfile::TempDir> {
 }
 
 #[test]
-fn receipt_collision_rolls_back_both_outputs_and_preserves_existing_receipt() -> Result<()> {
+fn receipt_collision_preserves_previous_distribution_and_existing_receipt() -> Result<()> {
     let dir = publication_fixture()?;
     let root = dir.path();
     let receipt = root.join("receipt.json");
@@ -78,22 +70,20 @@ fn receipt_collision_rolls_back_both_outputs_and_preserves_existing_receipt() ->
     // early check but before the final create-new publication.
     fs::write(&receipt, "another producer's receipt")?;
     let owner = BuildLock::acquire(root)?;
-    let result = replace_pair(
+    let result = publish_distribution(
         &owner,
-        &root.join("pkg"),
-        &root.join("stage-pkg"),
         &root.join("dist"),
         &root.join("stage-dist"),
         &root.join("backups"),
         Some((&receipt, b"new receipt")),
     );
     assert!(result.is_err());
-    for name in ["pkg", "dist", "stage-pkg", "stage-dist"] {
+    for name in ["dist", "stage-dist"] {
         assert_eq!(fs::read_to_string(root.join(name).join("contents"))?, name);
     }
     assert_eq!(fs::read_to_string(&receipt)?, "another producer's receipt");
     drop(result);
-    assert_eq!(fs::read_dir(root)?.count(), 7);
+    assert_eq!(fs::read_dir(root)?.count(), 5);
     Ok(())
 }
 
@@ -103,16 +93,13 @@ fn successful_publication_includes_complete_private_receipt() -> Result<()> {
     let root = dir.path();
     let receipt = root.join("receipt.json");
     let owner = BuildLock::acquire(root)?;
-    replace_pair(
+    publish_distribution(
         &owner,
-        &root.join("pkg"),
-        &root.join("stage-pkg"),
         &root.join("dist"),
         &root.join("stage-dist"),
         &root.join("backups"),
         Some((&receipt, b"complete receipt\n")),
     )?;
-    assert_eq!(fs::read_to_string(root.join("pkg/contents"))?, "stage-pkg");
     assert_eq!(
         fs::read_to_string(root.join("dist/contents"))?,
         "stage-dist"
@@ -132,37 +119,26 @@ fn successful_publication_includes_complete_private_receipt() -> Result<()> {
 fn receipt_cannot_overlap_output_directories_through_path_aliases() -> Result<()> {
     let dir = publication_fixture()?;
     let root = dir.path();
-    for relative in [
-        "pkg/receipt.json",
-        "dist/receipt.json",
-        "pkg/../dist/receipt.json",
-        "dist/../pkg/receipt.json",
-        "pkg",
-        "dist",
-    ] {
+    for relative in ["dist/receipt.json", "backups/../dist/receipt.json", "dist"] {
         let receipt = root.join(relative);
         assert!(
-            receipt_destination(&receipt, &root.join("pkg"), &root.join("dist")).is_err(),
+            receipt_destination(&receipt, &root.join("dist")).is_err(),
             "{relative}"
         );
-        assert_eq!(fs::read_to_string(root.join("pkg/contents"))?, "pkg");
         assert_eq!(fs::read_to_string(root.join("dist/contents"))?, "dist");
     }
     Ok(())
 }
 
 #[test]
-fn a_competing_producer_cannot_enter_build_or_replace_an_owned_pair() -> Result<()> {
+fn a_competing_producer_cannot_enter_build_or_replace_an_owned_distribution() -> Result<()> {
     use std::sync::mpsc;
 
     let fixture = publication_fixture()?;
     let root = fixture.path();
-    for output in ["pkg", "dist"] {
-        fs::write(root.join(output).join("contents"), "old generation")?;
-    }
-    for output in ["stage-pkg", "stage-dist"] {
-        fs::write(root.join(output).join("contents"), "new generation")?;
-    }
+    let contents = root.join("dist/contents");
+    fs::write(&contents, "old generation")?;
+    fs::write(root.join("stage-dist/contents"), "new generation")?;
     let (entered, ready) = mpsc::channel();
     let (resume, resumed) = mpsc::channel();
     let product = root.to_owned();
@@ -170,10 +146,8 @@ fn a_competing_producer_cannot_enter_build_or_replace_an_owned_pair() -> Result<
         let owner = BuildLock::acquire(&product)?;
         entered.send(())?;
         resumed.recv()?;
-        Ok(replace_pair(
+        Ok(publish_distribution(
             &owner,
-            &product.join("pkg"),
-            &product.join("stage-pkg"),
             &product.join("dist"),
             &product.join("stage-dist"),
             &product.join("backups"),
@@ -192,20 +166,10 @@ fn a_competing_producer_cannot_enter_build_or_replace_an_owned_pair() -> Result<
         competing,
         BuildError::Lock(LockError::Busy { .. })
     ));
-    for output in ["pkg", "dist"] {
-        assert_eq!(
-            fs::read_to_string(root.join(output).join("contents"))?,
-            "old generation"
-        );
-    }
+    assert_eq!(fs::read_to_string(&contents)?, "old generation");
     resume.send(())?;
     first.join().expect("first producer panicked")?;
-    for output in ["pkg", "dist"] {
-        assert_eq!(
-            fs::read_to_string(root.join(output).join("contents"))?,
-            "new generation"
-        );
-    }
+    assert_eq!(fs::read_to_string(contents)?, "new generation");
     assert!(root.join("target/.blog-assets/build.lock").is_file());
     let next = BuildLock::acquire(root)?;
     next.validate(root)?;
@@ -290,14 +254,8 @@ fn library_failures_keep_the_public_thread_safe_error_contract() {
     error_type::<LockError>();
     error_type::<DistributionError>();
     error_type::<PublishError>();
-    error_type::<BrowserModuleError>();
     error_type::<ProcessError>();
-    error_type::<assets::AssetError>();
-    error_type::<javascript::JavaScriptError>();
     error_type::<inventory::InventoryError>();
-    error_type::<graph::GraphError>();
-    error_type::<dev::DevError>();
-    error_type::<dev::ProxyError>();
     error_type::<server_build::NativeBuildError>();
 }
 
@@ -325,11 +283,11 @@ fn distribution_checks_authored_paths_against_the_physical_product_root() -> Res
     let root = fixture.path().join("product");
     fs::create_dir(&root)?;
     fs::create_dir(fixture.path().join("alias"))?;
-    for directory in ["src", "docs", "test", "compliance"] {
+    for directory in ["src", "docs", "test", "compliance", "vendor"] {
         fs::create_dir(root.join(directory))?;
     }
     let aliased_root = fixture.path().join("alias/../product");
-    for directory in ["src", "docs", "test", "compliance"] {
+    for directory in ["src", "docs", "test", "compliance", "vendor"] {
         let options = Options {
             root: aliased_root.clone(),
             offline: true,

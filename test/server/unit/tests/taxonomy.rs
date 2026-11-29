@@ -359,11 +359,9 @@ async fn article_search_uses_html_utf16_limit() {
         ("😀".repeat(100), StatusCode::OK, Some(0)),
         ("😀".repeat(101), StatusCode::BAD_REQUEST, None),
     ] {
-        let query = url_encoding::percent::utf8_percent_encode(
-            &search,
-            url_encoding::percent::NON_ALPHANUMERIC,
-        )
-        .to_string();
+        let query =
+            percent_encoding::utf8_percent_encode(&search, percent_encoding::NON_ALPHANUMERIC)
+                .to_string();
         let response = app
             .clone()
             .oneshot(

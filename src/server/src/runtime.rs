@@ -115,13 +115,13 @@ fn attach_log_file(settings: &config::Settings) -> Result<(), Error> {
 }
 
 fn initialize_logging(settings: &config::Settings) -> Result<(), Error> {
-    use tracing::collector::prelude::*;
+    use tracing_subscriber::prelude::*;
     let log_layer = blog_application::log::BlogStructuredLayer::new("blog")?;
-    tracing::collector::registry()
+    tracing_subscriber::registry()
         .with(
             settings
                 .log_level
-                .parse::<tracing::collector::filter::LevelFilter>()
+                .parse::<tracing_subscriber::filter::LevelFilter>()
                 .expect("invariant: configured log level was validated"),
         )
         .with(log_layer)

@@ -6,14 +6,14 @@
 
 | 事项 | 本项目约束 |
 | --- | --- |
-| 工具链与平台 | edition 2024、Rust 1.100.0；原生 Linux AMD64 GNU/glibc，浏览器 WASM |
+| 工具链与平台 | edition 2024、Rust 1.100.0、Linux AMD64 GNU/glibc |
 | 源码与测试 | 业务在 `src/`，测试在 `test/`，私有单元测试通过 `#[path]` 接线；详见[测试目录](test/README.md) |
-| 本地依赖 | 维护现有职责包和本地路径依赖；原始归档、许可证与来源身份由 `compliance/` 保留，安全审计使用原始身份；第 19 章的供应链目标通过这些入口实现 |
+| 依赖 | 项目包使用本地路径，第三方包使用 crates.io 发布版本。Cargo.lock 固定版本和摘要，cargo vendor 提供离线源码，安全审计读取 Cargo.lock |
 | 持久化版本 | 只接受当前数据库和格式，不新增旧版本迁移或兼容分支 |
 | 授权与并发 | 已认证类型证明入口身份；等待写锁或哈希之后，提交事务仍核验可撤销的会话、权限和数据版本 |
 | 私有文件能力 | 对同次操作中已持有并验证的描述符复用事实；未知外部 staging、配置、恢复数据及数据库独立打开仍是信任边界 |
 | 日志 | 在决策边界记录一次安全分类；错误来源保留在类型中，密码、令牌、个人信息和原始配置不进入普通日志 |
-| 验证 | 原生、WASM 和维护库按实际目标分开验证；具体命令见[开发说明](docs/development.md)，不合并不相容的平台或特性 |
+| 验证 | 原生 Rust 和 React Web 各自验证。具体命令见[开发说明](docs/development.md) |
 
 下面各章的工具、库和架构示例按真实需求采用，不为示例新增依赖、抽象或兼容层。
 
@@ -1007,7 +1007,7 @@ too-many-arguments-threshold = 5
 
 ### 18.4 CI 流水线
 
-以下为通用工具示例。本仓库用 Cargo 测试，并分开验证原生、浏览器 WASM 与维护库；实际门禁和命令见 [CI 工作流](.github/workflows/ci.yml) 与[开发说明](docs/development.md)。
+以下为通用工具示例。本仓库用 Cargo 验证原生服务，用 npm 和 Playwright 验证 Web。实际门禁和命令见 [CI 工作流](.github/workflows/ci.yml) 与[开发说明](docs/development.md)。
 
 1. `cargo fmt --all --check`
 2. `cargo clippy --workspace --all-targets --all-features -- -D warnings`
@@ -1033,7 +1033,7 @@ clippy 覆盖不到的模式，可以用简单的 grep 规则在 CI 中报警，
 
 ## 第 19 章　依赖管理
 
-以下为采用 registry 依赖时的通用建议。本仓库从本地路径构建，保留原归档及身份供审计；不要用 `cargo vendor`、`[patch.crates-io]` 或示例 MSRV 替换[当前源码与工具链约束](docs/source-layout.md)。
+本仓库使用 Cargo.lock 锁定 registry 依赖，使用 cargo vendor 提供发布源码。具体命令和工具链见[源码布局与校验](docs/source-layout.md)。
 
 1. **优先使用标准库和社区公认的成熟 crate**：serde、thiserror、anyhow、tokio、tracing、axum、rusqlite 或 sqlx、uuid、bytes 等。
 2. **不要 fork 并改名第三方 crate**。确实需要修改时，用 `[patch.crates-io]` 指向自己的 fork，保留原名，记录与上游的差异，并尽量把修改合并回上游。改名会让安全审计工具（基于 crate 名和版本匹配 RustSec 公告）失效，也会让你无法通过 `cargo update` 获得安全修复。

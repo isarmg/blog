@@ -52,7 +52,13 @@ async function selectText(textarea, start, end = start) {
 
 async function noOverflow(page) {
   await page.evaluate(() => document.fonts.ready);
-  const size = await page.evaluate(() => ({ viewport: innerWidth, content: document.documentElement.scrollWidth }));
+  const size = await page.evaluate(() => ({
+    viewport: innerWidth,
+    content: document.documentElement.scrollWidth,
+    overflows: [...document.querySelectorAll('body *')]
+      .filter(node => node.getBoundingClientRect().right > innerWidth + 1)
+      .slice(0, 6).map(node => ({ tag: node.tagName, class: node.className, width: node.getBoundingClientRect().width })),
+  }));
   assert.ok(size.content <= size.viewport, `${page.url()}: ${JSON.stringify(size)}`);
 }
 

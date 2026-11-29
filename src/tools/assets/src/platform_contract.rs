@@ -7,7 +7,6 @@
 use std::env;
 
 pub const NATIVE_TARGET: &str = "x86_64-unknown-linux-gnu";
-pub const BROWSER_TARGET: &str = "wasm32-unknown-unknown";
 
 fn validate(host: &str, target: &str, package: &str) -> Result<(), String> {
     if host != NATIVE_TARGET {
@@ -15,18 +14,9 @@ fn validate(host: &str, target: &str, package: &str) -> Result<(), String> {
             "unsupported build host {host:?}; {package} requires {NATIVE_TARGET}"
         ));
     }
-    // These libraries also compile natively for domain and kernel tests. All
-    // other entry points and build tools are native-only; proc macros are built
-    // for HOST even when their consumers target the browser.
-    let browser = matches!(package, "blog-browser" | "blog-interface" | "blog-dom");
-    if target != NATIVE_TARGET && !(browser && target == BROWSER_TARGET) {
-        let supported = if browser {
-            format!("{NATIVE_TARGET} (native tests) or {BROWSER_TARGET} (browser)")
-        } else {
-            NATIVE_TARGET.to_owned()
-        };
+    if target != NATIVE_TARGET {
         return Err(format!(
-            "unsupported build target {target:?}; {package} supports only {supported}"
+            "unsupported build target {target:?}; {package} supports only {NATIVE_TARGET}"
         ));
     }
     Ok(())

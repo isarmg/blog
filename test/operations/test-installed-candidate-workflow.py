@@ -12,11 +12,11 @@ INSTALLED = CI.split('\n  installed_candidate:\n', 1)[1]
 class CandidateWorkflow(unittest.TestCase):
     def test_lane_is_independent_and_preserves_checks(self):
         self.assertNotIn('    needs:', INSTALLED)
-        for command in ('cargo fmt -p blog -p blog-application -p blog-setup -p blog-assets -p blog-browser -p blog-browser-domain-tests -p blog-interface -p blog-dom -p blog-component-macros -- --check',
+        for command in ('cargo fmt --all -- --check',
                         'cargo clippy --locked --offline --all-targets --all-features -- -D clippy::pedantic -D warnings',
                         'cargo test --locked --offline', 'cargo build --locked --offline',
                         'npx playwright install --with-deps chromium firefox',
-                        'bash test/operations/smoke.sh', 'npm run test:unit',
+                        'bash test/operations/smoke.sh', 'npm --prefix src/web run test:unit',
                         'python3 -I -B test/operations/test-installed-lifecycle-adapter.py'):
             self.assertIn(command, SOURCE)
         self.assertIn('needs: [server-and-smoke, browser, installed_candidate]', SOURCE)

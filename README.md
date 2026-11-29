@@ -1,6 +1,6 @@
 # Blog
 
-使用 Rust 构建的博客与内容服务，提供文章、随笔、分类标签、搜索、媒体、匿名评论和管理后台。服务端与构建工具支持 AMD64 Linux GNU/glibc（`x86_64-unknown-linux-gnu`），浏览器应用使用 Rust/WASM。
+使用 Rust 构建的博客与内容服务，提供文章、随笔、分类标签、搜索、媒体、匿名评论和管理后台。服务端与构建工具支持 AMD64 Linux GNU/glibc（`x86_64-unknown-linux-gnu`），Web 使用 React、TypeScript 和 Vite。
 
 ## 安装与使用
 
@@ -17,19 +17,21 @@
 
 ## 从源码构建
 
-准备 Rust 1.100.0、`wasm32-unknown-unknown` target、Linux C 编译工具及 Python 3.11 或更新版本，然后在仓库根目录执行：
+准备 Rust 1.100.0、Node 26.7.0、Linux C 编译工具以及 Python 3.11 或更新版本。在仓库根目录运行下列命令。
 
 ```sh
-python3 src/tools/rust-sources/manage.py verify --metadata
-cargo +1.100.0 run --locked --offline -p blog-assets -- build --product-root . --offline
-cargo +1.100.0 build --locked --offline --bin blog
-cargo +1.100.0 build --locked --offline -p blog-setup
+npm --prefix src/web ci
+npm --prefix src/web run build
+python3 src/tools/check-vendor.py
+cargo +1.100.0 build --locked --offline
 ```
 
-全部 Rust 依赖和 SQLite 源码位于本仓库，共用根 Cargo workspace 与唯一的 `Cargo.lock`。`blog-assets` 完成 JS/CSS 编译、WASM 绑定生成和资源校验。Node 与浏览器仅用于测试。环境准备、本机启动和验证命令见[开发说明](docs/development.md)。
+Vite 将 Web 产物写入 `src/web/dist`，Rust 服务在编译时嵌入它们。开发时用 `npm --prefix src/web run dev` 启动 Vite，默认将 `/api` 和 `/media` 转发到 `127.0.0.1:8081`。
 
-服务端位于 `src/server`，应用基础位于 `src/application`，浏览器应用和组件位于 `src/browser`、`src/interface`，依赖实现按职责放在 `src/foundation`。工具与浏览器资源位于 `src/tools`、`src/operations` 和 `src/web`，测试代码、fixture 与验证脚本集中在 [`test`](test/README.md)。参阅[架构](docs/architecture.md)、[依赖文档](docs/dependencies/README.md)和[完整文档目录](docs/README.md)。
+Cargo 从 `vendor/` 离线读取 Cargo.lock 锁定的 crates.io 源码。SQLite 通过 `libsqlite3-sys` 随源码编译。Web 依赖由 `src/web/package-lock.json` 锁定。
+
+服务端位于 `src/server`，应用基础位于 `src/application`，Web 位于 `src/web`，测试位于 `test`。构建工具、开发实例和验证命令见[开发说明](docs/development.md)。项目资料见[完整文档目录](docs/README.md)。
 
 修改代码遵循根目录的 [Rust 编码规范](AGENTS.md)。
 
-项目使用 [MIT 许可证](LICENSE)。依赖许可证与原始来源材料保存在 `compliance/`，对应关系见[第三方源码清单](docs/THIRD_PARTY_RUST_SOURCES.md)。
+项目使用 [MIT 许可证](LICENSE)。第三方依赖的许可证与来源见[第三方源码](docs/THIRD_PARTY_RUST_SOURCES.md)。

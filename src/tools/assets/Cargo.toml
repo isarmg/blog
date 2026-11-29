@@ -3,81 +3,25 @@ name = "blog-assets"
 edition = "2024"
 rust-version.workspace = true
 license = "Apache-2.0"
-description = "静态资源编译、源码收据和开发预览"
+description = "Vite 静态资源构建、原生打包和源码收据"
 publish = false
 build = "build.rs"
 autotests = false
 
 [dependencies]
-thiserror = { path = "../../foundation/diagnostics/typed-error", package = "blog-diagnostics-typed-error" }
-anyhow = { path = "../../foundation/diagnostics/error-context",package = "blog-diagnostics-error-context"}
-memchr = { path = "../../foundation/encoding/byte-search",package = "blog-encoding-byte-search"}
-mime_guess = { path = "../../foundation/network/media-detection",package = "blog-network-media-detection"}
-regex = { path = "../../foundation/text/pattern-search", package = "blog-text-pattern-search", default-features = false, features = ["matcher", "perf", "std", "unicode-perl"] }
-rustix = { path = "../../foundation/platform/system-calls", package = "blog-platform-system-calls", features = ["fs", "process"] }
-hyper = { default-features = false, features = ["client-legacy", "http1", "tokio"], path = "../../foundation/network/http-transport", package = "blog-network-http-transport" }
-serde = {  features = ["derive"], path = "../../foundation/format/data-model",package = "blog-format-data-model"}
-serde_json = { path = "../../foundation/format/json",package = "blog-format-json"}
-sha2 = { default-features = false, features = ["alloc"], path = "../../foundation/crypto/secure-hash", package = "blog-crypto-secure-hash" }
-tempfile = { path = "../../foundation/filesystem/temporary-storage",package = "blog-filesystem-temporary-storage"}
-tokio = {  features = ["macros", "net", "rt", "signal", "sync", "time"], path = "../../foundation/runtime/task-scheduler",package = "blog-runtime-task-scheduler"}
-toml = { path = "../../foundation/format/configuration", package = "blog-format-configuration", default-features = false, features = ["std", "parse", "serialization"] }
-wasm-bindgen-cli-support = {path = "../../foundation/wasm/browser-module",package = "blog-wasm-browser-module"}
+anyhow = { workspace = true }
+memchr = { workspace = true }
+regex = { workspace = true }
+rustix = { workspace = true, features = ["event", "fs", "pipe", "process"] }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+tempfile = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["macros", "rt", "signal", "sync"] }
 
-[dependencies.compiler]
-package = "blog-assets-compiler"
-path = "../../foundation/assets/compiler"
-[dev-dependencies]
-# Only the configuration contract tests write formatted TOML.
-toml = { path = "../../foundation/format/configuration", package = "blog-format-configuration", default-features = false, features = ["display"] }
-
-[build-dependencies.sha2]
-default-features = false
-features = ["alloc"]
-path = "../../foundation/crypto/secure-hash"
-package = "blog-crypto-secure-hash"
-
-[dependencies.axum]
-path = "../../foundation/network/request-router"
-package = "blog-network-request-router"
-default-features = false
-features = ["http1", "tokio"]
-
-[dependencies.url-encoding]
-path = "../../foundation/network/web-address"
-package = "blog-network-web-address"
-default-features = false
-features = [
-    "std",
-    "parser",
-]
-
-[dev-dependencies.tower]
-features = [
-    "util",
-]
-path = "../../foundation/network/request-pipeline"
-package = "blog-network-request-pipeline"
-default-features = true
-
-
-[dependencies.compression]
-path = "../../foundation/encoding/compression"
-package = "blog-encoding-compression"
-default-features = false
-features = ["streams", "simd", "runtime-detection"]
-
-[dependencies.style-compiler]
-package = "blog-assets-style-compiler"
-path = "../../foundation/assets/style-compiler"
-
-[[example]]
-name = "browser-fixture-bindings"
-path = "../../../test/interface/dom/browser/generate.rs"
-
-[[test]]
-name = "configuration_contracts"
-path = "../../../test/tools/assets/integration/configuration_contracts.rs"
+[build-dependencies]
+sha2 = { workspace = true }
 
 [[test]]
 name = "process_lifecycle"

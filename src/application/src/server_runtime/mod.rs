@@ -642,7 +642,7 @@ async fn correlate_error_response(response: Response, request_id: &RequestId) ->
     let (mut parts, body) = response.into_parts();
     let bytes = match tokio::time::timeout(
         Duration::from_secs(1),
-        axum::body::to_bytes(body, MAX_ERROR_BYTES),
+        crate::body_read::bounded_bytes(body, MAX_ERROR_BYTES),
     )
     .await
     {

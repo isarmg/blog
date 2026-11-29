@@ -34,7 +34,7 @@ async function background(page, selector, path) {
   // plane. The host deliberately becomes transparent beneath its SVG border.
   await expect.poll(() => target.evaluate((host, url) => {
     const bounds = host.getBoundingClientRect();
-    return [host, ...host.querySelectorAll(':scope > [data-blog-server-corner-decoration]')].some(node => {
+    return [host, ...host.querySelectorAll(':scope > [data-xcss-server-corner-decoration]')].some(node => {
       const css = getComputedStyle(node), box = node.getBoundingClientRect();
       return css.backgroundImage.includes(`url("${url}")`) && css.display !== 'none' && css.visibility === 'visible'
         && Number(css.opacity) > 0 && box.width >= bounds.width * .98 && box.height >= bounds.height * .98;

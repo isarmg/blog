@@ -2,7 +2,7 @@
 body {margin:0;}
 :where(.original-public) .muted {display:block;color:#7d8aa0;font-size:.82rem;margin-top:.25rem;}
 .public-tools > button{display:inline-flex;align-items:center;justify-content:center;min-width:37px;min-height:37px;}
-.public-tools > button {border:0;background:var(--blog-bg-panel,#fff);color:inherit;border-radius:50%;}
+.public-tools > button {border:0;background:var(--xcss-bg-panel,#fff);color:inherit;border-radius:50%;}
 .public-tools > button svg {width:22px;height:22px;}
 .original-public.theme-dark .public-tools > button {background:#23313c;color:#e8edf0;}
 .original-public .public-header nav {min-width:0;}
@@ -38,31 +38,31 @@ html:lang(en) .original-public .public-header nav {gap:.55rem;font-size:.8rem;}
 @media(prefers-reduced-motion:reduce){.reading-progress span{transition:none}}
 
 /* Public surface extents are retained while the shared renderer uses G4 geometry. */
-.article-card,.reading-card:not(.reading-article) { --blog-server-corner-extent: var(--blog-server-corner-notification, 48px); }
-.article-markdown pre { --blog-server-corner-extent: var(--blog-server-corner-panel, 42px); }
-.article-markdown code { --blog-server-corner-extent: 8px; }
-.password-form input { --blog-server-corner-extent: var(--blog-server-corner-control, 27px); }
-.password-form button { --blog-server-corner-extent: var(--blog-server-corner-control, 27px); }
-.comment-form textarea { --blog-server-corner-extent: var(--blog-server-corner-control, 27px); }
-.comment-form>button[type=submit] { --blog-server-corner-extent: var(--blog-server-corner-control, 27px); }
-.wall-card { --blog-server-corner-extent: var(--blog-server-corner-notification, 48px); }
-.search-form input { --blog-server-corner-extent: var(--blog-server-corner-control, 27px); }
-.search-form button,:where(.original-public) .pager button { --blog-server-corner-extent: var(--blog-server-corner-control, 27px); }
-.article-video { --blog-server-corner-extent: 36px; --blog-server-corner-mode: clip; }
-.music-cover { --blog-server-corner-extent: 36px; --blog-server-corner-mode: clip; }
-.reading-toc nav { --blog-server-corner-extent: var(--blog-server-corner-panel, 42px); }
-.reading-toc a { --blog-server-corner-extent: var(--blog-server-corner-control, 27px); }
-.wall-photo-button img { --blog-server-corner-extent: 36px; --blog-server-corner-mode: clip; }
-.image-lightbox-close { --blog-server-corner-extent: var(--blog-server-corner-control, 27px); }
+.article-card,.reading-card:not(.reading-article) { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
+.article-markdown pre { --xcss-server-corner-extent: var(--xcss-server-corner-panel, 42px); }
+.article-markdown code { --xcss-server-corner-extent: 8px; }
+.password-form input { --xcss-server-corner-extent: var(--xcss-server-corner-control, 27px); }
+.password-form button { --xcss-server-corner-extent: var(--xcss-server-corner-control, 27px); }
+.comment-form textarea { --xcss-server-corner-extent: var(--xcss-server-corner-control, 27px); }
+.comment-form>button[type=submit] { --xcss-server-corner-extent: var(--xcss-server-corner-control, 27px); }
+.wall-card { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
+.search-form input { --xcss-server-corner-extent: var(--xcss-server-corner-control, 27px); }
+.search-form button,:where(.original-public) .pager button { --xcss-server-corner-extent: var(--xcss-server-corner-control, 27px); }
+.article-video { --xcss-server-corner-extent: 36px; --xcss-server-corner-mode: clip; }
+.music-cover { --xcss-server-corner-extent: 36px; --xcss-server-corner-mode: clip; }
+.reading-toc nav { --xcss-server-corner-extent: var(--xcss-server-corner-panel, 42px); }
+.reading-toc a { --xcss-server-corner-extent: var(--xcss-server-corner-control, 27px); }
+.wall-photo-button img { --xcss-server-corner-extent: 36px; --xcss-server-corner-mode: clip; }
+.image-lightbox-close { --xcss-server-corner-extent: var(--xcss-server-corner-control, 27px); }
 @media (max-width:900px) {
-  .reading-toc details { --blog-server-corner-extent: var(--blog-server-corner-panel, 42px); }
+  .reading-toc details { --xcss-server-corner-extent: var(--xcss-server-corner-panel, 42px); }
 }
 
-.reading-card.reading-article,.public-tools > button { --blog-server-corner-extent: 0px; }
+.reading-card.reading-article,.public-tools > button { --xcss-server-corner-extent: 0px; }
 
 /* Generated players share sizing in the public article and the editor preview. */
 .article-media { display: block; width: 100%; max-width: 100%; box-sizing: border-box; background: #101827; }
-.article-video-embed { aspect-ratio: 16 / 9; height: auto; border: 0; margin: 1.5rem 0; --blog-server-corner-extent: 36px; --blog-server-corner-mode: clip; }
+.article-video-embed { aspect-ratio: 16 / 9; height: auto; border: 0; margin: 1.5rem 0; --xcss-server-corner-extent: 36px; --xcss-server-corner-mode: clip; }
 
 /* Keep inline code contours in one box; preformatted code uses its parent. */
 .article-markdown code {
@@ -74,5 +74,5 @@ html:lang(en) .original-public .public-header nav {gap:.55rem;font-size:.8rem;}
   display: inline;
   max-width: none;
   background: transparent;
-  --blog-server-corner-extent: 0px;
+  --xcss-server-corner-extent: 0px;
 }

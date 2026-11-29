@@ -20,16 +20,16 @@ try {
     const browser = await engine.launch();
     try {
       const page = await browser.newPage({ locale: 'en', viewport: { width: 1280, height: 900 } });
-      const errors = [], wasm = [];
+      const errors = [], modules = [];
       page.on('pageerror', error => errors.push(error.message));
-      page.on('request', request => { if (new URL(request.url()).pathname.endsWith('.wasm')) wasm.push(request.url()); });
+      page.on('request', request => { if (new URL(request.url()).pathname.endsWith('.js')) modules.push(request.url()); });
       page.on('dialog', dialog => dialog.accept());
       await page.addInitScript(() => {
         const nativeFetch = window.fetch.bind(window);
         window.asyncNotices = [];
         window.addEventListener('blog-notify', event => window.asyncNotices.push(event.detail));
-        // Delay a response only after native fetch has succeeded. Rust still
-        // owns its AbortSignal, decoding and completion callbacks.
+        // Delay a response after native fetch has succeeded and before the
+        // application can read and validate it.
         window.fetch = async (input, options = {}) => {
           const response = await nativeFetch(input, options);
           const path = new URL(input instanceof Request ? input.url : input, location.href).pathname;
@@ -53,7 +53,7 @@ try {
           return route.fulfill({ json: { items: [{ ...record, [field]: `Old ${kind} row` }], total: 21, page: number, size: 20 } });
         });
         await page.goto(`${base}admin?lang=en#${kind}`);
-        await expect(page.locator('html')).toHaveAttribute('data-blog-runtime', 'blog-interface');
+        await expect(page.locator('html')).toHaveAttribute('data-blog-runtime', 'react');
         await expect(page.getByRole('table')).toContainText(`Old ${kind} row`);
         if (kind === 'notes') await page.getByLabel('Note content', { exact: true }).fill('Unsaved note');
         await page.getByRole('button', { name: 'Next page', exact: true }).click();
@@ -189,7 +189,7 @@ try {
       await page.getByRole('button', { name: 'Confirm original submission', exact: true }).click();
       await expect(page.getByRole('status').filter({ hasText: 'Your comment has been posted.' })).toBeVisible();
       assert.equal(postBodies.length, 2); assert.deepEqual(postBodies[1], postBodies[0]);
-      assert.ok(wasm.length >= 1); assert.deepEqual(errors, []);
+      assert.ok(modules.length >= 1); assert.deepEqual(errors, []);
       console.log(`${engine.name()}: current WASM page retry, retained taxonomy, DELETE serialization/clamping/cancellation, upload cancellation and unknown-write recovery passed`);
       await page.close();
     } finally { await browser.close(); }

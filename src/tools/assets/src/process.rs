@@ -81,26 +81,13 @@ const CHUNK: usize = 8192;
 const DIAGNOSTIC: usize = 16 * 1024;
 const POLL: Duration = Duration::from_millis(10);
 static CANCELLED: AtomicBool = AtomicBool::new(false);
-static CANCELLATION: tokio::sync::Notify = tokio::sync::Notify::const_new();
 
 pub(crate) fn cancel() {
     CANCELLED.store(true, Ordering::Release);
-    CANCELLATION.notify_waiters();
 }
 
 pub(crate) fn cancelled() -> bool {
     CANCELLED.load(Ordering::Acquire)
-}
-
-pub(crate) async fn cancellation() {
-    // Register before checking the latch, including notification between the
-    // check and await; a previously latched request returns at once.
-    let pending = CANCELLATION.notified();
-    tokio::pin!(pending);
-    pending.as_mut().enable();
-    if !cancelled() {
-        pending.await;
-    }
 }
 
 #[derive(Clone, Copy)]

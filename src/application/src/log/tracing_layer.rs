@@ -10,14 +10,14 @@ use std::{
         atomic::{AtomicU64, Ordering},
     },
 };
-use tracing::collector::{
-    layer::{Context, Layer},
-    registry::LookupSpan,
-};
 use tracing::{
     Event, Subscriber,
     field::{Field, Visit},
     span::{Attributes, Id, Record},
+};
+use tracing_subscriber::{
+    layer::{Context, Layer},
+    registry::LookupSpan,
 };
 
 const MAX_FIELDS: usize = 32;

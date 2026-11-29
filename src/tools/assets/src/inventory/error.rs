@@ -27,41 +27,11 @@ pub enum InventoryError {
         #[source]
         source: io::Error,
     },
-    #[error("resolve source path {path}")]
-    ResolvePath {
-        path: PathBuf,
-        #[source]
-        source: io::Error,
-    },
     #[error("snapshot source inputs under {path}")]
     SnapshotSource {
         path: PathBuf,
         #[source]
         source: io::Error,
-    },
-    #[error("read source directory entry under {path}")]
-    DirectoryEntry {
-        path: PathBuf,
-        #[source]
-        source: io::Error,
-    },
-    #[error("inspect source modification time {path}")]
-    ModificationTime {
-        path: PathBuf,
-        #[source]
-        source: io::Error,
-    },
-    #[error("decode source manifest {path}")]
-    ManifestEncoding {
-        path: PathBuf,
-        #[source]
-        source: std::string::FromUtf8Error,
-    },
-    #[error("parse source manifest {path}")]
-    Manifest {
-        path: PathBuf,
-        #[source]
-        source: Box<toml::de::Error>,
     },
     #[error("parse source receipt {path}")]
     Receipt {
@@ -69,22 +39,8 @@ pub enum InventoryError {
         #[source]
         source: serde_json::Error,
     },
-    #[error("decode source file inventory {path}")]
-    FileInventory {
-        path: PathBuf,
-        #[source]
-        source: serde_json::Error,
-    },
     #[error("source receipt is missing {0}")]
     MissingEvidence(&'static str),
-    #[error("vendor source inventory cannot be empty")]
-    EmptyVendorInventory,
-    #[error("invalid SOURCE digest for {0}")]
-    InvalidDigest(String),
-    #[error("vendored source differs from SOURCE.json: {0}")]
-    VendorChanged(PathBuf),
-    #[error("vendor root must contain package directories")]
-    VendorEntry,
     #[error("maintained source requires ownership and a local modification record")]
     Ownership,
     #[error("original source evidence differs from its recorded digest: {0}")]
@@ -99,20 +55,8 @@ pub enum InventoryError {
     BuilderLayout,
     #[error("Web builder must be the repository-maintained blog-assets implementation")]
     BuilderIdentity,
-    #[error("local Rust dependency escapes repository: {0}")]
-    DependencyOutsideRepository(PathBuf),
-    #[error("local packages must use the root Cargo.lock: {0}")]
-    NestedLockfile(PathBuf),
-    #[error("missing workspace dependency: {0}")]
-    MissingWorkspaceDependency(String),
-    #[error("Rust dependency must be a local path: {name} in {directory}")]
-    NonLocalDependency { name: String, directory: PathBuf },
-    #[error("external source selector on path dependency: {0}")]
-    ExternalSourceSelector(String),
     #[error(
         "builder executable is stale or differs from vendored source ({0}); rebuild src/tools/assets with --locked"
     )]
     StaleBuilder(String),
-    #[error("Cargo.lock has no valid package records")]
-    LockPackages,
 }

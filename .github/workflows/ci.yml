@@ -28,6 +28,8 @@ jobs:
         with:
           node-version: 26.7.0
           check-latest: false
+      - name: Install locked Web dependencies
+        run: npm --prefix src/web ci
       - name: Validate parallel CI gates and release staging
         run: |
           node --test test/operations/check-ci-parallelism.test.mjs
@@ -39,41 +41,28 @@ jobs:
           python3 test/check-layout.py
           python3 -I -B test/tools/test-layout.py
           python3 -I -B test/tools/test-docs.py
-          python3 src/tools/rust-sources/docs.py --check
           python3 src/tools/check-docs.py
       - name: Install exact Rust toolchain
         run: |
-          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt,clippy --target wasm32-unknown-unknown
-      - name: Verify repository-owned implementation
-        run: |
-          python3 test/tools/test-independence.py
-          python3 -I -B test/tools/rust-sources/test_manage.py
-          python3 -I -B test/tools/rust-sources/test_audit.py
-          python3 src/tools/rust-sources/manage.py verify --metadata
-          python3 src/tools/check-independence.py
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt,clippy
+      - name: Verify vendored Cargo crates
+        run: python3 src/tools/check-vendor.py
 
-      - name: Build web from repository Rust sources
+      - name: Build Vite assets for Rust embedding
         run: cargo run --quiet --locked --offline -p blog-assets -- build --product-root . --offline
-      - name: Build native and browser API documentation
+      - name: Build native API documentation
         env:
           RUSTDOCFLAGS: -D warnings
         run: |
           cargo doc --locked --offline -p blog -p blog-setup -p blog-assets
-          cargo doc --locked --offline -p blog-browser --target wasm32-unknown-unknown
-      - name: Prepare browser test dependencies
-        working-directory: src/web
-        run: npm ci
       - name: Check and build server
         run: |
-          cargo fmt -p blog -p blog-application -p blog-setup -p blog-assets -p blog-browser -p blog-browser-domain-tests -p blog-interface -p blog-dom -p blog-component-macros -- --check
+          cargo fmt --all -- --check
           cargo clippy --locked --offline --all-targets --all-features -- -D clippy::pedantic -D warnings
-          cargo clippy --locked --offline -p blog-component-macros --all-targets --all-features -- -D clippy::pedantic -D warnings
-          cargo clippy --locked --offline -p blog-assets -p blog-browser-domain-tests --all-targets -- -D warnings
-          cargo clippy --locked --offline -p blog-browser --target wasm32-unknown-unknown -- -D warnings
-          cargo test --locked --offline
-          cargo test --locked --offline -p blog-assets -p blog-browser-domain-tests
-          bash test/run-maintained.sh
-          cargo run --quiet --locked --offline -p blog-assets -- test --product-root . --offline
+          cargo clippy --locked --offline -p blog-assets --all-targets -- -D warnings
+          cargo test --locked --offline --workspace
+          npm --prefix src/web run check
+          npm --prefix src/web run test:unit
           cargo build --locked --offline
       - name: Install browsers
         working-directory: src/web
@@ -99,56 +88,22 @@ jobs:
         with:
           node-version: 26.7.0
           check-latest: false
-      - name: Install exact browser Rust tools
-        run: |
-          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt,clippy --target wasm32-unknown-unknown
-      - name: Build web from repository Rust sources
-        run: cargo run --quiet --locked --offline -p blog-assets -- build --product-root . --offline
-      - name: Prepare browser test dependencies
-        working-directory: src/web
-        run: npm ci
+      - name: Install locked Web dependencies
+        run: npm --prefix src/web ci
+      - name: Build React Web with Vite
+        run: npm --prefix src/web run build
       - name: Install browsers
         working-directory: src/web
         run: npx playwright install --with-deps chromium firefox
-      - name: Bilingual layouts and anonymous interactions
+      - name: Check React pages and interactions
         working-directory: src/web
         env:
           TEST_GROUP: ${{ matrix.group }}
         run: |
           set -euo pipefail
           case "$TEST_GROUP" in
-            admin)
-              npm run test:unit
-              node ../../test/browser/language.mjs
-              node ../../test/browser/admin-layout.mjs
-              node ../../test/browser/style-contract.mjs
-              node ../../test/browser/corner-candidates.mjs
-              bash ../../test/interface/dom/browser/build.sh
-              node ../../test/interface/dom/browser/helper-contracts.mjs ../../target/verification/anti-defensive-review/dom-fixture/pkg
-              node ../../test/interface/dom/browser/dom-errors.mjs
-              bash ../../test/interface/browser/build.sh
-              node ../../test/interface/browser/corner-listener-lifecycle.mjs
-              node ../../test/browser/configured-media.mjs
-              node ../../test/browser/article-video.mjs
-              node ../../test/browser/editor-preview.mjs
-              node ../../test/browser/account-settings.mjs
-              node ../../test/browser/admin-cleanup.mjs
-              node ../../test/browser/management.mjs
-              node ../../test/browser/contract-fixes.mjs
-              node ../../test/browser/admin-recovery.mjs
-              node ../../test/browser/blog-interface-runtime.mjs
-              node ../../test/browser/async-state.mjs
-              node ../../test/browser/transport-lifecycle.mjs
-              node ../../test/browser/startup-failure.mjs
-              node ../../test/browser/rust-native-domain.mjs
-              ;;
-            public)
-              node ../../test/browser/public-footer.mjs
-              node ../../test/browser/public-layout.mjs
-              node ../../test/browser/public-recovery.mjs
-              node ../../test/browser/anonymous-comments.mjs
-              node ../../test/browser/pending-comment-binding.mjs
-              ;;
+            admin) npm run test:browser:admin ;;
+            public) npm run test:browser:public ;;
             *) exit 1 ;;
           esac
 
@@ -186,14 +141,15 @@ jobs:
         with:
           node-version: 26.7.0
           check-latest: false
+      - name: Install locked Web dependencies
+        run: npm --prefix src/web ci
       - name: Install exact Rust tools
         run: |
-          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt,clippy --target wasm32-unknown-unknown
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt,clippy
           CARGO_NET_OFFLINE=false cargo install cargo-audit --version 0.22.2 --locked
       - name: Verify local packaging boundaries
         run: |
-          python3 src/tools/rust-sources/manage.py verify --metadata
-          python3 src/tools/check-independence.py
+          python3 src/tools/check-vendor.py
           python3 -I -B test/operations/test-installed-candidate-workflow.py
           python3 -I -B test/operations/test-installed-lifecycle-adapter.py
           python3 -I -B test/operations/test-package-release.py
@@ -206,8 +162,8 @@ jobs:
           mkdir -m 0700 "$BLOG_BUILD_METADATA_DIR"
           cargo run --quiet --locked --offline -p blog-assets -- server --product-root . --config blog-assets.json --mode candidate --source-revision "$GITHUB_SHA" --offline
           "$CARGO_TARGET_DIR/$SERVER_TARGET/release/blog" --version | grep -F 'blog '
-      - name: Audit original identities of maintained Rust sources
-        run: python3 src/tools/rust-sources/audit.py
+      - name: Audit locked Rust dependencies
+        run: cargo audit --file Cargo.lock --deny yanked
       - name: Stage independently installable candidate
         run: |
           bash src/operations/package-installed-candidate.sh \

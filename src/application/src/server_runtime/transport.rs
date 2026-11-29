@@ -7,9 +7,12 @@ use crate::server_runtime::{
     wait_for_shutdown,
 };
 use axum::{body::Body, extract::Request, response::Response};
-use futures::{FutureExt, future::FusedFuture};
-use hyper::adapters::rt::{TokioIo, TokioTimer};
+use futures::{
+    FutureExt,
+    future::{Either, FusedFuture},
+};
 use hyper::{body::Incoming, server::conn::http1, service::service_fn};
+use hyper_util::rt::{TokioIo, TokioTimer};
 use std::{
     convert::Infallible,
     sync::{
@@ -287,6 +290,48 @@ impl HttpServer {
     }
 }
 
+fn chunked_before_final_coding(headers: &http::HeaderMap) -> bool {
+    fn chunked(coding: &[u8]) -> bool {
+        let end = coding
+            .iter()
+            .position(|&byte| byte == b';')
+            .unwrap_or(coding.len());
+        coding[..end].trim_ascii().eq_ignore_ascii_case(b"chunked")
+    }
+
+    let mut fields = headers
+        .get_all(http::header::TRANSFER_ENCODING)
+        .iter()
+        .peekable();
+    while let Some(field) = fields.next() {
+        let bytes = field.as_bytes();
+        let mut start = 0;
+        let mut quoted = false;
+        let mut escaped = false;
+        for (index, &byte) in bytes.iter().enumerate() {
+            if escaped {
+                escaped = false;
+                continue;
+            }
+            match byte {
+                b'\\' if quoted => escaped = true,
+                b'"' => quoted = !quoted,
+                b',' if !quoted => {
+                    if chunked(&bytes[start..index]) {
+                        return true;
+                    }
+                    start = index + 1;
+                }
+                _ => {}
+            }
+        }
+        if fields.peek().is_some() && chunked(&bytes[start..]) {
+            return true;
+        }
+    }
+    false
+}
+
 async fn serve_connection<S>(
     socket: tokio::net::TcpStream,
     logging_service: String,
@@ -302,9 +347,18 @@ async fn serve_connection<S>(
     let seen = Arc::new(AtomicBool::new(false));
     let observed = seen.clone();
     let service = service_fn(move |request: hyper::Request<Incoming>| {
+        // RFC 9112 requires chunked to be applied only once and as the final coding.
+        if chunked_before_final_coding(request.headers()) {
+            let response = Response::builder()
+                .status(http::StatusCode::BAD_REQUEST)
+                .header(http::header::CONNECTION, "close")
+                .body(Body::empty())
+                .expect("constant protocol error response");
+            return Either::Left(std::future::ready(Ok(response)));
+        }
         observed.store(true, Ordering::Relaxed);
         let request = request.map(Body::new);
-        service.clone().oneshot(request)
+        Either::Right(service.clone().oneshot(request))
     });
     let mut builder = http1::Builder::new();
     builder

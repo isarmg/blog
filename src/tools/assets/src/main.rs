@@ -51,17 +51,16 @@ fn run() -> Result<()> {
     let mut values = BTreeMap::<String, Vec<String>>::new();
     while let Some(key) = args.next().transpose()? {
         match key.as_str() {
-            "--offline" | "--debug" | "--no-watch" | "--skip-build" | "--web-only"
-            | "--rust-only" => {
+            "--offline" | "--debug" | "--web-only" | "--rust-only" => {
                 values.entry(key).or_default();
             }
-            "--product-root" | "--dist" | "--bind" | "--proxy" | "--config" | "--mode"
-            | "--source-revision" | "--binary" | "--receipt" => {
+            "--product-root" | "--dist" | "--config" | "--mode" | "--source-revision"
+            | "--binary" | "--receipt" => {
                 let value = args
                     .next()
                     .transpose()?
                     .with_context(|| format!("{key} requires a value"))?;
-                if key != "--proxy" && values.contains_key(&key) {
+                if values.contains_key(&key) {
                     bail!("Duplicate option {key}");
                 }
                 values.entry(key).or_default().push(value);
@@ -117,48 +116,23 @@ fn run() -> Result<()> {
             blog_assets::server_build::verify(&binary, &dist, &receipt)?;
             println!("Verified {}", binary.display());
         }
-        "check" | "test" => blog_assets::cargo_action(
+        "check" | "test" => blog_assets::web_action(
             &options,
             if command == "check" {
-                blog_assets::CargoAction::Check
+                blog_assets::WebAction::Check
             } else {
-                blog_assets::CargoAction::Test
+                blog_assets::WebAction::Test
             },
         )?,
         "source-stamp" => println!(
             "{}",
             serde_json::to_string(&blog_assets::server_build::source_stamp(&options.root)?)?
         ),
-        "graph" => println!("{}", blog_assets::graph::resolve(&options)?),
         "check-sources" => {
             blog_assets::inventory::snapshot(&options.root)?;
         }
-        "serve" | "preview" => {
-            let bind = value("--bind")
-                .unwrap_or_else(|| "127.0.0.1:5173".into())
-                .parse()?;
-            let proxies = values.get("--proxy").cloned().unwrap_or_default();
-            let runtime = tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()?;
-            runtime.block_on(blog_assets::dev::serve(
-                options,
-                bind,
-                proxies,
-                if command == "serve" && !values.contains_key("--no-watch") {
-                    blog_assets::dev::WatchMode::Enabled
-                } else {
-                    blog_assets::dev::WatchMode::Disabled
-                },
-                if command == "preview" || values.contains_key("--skip-build") {
-                    blog_assets::dev::InitialBuild::ExistingAssets
-                } else {
-                    blog_assets::dev::InitialBuild::Build
-                },
-            ))?;
-        }
         "help" | "--help" | "-h" => println!(
-            "blog-assets build|check|test|serve|preview|server|check-sources|source-stamp\n  --product-root DIR --offline --debug --dist DIR\n  serve: --bind 127.0.0.1:5173 --proxy /api=http://127.0.0.1:8080 [--no-watch] [--skip-build]\n  server: --mode development|candidate|release --config blog-assets.json [--web-only|--rust-only] [--source-revision SHA]\nConfiguration: src/web/rust-web.toml; see src/tools/assets/README.md"
+            "blog-assets build|check|test|server|verify|check-sources|source-stamp\n  --product-root DIR --offline --debug --dist DIR\n  server --mode development|candidate|release --config blog-assets.json [--web-only|--rust-only] [--source-revision SHA]\n  Web development uses npm --prefix src/web run dev"
         ),
         _ => bail!("Unknown command {command:?}; use help"),
     }

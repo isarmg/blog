@@ -38,7 +38,7 @@ pub enum Error {
     #[error(transparent)]
     Log(#[from] blog_application::log::LogError),
     #[error("initialize tracing collector")]
-    Tracing(#[from] tracing::collector::util::TryInitError),
+    Tracing(#[from] tracing_subscriber::util::TryInitError),
     #[error("read database path metadata after opening")]
     ReadDatabasePath(#[source] std::io::Error),
     #[error("create initialization staging database")]
