@@ -63,14 +63,10 @@ function CommentEntry({
 }
 
 function CommentReplies({
-  root,
-  refresh,
-  kind,
+  path,
   onReply,
 }: {
-  root: PublicComment;
-  refresh: number;
-  kind: CommentKind;
+  path: string;
   onReply: (item: PublicComment) => void;
 }) {
   const [page, setPage] = useState(1);
@@ -82,25 +78,12 @@ function CommentReplies({
   const loading = useRef(false),
     loadedPage = useRef(0);
   useEffect(() => {
-    loadedPage.current = 0;
-    setPage(1);
-    setItems([]);
-    setResult(null);
-  }, [root.id, root.reply_count, refresh, kind]);
-  useEffect(() => {
-    if (!root.reply_count) {
-      loading.current = false;
-      setBusy(false);
-      setItems([]);
-      setResult(null);
-      return;
-    }
     const controller = new AbortController();
     loading.current = true;
     setBusy(true);
     setFailure("");
     void request(
-      `${commentPath(kind)}/${root.id}/replies?page=${page}&size=5`,
+      `${path}?page=${page}&size=5`,
       isPublicCommentPage,
       { signal: controller.signal },
     )
@@ -137,7 +120,7 @@ function CommentReplies({
         }
       });
     return () => controller.abort();
-  }, [root.id, root.reply_count, page, refresh, kind, attempt]);
+  }, [path, page, attempt]);
   function loadMore() {
     if (loading.current) return;
     loading.current = true;
@@ -145,7 +128,6 @@ function CommentReplies({
     setPage(loadedPage.current + 1);
     setAttempt((value) => value + 1);
   }
-  if (!root.reply_count) return null;
   return (
     <div className="comment-replies">
       {failure && (
@@ -199,7 +181,10 @@ export function CommentThread({
   const [storageFailure, setStorageFailure] = useState(saved.unreadable);
   const submitting = useRef(false);
   const pendingRef = useRef(saved.submission);
-  const [comments, setComments] = useState<Page<PublicComment> | null>(null);
+  const [loadedComments, setLoadedComments] = useState<{
+    data: Page<PublicComment>;
+    refresh: number;
+  } | null>(null);
   const [draft, setDraft] = useState(saved.submission?.content ?? ""),
     [replyTo, setReplyTo] = useState<PublicComment | null>(null);
   const [failure, setFailure] = useState(""),
@@ -222,11 +207,11 @@ export function CommentThread({
         if (controller.signal.aborted) return;
         const lastPage = Math.max(1, Math.ceil(value.total / value.size));
         if (value.items.length === 0 && page > lastPage) {
-          setComments(null);
+          setLoadedComments(null);
           setPage(lastPage);
           return;
         }
-        setComments(value);
+        setLoadedComments({ data: value, refresh });
       })
       .catch((reason) => {
         if (!controller.signal.aborted)
@@ -341,7 +326,8 @@ export function CommentThread({
   const chooseReply = (item: PublicComment) => {
     if (!busy && !pending && !storageFailure) setReplyTo(item);
   };
-  const visibleComments = comments?.page === page ? comments : null;
+  const comments = loadedComments?.data ?? null;
+  const visibleComments = loadedComments?.data.page === page ? loadedComments : null;
   return (
     <section className="article-comments">
       <h3>
@@ -378,18 +364,19 @@ export function CommentThread({
           )}
         </p>
       )}
-      {visibleComments?.items.map((item) => (
+      {visibleComments?.data.items.map((item) => (
         <div className="comment-floor" key={item.id}>
           <CommentEntry item={item} onReply={chooseReply} />
-          <CommentReplies
-            root={item}
-            refresh={refresh}
-            kind={kind}
-            onReply={chooseReply}
-          />
+          {item.reply_count > 0 && (
+            <CommentReplies
+              key={`${visibleComments.refresh}:${item.reply_count}`}
+              path={`${path}/${item.id}/replies`}
+              onReply={chooseReply}
+            />
+          )}
         </div>
       ))}
-      {visibleComments?.items.length === 0 && (
+      {visibleComments?.data.items.length === 0 && (
         <p className="muted">{t("还没有评论。", "No comments yet.")}</p>
       )}
       {comments && (comments.total > 10 || page > 1) && (

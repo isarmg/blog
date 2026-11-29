@@ -84,6 +84,79 @@ async function articleRecovery(browser) {
   } finally { await page.close(); }
 }
 
+async function commentReplyRecovery(browser) {
+  const page = await browser.newPage({ locale: 'en', viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
+  const comment = (id, comment_content, reply_count = 0) => ({
+    id, comment_content, reply_count, user_id: null, username: null,
+    avatar: null, create_time: null, parent_username: null,
+  });
+  const root = comment(1, 'Original comment', 6);
+  const replies = Array.from({ length: 6 }, (_, index) => comment(index + 2, `Earlier reply ${index + 1}`));
+  const { promise: delayedRefresh, resolve: releaseRefresh } = Promise.withResolvers();
+  const replyReads = [];
+  const commentsUrl = '**/api/v1/message-comments?*';
+  let posted = false, failReplyPage = true, rootRefreshFailed = false;
+  await mockApi(page, { authenticated: false });
+  await page.route(commentsUrl, async route => {
+    if (posted && !rootRefreshFailed) {
+      await delayedRefresh;
+      rootRefreshFailed = true;
+      return unavailable(route);
+    }
+    return route.fulfill({ json: pageOf([root], new URL(route.request().url())) });
+  });
+  await page.route('**/api/v1/message-comments/1/replies?*', route => {
+    const response = pageOf(replies, new URL(route.request().url()));
+    replyReads.push(response.page);
+    return failReplyPage && response.page === 2 ? unavailable(route) : route.fulfill({ json: response });
+  });
+  await page.route('**/api/v1/message-comments', route => {
+    assert.equal(route.request().postDataJSON().parent_comment_id, root.id);
+    const reply = comment(8, 'Newest reply');
+    replies.push(reply);
+    root.reply_count++;
+    posted = true;
+    return route.fulfill({ json: reply });
+  });
+  const floor = page.locator('.comment-floor');
+  const rows = floor.locator('.comment-replies .public-comment');
+  const retry = page.getByRole('button', { name: 'Try again', exact: true });
+  try {
+    await page.goto(`${base}/message?lang=en`);
+    await expect(rows).toHaveCount(5);
+    await floor.getByRole('button', { name: 'Show 1 more replies', exact: true }).click();
+    await expect(retry).toBeVisible();
+    await expect(rows).toHaveCount(5);
+    failReplyPage = false;
+    await retry.click();
+    await expect(rows).toHaveCount(6);
+    assert.deepEqual(replyReads, [1, 2, 2]);
+
+    replyReads.length = 0;
+    await floor.locator(':scope > .public-comment').getByRole('button', { name: 'Reply', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Write your thoughts', exact: true }).fill('Newest reply');
+    const pendingRefresh = page.waitForRequest(commentsUrl);
+    await page.getByRole('button', { name: 'Post anonymous comment', exact: true }).click();
+    await pendingRefresh;
+    await expect(page.getByText('Your comment has been posted.', { exact: true })).toBeVisible();
+    releaseRefresh();
+    await expect(retry).toBeVisible();
+    await waitForApplication(page);
+    const retainedReplies = await rows.count();
+    await retry.click();
+    await expect(floor.getByRole('button', { name: 'Show 2 more replies', exact: true })).toBeVisible();
+    await waitForApplication(page);
+    assert.deepEqual(replyReads, [1], 'Read reply page 1 once for the refreshed floor');
+    assert.equal(retainedReplies, 6, 'Keep the previous replies while the floor refresh fails');
+    await floor.getByRole('button', { name: 'Show 2 more replies', exact: true }).click();
+    await expect(rows).toHaveCount(7);
+    await expect(rows.last()).toContainText('Newest reply');
+  } finally {
+    releaseRefresh();
+    await page.close();
+  }
+}
+
 async function photoRecovery(browser) {
   const page = await browser.newPage({ locale: 'en', viewport: { width: 1280, height: 900 } });
   const errors = [], reads = [];
@@ -430,6 +503,7 @@ try {
     const browser = await engine.launch();
     try {
       await articleRecovery(browser);
+      await commentReplyRecovery(browser);
       await photoRecovery(browser);
       await initialPhotoCollection(browser);
       await lovePhotoRecovery(browser);
@@ -437,7 +511,7 @@ try {
       await renderedLanguage(browser);
       await correctedPage(browser);
       await publicModals(browser);
-      console.log(`${engine.name()}: article errors/access/retry, photo pagination/retry, Toolbox grouping, rendered locale/new tabs, corrected page history and native public modal focus passed`);
+      console.log(`${engine.name()}: article and comment recovery, photo pagination/retry, Toolbox grouping, rendered locale/new tabs, corrected page history and native public modal focus passed`);
     } finally { await browser.close(); }
   }
 } finally { await server.close(); }
