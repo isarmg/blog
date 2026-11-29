@@ -244,9 +244,13 @@
 .original-public .article-news li p{margin:7px 0;white-space:pre-wrap}
 .original-public .letter-page{position:relative;display:grid;place-items:center;min-height:calc(100vh - 145px);padding:100px 20px 70px;overflow:hidden;background:radial-gradient(circle at 15% 20%,#ffe8e9 0,transparent 29%),radial-gradient(circle at 85% 80%,#fbe4e2 0,transparent 25%),#fbf8f7;color:#837362}
 .original-public .letter-sakura{position:absolute;top:20%;left:9%;right:9%;font-size:clamp(2rem,7vw,5rem);letter-spacing:1.5em;color:#edabb7;opacity:.5;pointer-events:none}
-.original-public .letter-envelope{position:relative;width:min(600px,100%);min-height:350px;perspective:800px}
+.original-public .letter-envelope {
+  position: relative; display: grid; width: min(600px, 100%); min-height: 350px;
+  perspective: 800px; overflow-wrap: anywhere;
+}
+.original-public :is(.letter-envelope-front, .letter-paper) { grid-area: 1 / 1; }
 .original-public .letter-envelope-front {
-  position: absolute; inset: 0; z-index: 2; display: grid; place-content: center; gap: 65px; text-align: center;
+  position: relative; z-index: 2; display: grid; place-content: center; gap: 65px; padding: 16px 8px; text-align: center;
   background: linear-gradient(32deg, transparent 49.5%, var(--letter-fold, #dfc9bf) 50%, transparent 50.5%),
     linear-gradient(-32deg, transparent 49.5%, var(--letter-fold, #dfc9bf) 50%, transparent 50.5%),
     var(--letter-envelope-fill, linear-gradient(150deg, #f5e5dc, #fdf5ed));
@@ -260,8 +264,7 @@
 .original-public .letter-envelope.opened .letter-paper{opacity:1;transform:translateY(0)}
 .original-public .letter-page>h1 { margin: 0 0 24px; }
 .original-public .letter-paper h2 { margin: 0; font-size: 1.65rem; }
-.original-public .letter-content { white-space: pre-wrap; overflow-wrap: anywhere; }
-.original-public .letter-envelope-front span { overflow-wrap: anywhere; }
+.original-public .letter-content { white-space: pre-wrap; }
 .original-public .article-markdown pre{position:relative;overflow:auto;padding:45px 18px 17px;background:#272b33;color:#ebecf0;line-height:1.65}
 .original-public .article-copy-code{position:absolute;top:9px;right:10px;padding:4px 10px;border:1px solid #ffffff40;background:#ffffff12;color:#fff;cursor:pointer;font-size:.76rem}
 .original-public .article-copy-code:hover{background:#ffffff30}

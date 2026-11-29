@@ -1,7 +1,7 @@
 import { formatUtcTime } from "../../shared/utc-time";
 import { isArticlePage } from "../../api/contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { PublicChrome } from "../PublicChrome";
 import { languageHref } from "../../shared/language";
 import {
@@ -13,20 +13,13 @@ import {
 } from "../browse";
 import { safeHttpUrl } from "../http-url";
 
-function Highlight({ text, term }: { text: string; term: string }) {
-  if (!term) return text;
-  const lower = text.toLocaleLowerCase();
-  const needle = term.toLocaleLowerCase();
+function Highlight({ text, pattern }: { text: string; pattern: RegExp | null }) {
+  if (!pattern) return text;
   const parts: ReactNode[] = [];
   let start = 0;
-  let index = lower.indexOf(needle, start);
-  while (index !== -1) {
-    parts.push(text.slice(start, index));
-    parts.push(
-      <mark key={index}>{text.slice(index, index + term.length)}</mark>,
-    );
-    start = index + term.length;
-    index = lower.indexOf(needle, start);
+  for (const match of text.matchAll(pattern)) {
+    parts.push(text.slice(start, match.index), <mark key={match.index}>{match[0]}</mark>);
+    start = match.index + match[0].length;
   }
   parts.push(text.slice(start));
   return <>{parts}</>;
@@ -48,6 +41,11 @@ export function SearchPage() {
   );
   const result = data.value,
     error = data.error;
+  const matchTerm = result?.items.length ? term : "";
+  const pattern = useMemo(
+    () => matchTerm ? new RegExp(matchTerm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "giu") : null,
+    [matchTerm],
+  );
   useCorrectedPage(result, page, navigate);
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -144,11 +142,11 @@ export function SearchPage() {
                 · {formatUtcTime(item.create_time) || "—"}
               </small>
               <h3>
-                <Highlight text={item.article_title} term={term} />
+                <Highlight text={item.article_title} pattern={pattern} />
               </h3>
               {item.search_snippet && (
                 <p className="search-snippet">
-                  <Highlight text={item.search_snippet} term={term} />
+                  <Highlight text={item.search_snippet} pattern={pattern} />
                 </p>
               )}
               <span className="original-list-tag">

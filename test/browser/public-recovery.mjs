@@ -509,10 +509,17 @@ async function correctedPage(browser) {
   page.on('pageerror', error => errors.push(error.message));
   await mockApi(page, { authenticated: false });
   const articles = Array.from({ length: 13 }, (_, index) => ({ ...summary, id: index + 1, article_title: `Recovery article ${index + 1}` }));
+  const literalQuery = 'blog+(news)';
+  const highlighted = {
+    ...summary, article_title: 'İstanbul Blog+(News)',
+    search_snippet: 'İlk: BLOG+(NEWS), also Blog+(News).',
+  };
   await page.route('**/api/v1/articles?*', route => {
     const url = new URL(route.request().url());
     reads.push(Number(url.searchParams.get('page')));
-    return route.fulfill({ json: pageOf(url.searchParams.get('search') === 'missing' ? [] : articles, url) });
+    const search = url.searchParams.get('search');
+    const matches = search === 'missing' ? [] : search === literalQuery ? [highlighted] : articles;
+    return route.fulfill({ json: pageOf(matches, url) });
   });
   try {
     await page.goto(`${base}/message?lang=en`);
@@ -535,6 +542,14 @@ async function correctedPage(browser) {
     await expect(page).toHaveURL(`${base}/search?lang=en&q=missing`);
     await expect(page.getByRole('heading', { name: 'No matching articles', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Previous page', exact: true })).toBeDisabled();
+
+    await page.getByRole('textbox', { name: 'Search titles or content', exact: true }).fill(literalQuery);
+    await page.getByRole('button', { name: 'Search', exact: true }).press('Enter');
+    const card = page.locator('.original-list-card');
+    await expect(card.locator('h3')).toHaveText(highlighted.article_title);
+    await expect(card.locator('h3 mark')).toHaveText('Blog+(News)');
+    await expect(card.locator('.search-snippet')).toHaveText(highlighted.search_snippet);
+    await expect(card.locator('.search-snippet mark')).toHaveText(['BLOG+(NEWS)', 'Blog+(News)']);
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 }
@@ -589,13 +604,41 @@ async function publicModals(browser) {
     await expect(lightbox).toHaveCount(0);
     await expect(illustration).toBeFocused();
 
+    const recipient = 'InternationalCorrespondenceConference'.repeat(3).slice(0, 100);
+    const sender = 'IntercontinentalAuthor';
+    const content = 'Keep this letter.';
+    await page.route('**/api/v1/letter', route => route.fulfill({ json: { recipient, sender, content } }));
     await page.goto(`${base}/letter?lang=en`);
+    await page.evaluate(() => document.fonts.ready);
     const envelope = page.getByRole('button', { name: 'Open letter', exact: true });
-    await expect(page.locator('.letter-envelope-front')).toHaveCSS('border-image-source', /blob:/);
-    await envelope.click();
-    await expect(page.locator('.letter-paper')).toHaveCSS('border-image-source', /blob:/);
-    await page.getByRole('button', { name: 'Close letter', exact: true }).click();
+    const closeLetter = page.getByRole('button', { name: 'Close letter', exact: true });
+    const front = page.locator('.letter-envelope-front');
+    const paper = page.locator('.letter-paper');
+    const letterFits = surface => surface.evaluate(node => {
+      const box = node.getBoundingClientRect();
+      return box.left >= 0 && box.right <= innerWidth &&
+        [...node.querySelectorAll(':scope > :is(span, h2, p, strong, button)')].every(element => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          const text = range.getBoundingClientRect();
+          return text.left >= box.left && text.right <= box.right &&
+            text.top >= box.top && text.bottom <= box.bottom;
+        });
+    });
+    await expect(front).toHaveCSS('border-image-source', /blob:/);
+    await expect(front.locator('span')).toHaveText(`To ${recipient}`);
+    await expect.poll(() => letterFits(front)).toBe(true);
+    await envelope.press('Enter');
+    await expect(closeLetter).toBeFocused();
+    await expect(closeLetter).toBeInViewport();
+    await expect(paper).toHaveCSS('border-image-source', /blob:/);
+    await expect(paper.getByRole('heading')).toHaveText(`To ${recipient}`);
+    await expect(paper.locator('.letter-content')).toHaveText(content);
+    await expect(paper.locator('strong')).toHaveText(sender);
+    await expect.poll(() => letterFits(paper)).toBe(true);
+    await closeLetter.press('Enter');
     await expect(envelope).toBeFocused();
+    await expect(envelope).toBeInViewport();
 
     let pendingSite;
     await page.route('**/api/v1/site', route => { pendingSite = route; });
