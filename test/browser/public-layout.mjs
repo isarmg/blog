@@ -9,6 +9,7 @@ const families = [
 ];
 const photos = Array.from({ length: 14 }, (_, index) => ({ id: index + 1, title: `Memory ${index + 1}`, classify: index === 13 ? 'City' : 'Beach', cover: '/__test-media/cover.png', create_time: '2026-10-08', introduction: null, url: null, link_type: 'lovePhoto' }));
 const notes = Array.from({ length: 11 }, (_, index) => ({ id: index + 1, username: 'Lin', content: `Moment ${index + 1}: an ordinary day worth keeping.`, image_path: index === 0 ? '/__test-media/portrait.png' : null, create_time: '2026-10-08', user_id: 1, is_public: 1, like_count: 0 }));
+const longArticleTitle = 'An exceptionally long title about photographs, field recordings and the quiet places they came from';
 
 async function fixtures(page, state) {
   await mockApi(page, { authenticated: true });
@@ -25,7 +26,7 @@ async function fixtures(page, state) {
   });
   await page.route('**/api/v1/articles?*', route => {
     const url = new URL(route.request().url()), size = Number(url.searchParams.get('size') || 12);
-    const items = Array.from({ length: size === 20 ? 15 : 6 }, (_, index) => ({ ...summary, id: index + 1, article_title: index === 0 ? 'A very long title, with all of its words visible as it slides across the card instead of wrapping onto a second line' : `A day worth keeping ${index + 1}`, article_cover: '/__test-media/cover.png' }));
+    const items = Array.from({ length: size === 20 ? 15 : 6 }, (_, index) => ({ ...summary, id: index + 1, article_title: index === 0 ? longArticleTitle : `A day worth keeping ${index + 1}`, article_cover: '/__test-media/cover.png' }));
     return route.fulfill({ json: pageOf(items, url) });
   });
 }
@@ -143,9 +144,7 @@ try {
           await widthCheck(page, selector);
           if (path === '/') {
             await expect(page.locator('.article-card-excerpt')).toHaveCount(0);
-            await expect(page.locator('.article-card h3 .sliding-title').first()).toHaveClass(/is-overflowing/);
-            const height = await page.locator('.article-card h3').first().evaluate(node => ({ height: node.getBoundingClientRect().height, line: parseFloat(getComputedStyle(node).lineHeight) }));
-            assert.ok(Math.abs(height.height - height.line) < 2, 'Home title stays on one line');
+            await expect(page.locator('.article-card h3').first()).toHaveText(longArticleTitle);
           }
           if (path === '/menory') {
             await expect(page.locator('.journey-item')).toHaveCount(15);
@@ -246,26 +245,6 @@ try {
       await context.close();
       console.log(`${engine.name()}: photo retry passed`);
       await articleBrowseHistory(browser, base);
-      const animated = await browser.newContext({ locale: 'en', viewport: { width: 1440, height: 900 }, reducedMotion: 'no-preference' });
-      const animatedPage = await animated.newPage();await fixtures(animatedPage, { empty: false, failPhotos: false });
-      for (const path of ['/', '/menory']) {
-        await animatedPage.goto(`${base}${path}?lang=en`);
-        const title = animatedPage.locator(path === '/' ? '.article-card .sliding-title.is-overflowing' : '.journey-item .sliding-title.is-overflowing').first();
-        await expect(title).toBeVisible();
-        const movement = await title.evaluate(async node => {
-          const label = node.querySelector('.sliding-title-text'), animation = label.getAnimations()[0];
-          if (!animation) throw new Error('Long title has no sliding animation');
-          animation.pause();animation.currentTime = 0;
-          await new Promise(resolve => requestAnimationFrame(resolve));
-          const beginning = label.getBoundingClientRect().left;
-          animation.currentTime = animation.effect.getTiming().duration;
-          await new Promise(resolve => requestAnimationFrame(resolve));
-          return { distance: beginning - label.getBoundingClientRect().left, expected: parseFloat(node.style.getPropertyValue('--title-travel')) };
-        });
-        assert.ok(movement.distance > 0 && Math.abs(movement.distance - movement.expected) < 2, `${path}: ${JSON.stringify(movement)}`);
-      }
-      await animated.close();console.log(`${engine.name()}: overflowing titles slide across their full text`);
-
     } finally { await browser.close(); }
   }
 } finally { await server.close(); }

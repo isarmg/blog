@@ -18,7 +18,6 @@ import {
 import { request } from "../../api/client";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useEffect, useMemo, useState } from "react";
-import { SlidingTitle } from "../../shared/SlidingTitle";
 import { languageHref } from "../../shared/language";
 import { ArticleCard } from "../ArticleCard";
 import { ArticleCardCover } from "../ArticleCardCover";
@@ -41,9 +40,7 @@ function HomeArticleCard({ item }: { item: ArticleSummary }) {
           {t("📅 发布于 ", "📅 Published ")}
           <span>{formatUtcTime(item.create_time) || t("最近", "Recently")}</span>
         </small>
-        <h3>
-          <SlidingTitle text={item.article_title} />
-        </h3>
+        <h3>{item.article_title}</h3>
         <p className="article-card-stats">
           <span>
             🔥 {item.view_count}{t(" 热度", " views")}

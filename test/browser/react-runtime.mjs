@@ -77,6 +77,65 @@ async function verifyArticleCardPaint(browser) {
   } finally { await page.close(); }
 }
 
+async function verifyStaticArticleTitles(browser) {
+  const page = await browser.newPage({
+    locale: 'en', viewport: { width: 320, height: 700 }, reducedMotion: 'no-preference',
+  });
+  const title = 'InternationalIndependentFieldNotesAndArchive'.repeat(2);
+  const tag = 'InternationalFieldRecordingObservatory';
+  const articles = Array.from({ length: 6 }, (_, index) => ({
+    ...summary, id: index + 1, article_title: index ? `Trip ${index + 1}` : title,
+    sort_name: tag, label_name: tag,
+  }));
+  try {
+    await mockApi(page, { authenticated: false });
+    await page.route('**/api/v1/articles?*', route =>
+      route.fulfill({ json: pageOf(articles, new URL(route.request().url())) }));
+    for (const [path, selector] of [['/', '.article-card h3'], ['/menory', '.journey-item > strong']]) {
+      await page.goto(`${base}${path}?lang=en`);
+      const heading = page.locator(selector).first();
+      await expect(heading).toHaveText(title);
+      await page.evaluate(() => {
+        document.documentElement.style.setProperty('font-size', '32px', 'important');
+        return document.fonts.ready;
+      });
+      await expect(page.locator('html')).toHaveCSS('font-size', '32px');
+      await expect.poll(() => heading.evaluate(element => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const box = element.getBoundingClientRect();
+        const lines = [...range.getClientRects()];
+        return lines.length > 1 && lines.every(line => line.left >= box.left - 1 && line.right <= box.right + 1) &&
+          element.getAnimations({ subtree: true }).length === 0;
+      })).toBe(true);
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+      if (path === '/') {
+        const card = page.locator('.article-card').first();
+        await expect(card.locator('.article-card-tags > span')).toHaveCount(2);
+        assert.ok(await card.evaluate(element => {
+          const body = element.querySelector('.article-card-body').getBoundingClientRect();
+          return [...element.querySelectorAll('.article-card-tags > span')].every(tag => {
+            const range = document.createRange();
+            range.selectNodeContents(tag);
+            const text = range.getBoundingClientRect();
+            return text.left >= body.left && text.right <= body.right && text.bottom <= body.bottom;
+          });
+        }), 'Long tags fit inside the article card');
+      }
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.evaluate(() => document.documentElement.style.removeProperty('font-size'));
+    await expect.poll(() => page.locator('.journey-grid').evaluate(grid => {
+      const turn = grid.querySelector('.journey-turn').getBoundingClientRect();
+      const pictures = grid.querySelectorAll('.journey-picture');
+      const from = pictures[4].getBoundingClientRect();
+      const to = pictures[5].getBoundingClientRect();
+      return Math.abs(turn.top - (from.top + from.height / 2)) <= 1 &&
+        Math.abs(turn.bottom - (to.top + to.height / 2)) <= 1;
+    })).toBe(true);
+  } finally { await page.close(); }
+}
+
 async function verifyArticleCardText(card, coverLineLimit) {
   const cover = card.locator(':is(.article-card-cover, .original-list-cover) > span');
   const timestamp = card.locator('small > span');
@@ -118,9 +177,13 @@ async function verifyHomeSections(page) {
   });
   const cardsIn = ({ title }) => page.getByRole('region', { name: title }).locator('.article-card');
   const avatarInitial = '👩🏽‍💻';
+  const profileName = `${avatarInitial} TheInternationalIndependentFieldRecordingAndSoundDesignArchive`;
   const siteUrl = '**/api/v1/site';
-  const avatarSite = route => route.fulfill({ json: { ...site, web_name: `${avatarInitial} Archive` } });
+  const avatarSite = route => route.fulfill({ json: { ...site, web_name: profileName } });
   await page.route(siteUrl, avatarSite);
+  await page.route('**/api/v1/site/stats', route => route.fulfill({ json: {
+    article_count: 12345, view_count: 12832948,
+  } }), { times: 1 });
   await page.route('**/api/v1/categories', route => route.fulfill({ json: [
     { id: 1, sort_name: categoryName, sort_description: null, priority: 0, article_count: 1 },
   ] }), { times: 1 });
@@ -195,6 +258,21 @@ async function verifyHomeSections(page) {
     const panel = link.closest('section').getBoundingClientRect();
     return tile.right <= panel.right + 1 && text.left >= tile.left && text.right <= tile.right + 1 && text.bottom <= tile.bottom + 1;
   }))).toBe(true);
+  const profile = page.locator('.aside-profile');
+  await expect(profile.getByRole('heading', { exact: true, name: profileName })).toBeVisible();
+  await expect(profile.locator('.aside-stats strong')).toHaveText(['12345', '1', '12832948']);
+  await page.evaluate(() => document.documentElement.style.setProperty('font-size', '32px', 'important'));
+  await expect(page.locator('html')).toHaveCSS('font-size', '32px');
+  await expect.poll(() => profile.evaluate(node => {
+    const card = node.getBoundingClientRect();
+    return [...node.querySelectorAll('h2, .aside-stats span')].every(element => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const text = range.getBoundingClientRect();
+      return text.left >= card.left - 1 && text.right <= card.right + 1 &&
+        text.top >= card.top - 1 && text.bottom <= card.bottom + 1;
+    });
+  })).toBe(true);
   await page.evaluate(() => document.documentElement.style.removeProperty('font-size'));
   await page.setViewportSize(viewport);
 
@@ -410,6 +488,7 @@ try {
 
       await verifyHomeSections(page);
       await verifyArticleCardPaint(browser);
+      await verifyStaticArticleTitles(browser);
       const homeHeading = page.getByRole('heading', { level: 1 });
       await expect(homeHeading).toHaveText('Believe in the power of stories');
       await expect(page.getByRole('link', { name: /articles/i }).first()).toBeVisible();

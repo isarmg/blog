@@ -62,7 +62,7 @@
 }
 .original-public .article-card-body{min-width:0;flex:1;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;padding:24px 34px;box-sizing:border-box}
 .original-public .article-card-body small,.original-public .article-card-body p{color:var(--blog-gray);font-size:.77rem}
-.original-public .article-card-body h3{width:100%;margin:25px 0 16px;font-size:1.24rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.original-public .article-card-body h3{width:100%;margin:25px 0 16px;font-size:1.24rem}
 .original-public .article-card-body p{margin:0;line-height:1.7}
 .original-public .back-top{position:fixed;z-index:75;right:22px;bottom:25px;width:45px;height:45px;border:0;border-radius:50%;background:#fff;color:var(--blog-green);font-size:1.5rem;box-shadow:0 2px 12px #0004;cursor:pointer}
 .original-public .reading-layout{max-width:1120px;gap:24px}.original-public .reading-card{border:0;box-shadow:0 1px 20px -6px #0005}.original-public .reading-article{padding:36px 45px}.original-public .reading-article>h2{font-size:1.7rem}.original-public .article-markdown{color:#1f1f1f;line-height:2}.original-public .article-markdown blockquote{border-left:4px solid #03a9f4;background:#ecf7fe;padding:12px 18px;margin:22px 0}.original-public .reading-progress span{background:var(--blog-green)}.original-public .reading-toc nav,.original-public .reading-toc details{border:0;box-shadow:0 1px 20px -6px #0004}
@@ -329,7 +329,7 @@
 .original-public .article-card-body h3{margin:3px 0;font-size:1.06rem;line-height:1.45;min-height:1.45em}
 .original-public .article-card-stats{display:flex;flex-wrap:wrap;column-gap:.55em;width:100%;overflow-wrap:anywhere}
 .original-public .article-card-tags,.original-public .original-list-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
-.original-public .article-card-tags span,.original-public .original-list-tags span{padding:3px 7px;background:#f1f1f1;color:#777;font-size:.72rem;white-space:nowrap}
+.original-public .article-card-tags span,.original-public .original-list-tags span{padding:3px 7px;background:#f1f1f1;color:#777;font-size:.72rem}
 .original-public .article-card:hover .article-card-tags span,.original-public .original-list-card:hover .original-list-tags span{background:#ffe7d5;color:#a65318}
 .original-public .original-category-panel button small{margin-left:5px;opacity:.75}
 .original-public .original-label-panel{margin-top:-35px}
@@ -410,9 +410,13 @@
 .original-public .hero-down{bottom:68px;font-size:2.8rem}
 .original-public .aside-profile{min-height:292px;box-sizing:border-box;padding:25px 16px 22px}
 .original-public .aside-avatar{width:116px;height:116px}
-.original-public .aside-profile h2{margin:9px 0 17px;font-size:1.72rem;color:#111}
-.original-public .aside-stats{width:100%;font-size:.9rem;color:#333}
-.original-public .aside-stats span{gap:8px}.original-public .aside-stats strong{font-size:.9rem;font-weight:500}
+.original-public .aside-profile h2 {
+  max-inline-size: 100%; margin: 9px 0 17px; font-size: 1.72rem; color: #111;
+  overflow-wrap: anywhere; text-align: center;
+}
+.original-public .aside-stats { width: 100%; flex-wrap: wrap; font-size: .9rem; color: #333; }
+.original-public .aside-stats span { flex: 1 1 0; gap: 8px; }
+.original-public .aside-stats strong { font-size: .9rem; font-weight: 500; overflow-wrap: anywhere; }
 .original-public .aside-search,.original-public .aside-recommended{border:1px solid #edf0f1;box-shadow:0 2px 8px #0000000e!important}
 .original-public .aside-search{padding:15px}
 .original-public .aside-search label,.original-public .aside-recommended h2{font-size:.95rem;color:#222;font-weight:500}
@@ -456,7 +460,6 @@
 .original-public .journey-item:nth-child(n+6){padding-top:0}
 .original-public .journey-image{display:grid;place-items:center;height:90px;overflow:hidden;background:#e6eef4;color:#617783}
 .original-public .journey-image img{width:100%;height:100%;object-fit:cover}
-.original-public .journey-item strong{font-size:.82rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .original-public .public-main:has(.travel-page){background:#f7faff}
 .original-public .travel-page{max-width:1180px;padding-top:15px}
 .original-public .travel-banner{height:120px;background:#30b8b3}

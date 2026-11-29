@@ -4,7 +4,6 @@ import { t } from "@xcss/web/admin-ui/i18n";
 import { BrowseError, BrowsePager, useBrowseFocus } from "../BrowsePager";
 import { PublicChrome } from "../PublicChrome";
 import { languageHref } from "../../shared/language";
-import { SlidingTitle } from "../../shared/SlidingTitle";
 import { ReferencePetals } from "../ReferencePetals";
 import { useBrowseParams, browsePage, pageParam, useBrowseData } from "../browse";
 import { safeHttpUrl } from "../http-url";
@@ -65,16 +64,14 @@ export function JourneyPage() {
                       <span>xocs</span>
                     )}
                   </span>
-                  {more && (
-                    <span
-                      className={`journey-connector${turn ? " journey-turn" : ""}`}
-                      aria-hidden="true"
-                    />
-                  )}
                 </span>
-                <strong>
-                  <SlidingTitle text={item.article_title} />
-                </strong>
+                {more && (
+                  <span
+                    className={`journey-connector${turn ? " journey-turn" : ""}`}
+                    aria-hidden="true"
+                  />
+                )}
+                <strong>{item.article_title}</strong>
                 <small>
                   <time dateTime={item.create_time || undefined}>
                     {formatUtcTime(item.create_time) || t("最近", "Recently")}
