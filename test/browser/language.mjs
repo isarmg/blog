@@ -73,6 +73,35 @@ async function checkTaxonomyNames(page) {
   await page.unroute(tagsPath);
 }
 
+async function checkOpenSelectAfterResize(page) {
+  const pattern = '**/api/v1/categories';
+  const categories = Array.from({ length: 30 }, (_, index) => ({
+    id: index + 1, sort_name: `Topic ${index + 1}`, sort_description: null, priority: index, article_count: 0,
+  }));
+  await page.route(pattern, route => route.fulfill({ json: categories }));
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(`${base}/admin?lang=en#labels`);
+  const trigger = page.getByRole('combobox', { name: 'Category', exact: true });
+  const panel = page.getByRole('listbox', { name: 'Category', exact: true });
+  const last = panel.getByRole('option', { name: 'Topic 30', exact: true });
+  await expect(trigger).toBeEnabled();
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  await expect(panel.getByRole('option')).toHaveCount(31);
+  await page.keyboard.press('End');
+  await expect(last).toHaveAttribute('data-active', 'true');
+  await page.setViewportSize({ width: 740, height: 250 });
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toBeInViewport({ ratio: 1 });
+  await expect(panel).toBeInViewport({ ratio: 1 });
+  await expect(last.getByText('Topic 30', { exact: true })).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Enter');
+  await expect(panel).toHaveCount(0);
+  await expect(trigger).toContainText('Topic 30');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.unroute(pattern);
+}
+
 async function assertEnglish(page) {
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   const body = await page.locator('body').innerText();
@@ -149,6 +178,7 @@ try {
       await page.getByRole('button', { name: 'Copyright notice', exact: true }).click();
       await assertEnglish(page);
       await page.getByRole('button', { name: 'Close copyright notice', exact: true }).click();
+      await checkOpenSelectAfterResize(page);
       await page.goto(base + '/admin?lang=en#categories');
       await page.getByLabel('Category name', { exact: true }).fill('New category');
       await page.getByRole('button', { name: 'Create category', exact: true }).click();

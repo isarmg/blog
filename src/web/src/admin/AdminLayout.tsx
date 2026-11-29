@@ -59,6 +59,29 @@ export function AdminWorkspace({
       workspace.current?.focus();
     }
   }, [page]);
+  useEffect(() => {
+    let frame = 0;
+    function revealOpenSelect() {
+      const trigger = document.activeElement;
+      if (
+        !trigger?.matches('[role="combobox"][aria-expanded="true"]') ||
+        !workspace.current?.contains(trigger)
+      ) return;
+      trigger.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (document.activeElement !== trigger) return;
+        // The shared select repositions its popup during resize and scroll.
+        const activeId = trigger.getAttribute("aria-activedescendant");
+        if (activeId) document.getElementById(activeId)?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+      });
+    }
+    window.addEventListener("resize", revealOpenSelect);
+    return () => {
+      window.removeEventListener("resize", revealOpenSelect);
+      cancelAnimationFrame(frame);
+    };
+  }, []);
   const navigate = (id: string, event: MouseEvent<HTMLButtonElement>) => {
     keyboardNavigation.current = event.detail === 0 && id !== page
       ? { page: id, source: event.currentTarget }
