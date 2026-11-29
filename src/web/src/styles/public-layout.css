@@ -114,6 +114,7 @@
 .original-public .article-card-tags { margin-top: auto; padding-top: 4px; flex-wrap: wrap; }
 .original-public .article-card-tags span { padding: 4px 8px; font-size: .75rem; }
 .original-public .original-tag-panel { max-width: none; margin: 0 0 24px; padding: 16px; background: var(--public-surface); box-shadow: none; }
+.original-public .original-category-panel:focus-visible { outline: 3px solid var(--public-accent); outline-offset: 4px; }
 .original-public .original-tag-panel button { min-height: 44px; max-inline-size: 100%; padding: 10px 16px; font-size: .95rem; overflow-wrap: anywhere; }
 .original-public .original-article-list { max-width: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 540px), 1fr)); gap: 24px; }
 .original-public .original-article-list > :is(h2, .pager) { grid-column: 1/-1; margin-block: 0; }
@@ -519,11 +520,14 @@ html:has(.original-public .image-lightbox[open]) { overflow: hidden; scrollbar-g
   .original-public .love-pair strong { font-size: 1.3rem; }
   .original-public .love-pair .love-heart { width: 60px; height: 60px; }
   .original-public .love-wave { height: 65px; }
-  .original-public .love-clock { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 12px; }
-  .original-public .love-clock > div { justify-content: center; gap: 5px; }
+  .original-public .love-clock { gap: 16px 12px; }
+  .original-public .love-clock > div {
+    flex: 1 1 25%; min-inline-size: auto;
+    flex-direction: column; align-items: center; gap: 0;
+  }
   .original-public .love-clock strong { font-size: 2.2rem; }
   .original-public .love-clock span { font-size: .9rem; }
-  .original-public .love-clock-prefix { grid-column: 1/-1; }
+  .original-public .love-clock-prefix { flex-basis: 100%; }
   .original-public .love-letter { min-height: 140px; padding: 24px 32px; }
   .original-public .love-photo-filters { gap: 12px; }
   .original-public .love-panel .travel-grid { grid-template-columns: minmax(0, 1fr); }

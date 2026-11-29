@@ -93,11 +93,18 @@ async function articleRecovery(browser) {
         return left >= bounds.left && right <= bounds.right;
       });
     })).toBe(true);
-    await page.getByLabel('Access password', { exact: true }).fill('correct password');
-    await page.getByRole('button', { name: 'Read article', exact: true }).click();
+    const password = page.getByLabel('Access password', { exact: true });
+    await password.fill('correct password');
+    await password.press('Enter');
     await expect(page.getByRole('heading', { name: 'Protected story', exact: true })).toBeVisible();
     await expect(page.locator('.article-markdown')).toContainText('中文正文');
     await expect(form).toHaveCount(0);
+    const reading = page.locator('.reading-article');
+    await expect(reading).toBeFocused();
+    await expect(reading).toBeInViewport();
+    await expect(reading).toHaveAccessibleName('Protected story');
+    await page.keyboard.press('Tab');
+    await expect(reading.getByRole('link', { name: '← Back to articles', exact: true })).toBeFocused();
     assert.equal(unlocks, 1);
 
     await page.setViewportSize({ width: 1280, height: 900 });
@@ -852,6 +859,39 @@ async function loveNotesRecovery(browser) {
   } finally { await page.close(); }
 }
 
+async function loveClockLayout(browser) {
+  const page = await browser.newPage({ locale: 'en', viewport: { width: 320, height: 750 }, reducedMotion: 'reduce' });
+  await page.clock.setFixedTime(new Date('2026-10-08T21:43:57Z'));
+  await mockApi(page, { authenticated: false });
+  await page.route('**/api/v1/family', route => route.fulfill({ json: [{
+    id: 1, man_name: 'Lin', woman_name: 'Yu', timing: '2014-05-10T00:00:00Z',
+    bg_cover: null, man_cover: null, woman_cover: null, countdown_title: null, countdown_time: null, family_info: null,
+  }] }));
+  try {
+    await page.goto(`${base}/love?lang=en`);
+    const clock = page.locator('.love-clock');
+    await expect(clock.locator('[data-unit]')).toHaveCount(6);
+    await expect(clock.locator('[data-unit=minutes]')).toHaveText('43minutes');
+    await expect(clock.locator('[data-unit=seconds]')).toHaveText('57seconds');
+    await page.evaluate(() => document.fonts.ready);
+    for (const size of ['16px', '32px']) {
+      await page.evaluate(size => document.documentElement.style.setProperty('font-size', size, 'important'), size);
+      await expect(page.locator('html')).toHaveCSS('font-size', size);
+      await expect.poll(() => clock.evaluate(node => {
+        const clockBounds = node.getBoundingClientRect();
+        return document.documentElement.scrollWidth === innerWidth && [...node.querySelectorAll('[data-unit]')].every(unit => {
+          const bounds = unit.getBoundingClientRect();
+          const range = document.createRange();
+          range.selectNodeContents(unit);
+          const text = range.getBoundingClientRect();
+          return bounds.left >= clockBounds.left - 1 && bounds.right <= clockBounds.right + 1 &&
+            text.left >= bounds.left - 1 && text.right <= bounds.right + 1;
+        });
+      })).toBe(true);
+    }
+  } finally { await page.close(); }
+}
+
 async function toolboxGroups(browser) {
   const page = await browser.newPage({ locale: 'en', viewport: { width: 320, height: 640 } });
   const errors = [], reads = [];
@@ -1092,6 +1132,60 @@ async function browsePagerRecovery(browser) {
       await page.keyboard.press('Tab');
       await expect(firstResultControl).toBeFocused();
       assert.deepEqual(reads, [1, 2, 2]);
+    } finally { await page.close(); }
+  }
+}
+
+async function filterRetryFocus(browser) {
+  const categories = [
+    { id: 1, sort_name: 'Coast', sort_description: null, priority: 1, article_count: 2 },
+    { id: 2, sort_name: 'Archive', sort_description: null, priority: 2, article_count: 1 },
+  ];
+  const labels = [{ id: 7, sort_id: 1, label_name: 'Weekend', label_description: null, article_count: 2 }];
+  for (const kind of ['categories', 'tags']) {
+    const page = await browser.newPage({ locale: 'en', viewport: { width: 320, height: 640 }, reducedMotion: 'reduce' });
+    try {
+      await mockApi(page, { authenticated: false });
+      let reads = 0;
+      let respond;
+      const read = (resource, rows) => route => {
+        if (resource !== kind) return route.fulfill({ json: rows });
+        if (++reads === 1) return unavailable(route);
+        respond = fail => fail ? unavailable(route) : route.fulfill({ json: rows });
+      };
+      const categoryFailure = kind === 'categories';
+      await page.route('**/api/v1/categories', read('categories', categories));
+      await page.route('**/api/v1/labels?*', read('tags', categoryFailure ? [] : labels));
+      await page.goto(`${base}/sort?lang=en&sort_id=1&label_id=7`);
+      const retry = page.getByRole('button', { name: 'Try again', exact: true });
+      const waiting = page.locator('.original-category-panel');
+      const selected = page.getByRole('button', { name: categoryFailure ? 'Coast 2' : 'Weekend 2', exact: true });
+      await expect(retry).toBeVisible();
+      await page.getByRole('button', { name: categoryFailure ? 'Recommended' : 'Archive 1', exact: true }).focus();
+      await page.keyboard.press('Tab');
+      await expect(retry).toBeFocused();
+
+      await page.keyboard.press('Enter');
+      await expect.poll(() => Boolean(respond)).toBe(true);
+      await expect(retry).toHaveCount(0);
+      await expect(waiting).toBeFocused();
+      await expect(waiting).toHaveAccessibleName('Article categories');
+      await expect(waiting).toHaveCSS('outline-style', 'solid');
+      await expect(waiting).toBeInViewport();
+      await respond(true);
+      respond = null;
+      await expect(retry).toBeFocused();
+      await expect(retry).toBeInViewport();
+
+      await page.keyboard.press('Enter');
+      await expect.poll(() => Boolean(respond)).toBe(true);
+      await expect(waiting).toBeFocused();
+      await respond(false);
+      await expect(selected).toBeFocused();
+      await expect(selected).toHaveAttribute('aria-pressed', 'true');
+      await expect(selected).toBeInViewport();
+      await expect(retry).toHaveCount(0);
+      assert.equal(reads, 3);
     } finally { await page.close(); }
   }
 }
@@ -1439,9 +1533,11 @@ try {
       await lovePhotoRecovery(browser);
       await photoContinuationFocus(browser);
       await loveNotesRecovery(browser);
+      await loveClockLayout(browser);
       await toolboxGroups(browser);
       await toolboxPager(browser);
       await browsePagerRecovery(browser);
+      await filterRetryFocus(browser);
       await renderedLanguage(browser);
       await correctedPage(browser);
       await journalMetadata(browser);

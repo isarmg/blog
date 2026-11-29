@@ -6,6 +6,7 @@ import {
   type ArticleSummary,
 } from "../../api/contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
+import { useLayoutEffect, useRef, type RefObject } from "react";
 import { ArticleCard } from "../ArticleCard";
 import { ArticleCardCover } from "../ArticleCardCover";
 import { BrowseError, BrowsePager, useBrowseFocus } from "../BrowsePager";
@@ -70,7 +71,35 @@ function ArticleListCard({ item }: { item: ArticleSummary }) {
   );
 }
 
-// Keep each result tied to its request, including same-query retries.
+function FilterLoadError({ data, waitingTarget, filters }: {
+  data: { busy: boolean; error: string; retry: () => void };
+  waitingTarget: RefObject<HTMLDivElement | null>;
+  filters: RefObject<HTMLDivElement | null>;
+}) {
+  const retryButton = useRef<HTMLButtonElement>(null);
+  const restoreFrom = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    if (data.busy) return;
+    const target = restoreFrom.current;
+    restoreFrom.current = null;
+    if (!target || document.activeElement !== target) return;
+    if (data.error) retryButton.current?.focus();
+    else filters.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')?.focus();
+  }, [data.busy, data.error, filters]);
+  return (
+    <BrowseError
+      error={data.error}
+      buttonRef={retryButton}
+      onRetry={(event) => {
+        if (event.currentTarget.matches(":focus-visible")) {
+          restoreFrom.current = waitingTarget.current;
+          restoreFrom.current?.focus();
+        }
+        data.retry();
+      }}
+    />
+  );
+}
 
 export function CategoriesPage() {
   const { params, navigate } = useBrowseParams();
@@ -105,6 +134,8 @@ export function CategoriesPage() {
   const categories = categoryData.value || [],
     labels = labelData.value || [],
     articles = articleData.value;
+  const categoryFilters = useRef<HTMLDivElement>(null);
+  const labelFilters = useRef<HTMLDivElement>(null);
   const { resultsRef, pagerRef, retryProps } = useBrowseFocus(articleData);
   useCorrectedPage(articles, page, navigate);
   function choose(value: number) {
@@ -129,9 +160,17 @@ export function CategoriesPage() {
         "Memories remain after the snow has melted.",
       )}
     >
-      <div className="original-tag-panel original-category-panel">
+      <div
+        ref={categoryFilters}
+        className="original-tag-panel original-category-panel"
+        role="group"
+        aria-label={t("文章分类", "Article categories")}
+        tabIndex={-1}
+      >
         <button
+          type="button"
           className={selected === 0 ? "active" : ""}
+          aria-pressed={selected === 0}
           onClick={() => choose(0)}
         >
           {t("全部 ", "All ")}
@@ -140,14 +179,18 @@ export function CategoriesPage() {
           </small>
         </button>
         <button
+          type="button"
           className={selected === -1 ? "active" : ""}
+          aria-pressed={selected === -1}
           onClick={() => choose(-1)}
         >
           {t("推荐", "Recommended")}
         </button>
         {categories.map((item) => (
           <button
+            type="button"
             className={selected === item.id ? "active" : ""}
+            aria-pressed={selected === item.id}
             key={item.id}
             onClick={() => choose(item.id)}
           >
@@ -156,9 +199,16 @@ export function CategoriesPage() {
         ))}
       </div>
       {selected > 0 && labels.length > 0 && (
-        <div className="original-tag-panel original-label-panel">
+        <div
+          ref={labelFilters}
+          className="original-tag-panel original-label-panel"
+          role="group"
+          aria-label={t("文章标签", "Article tags")}
+        >
           <button
+            type="button"
             className={label === 0 ? "active" : ""}
+            aria-pressed={label === 0}
             onClick={() => chooseLabel(0)}
           >
             {t("全部标签 ", "All tags ")}
@@ -169,7 +219,9 @@ export function CategoriesPage() {
           </button>
           {labels.map((item) => (
             <button
+              type="button"
               className={label === item.id ? "active" : ""}
+              aria-pressed={label === item.id}
               onClick={() => chooseLabel(item.id)}
               key={item.id}
             >
@@ -178,8 +230,8 @@ export function CategoriesPage() {
           ))}
         </div>
       )}
-      <BrowseError error={categoryData.error} onRetry={categoryData.retry} />
-      <BrowseError error={labelData.error} onRetry={labelData.retry} />
+      <FilterLoadError data={categoryData} waitingTarget={categoryFilters} filters={categoryFilters} />
+      <FilterLoadError data={labelData} waitingTarget={categoryFilters} filters={labelFilters} />
       <BrowseError error={articleData.error} {...retryProps} />
       {articleData.busy && (
         <p role="status">{t("正在加载文章…", "Loading articles…")}</p>

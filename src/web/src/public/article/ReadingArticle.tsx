@@ -3,7 +3,7 @@ import { safeMediaUrl } from "../../shared/site-media";
 import { formatUtcTime } from "../../shared/utc-time";
 import type { Article } from "../../api/contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
-import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
 import { languageHref } from "../../shared/language";
 import { PublicComments } from "../PublicComments";
 import { ArticleNews } from "./ArticleNews";
@@ -14,13 +14,18 @@ function ArticleVideo({ url, poster }: { url: string; poster: string | null }) {
   return html ? <div className="article-featured-media" dangerouslySetInnerHTML={{ __html: html }} /> : null;
 }
 
-export function ReadingArticle({ article }: { article: Article }) {
+export function ReadingArticle({ article, focusAfterUnlock = false }: { article: Article; focusAfterUnlock?: boolean }) {
   const readingRef = useRef<HTMLElement | null>(null);
   const [progress, setProgress] = useState(0);
   const [active, setActive] = useState("");
   const [copyrightOpen, setCopyrightOpen] = useState(false);
   const [lightbox, setLightbox] = useState<string | null>(null);
   const [copyStatus, setCopyStatus] = useState("");
+  useLayoutEffect(() => {
+    if (focusAfterUnlock) {
+      readingRef.current?.focus({ preventScroll: Boolean(window.location.hash) });
+    }
+  }, [focusAfterUnlock]);
   const rendered = useMemo(() => {
     const holder = document.createElement("template");
     holder.innerHTML = renderMarkdown(article.article_content);
@@ -201,7 +206,12 @@ export function ReadingArticle({ article }: { article: Article }) {
             </details>
           </aside>
         )}
-        <article className="reading-card reading-article" ref={readingRef}>
+        <article
+          className="reading-card reading-article"
+          ref={readingRef}
+          tabIndex={focusAfterUnlock ? -1 : undefined}
+          aria-label={focusAfterUnlock ? article.article_title : undefined}
+        >
           <a href={languageHref("/")}>{t("← 返回文章", "← Back to articles")}</a>
           {article.video_url && <ArticleVideo url={article.video_url} poster={article.article_cover} /> }
           {article.password_required === 0 && (

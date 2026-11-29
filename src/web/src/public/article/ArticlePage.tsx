@@ -9,7 +9,7 @@ import { ReadingArticle } from "./ReadingArticle";
 type ReadStep = "detail" | "access";
 type ArticleView =
   | { kind: "loading" }
-  | { kind: "article"; article: Article }
+  | { kind: "article"; article: Article; focusAfterUnlock?: boolean }
   | { kind: "password"; tips: string | null }
   | { kind: "failure"; message: string; retry: ReadStep };
 
@@ -60,9 +60,10 @@ export function ArticlePage({ articleId }: { articleId: string }) {
     };
   }, [path, attempt]);
 
-  async function unlock(event: FormEvent) {
+  async function unlock(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (unlocking.current) return;
+    const form = event.currentTarget;
     const controller = new AbortController();
     unlocking.current = controller;
     try {
@@ -72,7 +73,7 @@ export function ArticlePage({ articleId }: { articleId: string }) {
         signal: controller.signal,
       });
       if (controller.signal.aborted) return;
-      setView({ kind: "article", article });
+      setView({ kind: "article", article, focusAfterUnlock: form.contains(document.activeElement) });
       setUnlockFailure("");
       setPassword("");
     } catch (reason) {
@@ -133,7 +134,7 @@ export function ArticlePage({ articleId }: { articleId: string }) {
           <button type="submit">{t("阅读文章", "Read article")}</button>
         </form>
       )}
-      {article && <ReadingArticle article={article} />}
+      {view.kind === "article" && <ReadingArticle article={view.article} focusAfterUnlock={view.focusAfterUnlock} />}
     </PublicChrome>
   );
 }
