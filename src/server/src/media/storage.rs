@@ -59,14 +59,27 @@ pub(super) async fn save(
         message: "媒体保存失败",
         source,
     })??;
-    sqlx::query("INSERT INTO resource(user_id,type,path,size,original_name,mime_type,status,store_type) VALUES(?,?,?,?,?,?,1,'local') ON CONFLICT(path) DO NOTHING")
-        .bind(owner).bind(kind.resource_type())
-        .bind(&path).bind(size).bind(original_name.as_deref()).bind(mime_type)
-        .execute(&mut *connection).await?;
-    let id: i64 = sqlx::query_scalar("SELECT id FROM resource WHERE path=?")
-        .bind(&path)
-        .fetch_one(connection)
-        .await?;
+    let inserted_id: Option<i64> = sqlx::query_scalar(
+        "INSERT INTO resource(user_id,type,path,size,original_name,mime_type,status,store_type)
+         VALUES(?,?,?,?,?,?,1,'local') ON CONFLICT(path) DO NOTHING RETURNING id",
+    )
+    .bind(owner)
+    .bind(kind.resource_type())
+    .bind(&path)
+    .bind(size)
+    .bind(original_name.as_deref())
+    .bind(mime_type)
+    .fetch_optional(&mut *connection)
+    .await?;
+    let id = match inserted_id {
+        Some(id) => id,
+        None => {
+            sqlx::query_scalar("SELECT id FROM resource WHERE path=?")
+                .bind(&path)
+                .fetch_one(connection)
+                .await?
+        }
+    };
     Ok(UploadedMedia {
         id,
         path,

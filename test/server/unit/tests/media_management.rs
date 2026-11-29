@@ -715,6 +715,16 @@ async fn upload_video_bytes(
     bytes: Vec<u8>,
     content_type: &str,
 ) -> Response {
+    upload_video_with_filename(app, session, bytes, content_type, "background.webm").await
+}
+
+async fn upload_video_with_filename(
+    app: &Router,
+    session: &(String, String),
+    bytes: Vec<u8>,
+    content_type: &str,
+    filename: &str,
+) -> Response {
     app.clone()
         .oneshot(
             Request::builder()
@@ -726,12 +736,38 @@ async fn upload_video_bytes(
                 .header(header::COOKIE, &session.0)
                 .header("x-csrf-token", &session.1)
                 .header(header::CONTENT_TYPE, content_type)
-                .header("x-file-name", "background.webm")
+                .header("x-file-name", filename)
                 .body(Body::from(bytes))
                 .unwrap(),
         )
         .await
         .unwrap()
+}
+
+#[tokio::test]
+async fn duplicate_video_upload_keeps_original_filename() {
+    let (_directory, app, pool) = setup().await;
+    let session = login(&app).await;
+    let bytes = include_bytes!("../../../browser/fixtures/background.webm");
+    let response = upload_video_bytes(&app, &session, bytes.to_vec(), "video/webm").await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let video = body_json(response).await;
+    let duplicate = upload_video_with_filename(
+        &app,
+        &session,
+        bytes.to_vec(),
+        "video/webm",
+        "another-name.webm",
+    )
+    .await;
+    assert_eq!(duplicate.status(), StatusCode::OK);
+    assert_eq!(body_json(duplicate).await, video);
+    let original_name: String = sqlx::query_scalar("SELECT original_name FROM resource WHERE id=?")
+        .bind(video["id"].as_i64().unwrap())
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(original_name, "background.webm");
 }
 
 #[tokio::test]
@@ -758,8 +794,6 @@ async fn real_video_upload_range_and_site_references_share_managed_media_lifecyc
         .await
         .unwrap();
     assert_eq!(kind, "video");
-    let duplicate = upload_video_bytes(&app, &session, bytes.to_vec(), "video/webm").await;
-    assert_eq!(body_json(duplicate).await, video);
 
     // A video above the image limit remains accepted. Streaming WebM allows
     // an unknown-length Segment and a trailing Void element for padding.
