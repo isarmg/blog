@@ -1,8 +1,8 @@
-import { isNewsPage, isDeleted } from "../../admin-contracts";
-import { parseUtcDate, utcDateTimeInput } from "../../utc-time";
-import { formatArticleNewsTime } from "../../article-news-time";
-import { isNewsEntry, type NewsEntry } from "../../public-contracts";
-import { publicErrorMessage } from "../../api";
+import { isNewsPage, isDeleted } from "../../api/admin-contracts";
+import { parseUtcDate, utcDateTimeInput } from "../../shared/utc-time";
+import { formatArticleNewsTime } from "../../shared/article-news-time";
+import { isNewsEntry, type NewsEntry } from "../../api/contracts";
+import { publicErrorMessage } from "../../api/client";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useEffect, useRef, useState } from "react";
 import { useAdminApplication } from "@xcss/web/admin-shell";

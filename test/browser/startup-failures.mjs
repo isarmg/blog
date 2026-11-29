@@ -2,11 +2,13 @@ import assert from "node:assert/strict";
 import { expect } from './dependencies.mjs';
 
 const applicationModule = /\/assets\/main-[^/]+\.js(?:\?|$)/u;
+const routeModule = /\/assets\/(?:PublicApp|AdminApp)-[^/]+\.js(?:\?|$)/u;
 
 // Exercise the application module loader, including recovery by a user action.
 // Consumers supply their real built page and any API fixtures it needs.
 export async function verifyStartupFailures(browser, url, preparePage = async () => {}, contextOptions = {}) {
-  for (const resource of ["module", "invalid-module", "missing-root"]) {
+  for (const resource of ["module", "route-module", "invalid-module", "missing-root"]) {
+    const pattern = resource === "route-module" ? routeModule : applicationModule;
     const context = await browser.newContext({ ...contextOptions, locale: "en-US" });
     try {
       const page = await context.newPage();
@@ -24,7 +26,7 @@ export async function verifyStartupFailures(browser, url, preparePage = async ()
           ? { status: 200, contentType: "application/javascript", body: "export const = ;" }
           : { status: 503, contentType: "text/plain", body: "resource unavailable fixture" });
       };
-      await page.route(applicationModule, injectFailure);
+      await page.route(pattern, injectFailure);
       await page.goto(url, { waitUntil: "domcontentloaded" });
       const panel = page.locator("#blog-startup-error");
       await expect(panel).toBeVisible({ timeout: 30_000 });
@@ -41,7 +43,7 @@ export async function verifyStartupFailures(browser, url, preparePage = async ()
       assert.equal(intercepted, failedRequests, "Startup must not retry resources automatically");
       assert.equal(documents, 1, "Startup must not refresh automatically");
       await expect(panel).toHaveCount(1);
-      await page.unroute(applicationModule, injectFailure);
+      await page.unroute(pattern, injectFailure);
       await page.clock.resume();
       await panel.getByRole("button", { name: "Reload page", exact: true }).focus();
       await panel.getByRole("button", { name: "Reload page", exact: true }).press("Enter");
@@ -62,14 +64,15 @@ export async function verifyStartupTimeout(browser, url, preparePage = async () 
     const page = await context.newPage();
     await preparePage(page);
     await page.clock.install();
-    await page.route(applicationModule, async route => { await gate; await route.continue(); });
+    await page.route(routeModule, async route => { await gate; await route.continue(); });
     await page.goto(url, { waitUntil: "commit" });
     await expect(page.locator("html")).toHaveAttribute("data-blog-startup", "pending", { timeout: 30_000 });
     await page.clock.runFor(30_001);
     await expect(page.locator("#blog-startup-error")).toBeVisible();
     await expect(page.locator("#blog-startup-error")).toHaveAttribute("data-stage", "timeout");
+    const lateResponse = page.waitForResponse(routeModule);
     release();
-    await page.waitForLoadState("networkidle");
+    await (await lateResponse).finished();
     await page.clock.runFor(1_000);
     await expect(page.locator("html")).toHaveAttribute("data-blog-startup", "failed");
     assert.equal(await page.locator("html").getAttribute("data-blog-runtime"), null);
@@ -86,17 +89,19 @@ export async function verifyDecorativeFonts(browser, url, preparePage = async ()
     try {
       const page = await context.newPage();
       await preparePage(page);
-      let requested = 0;
-      await page.route(/\.woff2(?:\?|$)/u, async route => {
-        requested++;
-        if (delayed) await gate;
-        await route.fulfill({ status: 503, contentType: "text/plain", body: "font unavailable fixture" });
+      const fontResponses = [];
+      await page.route(/\.woff2(?:\?|$)/u, route => {
+        const response = (delayed ? gate : Promise.resolve()).then(() => route.fulfill({
+          status: 503, contentType: "text/plain", body: "font unavailable fixture",
+        }));
+        fontResponses.push(response);
+        return response;
       });
       const start = performance.now();
       await page.goto(url, { waitUntil: "domcontentloaded" });
       await expect(page.locator("html")).toHaveAttribute("data-blog-startup", "ready", { timeout: 30_000 });
       await expect(page.locator("html")).toHaveAttribute("data-blog-runtime", "react");
-      await expect.poll(() => requested).toBeGreaterThan(0);
+      await expect.poll(() => fontResponses.length).toBeGreaterThan(0);
       assert.equal(await page.locator("body").evaluate(node => getComputedStyle(node).visibility), "visible");
       await expect(page.locator("#root")).not.toBeEmpty();
       await expect(page.locator("#blog-startup-error")).toHaveCount(0);
@@ -106,7 +111,7 @@ export async function verifyDecorativeFonts(browser, url, preparePage = async ()
       console.log(`${browser.browserType().name()}: ${delayed ? "pending" : "failed"} fonts do not block visible runtime (${Math.round(performance.now() - start)} ms)`);
       release();
       await page.clock.resume();
-      await page.waitForLoadState("networkidle");
+      await Promise.all(fontResponses);
     } finally { release(); await context.close(); }
   }
 }

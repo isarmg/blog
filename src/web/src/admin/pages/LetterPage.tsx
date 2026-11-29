@@ -1,5 +1,5 @@
-import { isAdminLetter, type AdminLetter } from "../../admin-contracts";
-import { publicErrorMessage } from "../../api";
+import { isAdminLetter, type AdminLetter } from "../../api/admin-contracts";
+import { publicErrorMessage } from "../../api/client";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useAdminApplication } from "@xcss/web/admin-shell";

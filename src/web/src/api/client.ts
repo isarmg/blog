@@ -1,24 +1,6 @@
-import type { SiteMedia } from "./site-media";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { isApiClientError, requestJson } from "@xcss/web/http-client";
 
-export type ArticleSummary = {
-  id: number;
-  article_title: string;
-  article_cover: string | null;
-  sort_id: number;
-  label_id: number;
-  sort_name: string | null;
-  label_name: string | null;
-  view_count: number;
-  like_count: number;
-  comment_count: number;
-  recommend_status: number;
-  view_status: number;
-  create_time: string | null;
-  excerpt: string | null;
-  search_snippet: string | null;
-};
 function invalidResponseMessage() {
   return t(
     "服务器响应格式无效，无法确认操作结果。",
@@ -75,68 +57,6 @@ export function publicErrorMessage(
     );
   return fallback;
 }
-
-export type Article = Omit<ArticleSummary, "excerpt" | "search_snippet"> & {
-  user_id: number;
-  article_content: string;
-  video_url: string | null;
-  username: string | null;
-  comment_status: number;
-  password_required: number;
-  tips: string | null;
-  update_time: string | null;
-};
-export type Category = {
-  id: number;
-  sort_name: string;
-  sort_description: string | null;
-  priority: number | null;
-  article_count: number;
-};
-export type PublicLabel = {
-  id: number;
-  sort_id: number;
-  label_name: string;
-  label_description: string | null;
-  article_count: number;
-};
-export type SiteInfo = {
-  web_name: string | null;
-  web_title: string | null;
-  notices: string | null;
-  background_image: string | null;
-  avatar: string | null;
-  random_cover: string | null;
-  media: SiteMedia;
-};
-export type Page<T> = { items: T[]; total: number; page: number; size: number };
-export function articleExcerpt(
-  value: string | null | undefined,
-  limit = 115,
-): string {
-  if (!value) return "";
-  const plain = value
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/[#>*_`~|]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  return plain.length > limit ? `${plain.slice(0, limit).trimEnd()}…` : plain;
-}
-export type ArticleInput = {
-  article_title: string;
-  article_content: string;
-  article_cover: string | null;
-  video_url: string | null;
-  sort_id: number;
-  label_id: number;
-  view_status: boolean;
-  recommend_status: boolean;
-  comment_status: boolean;
-  password: string | null;
-  tips: string | null;
-};
 
 export type ResponseValidator<T> = (value: unknown) => value is T;
 

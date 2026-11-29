@@ -1,4 +1,4 @@
-import { languageHref } from "../language";
+import { languageHref } from "../shared/language";
 import { useEffect, type ReactNode } from "react";
 import { HeaderActions, HeaderNavigation } from "@xcss/web/admin-shell";
 import { Button } from "@xcss/web/admin-ui";

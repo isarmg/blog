@@ -2,9 +2,9 @@ import {
   isCategories,
   isHomeSections,
   type HomeSection,
-} from "../../public-contracts";
-import { DisplayError } from "../../api";
-import { publicErrorMessage } from "../../api";
+  type Category,
+} from "../../api/contracts";
+import { DisplayError, publicErrorMessage, request } from "../../api/client";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useEffect, useRef, useState } from "react";
 import { useAdminApplication } from "@xcss/web/admin-shell";
@@ -18,7 +18,6 @@ import {
   Table,
   TextField,
 } from "@xcss/web/admin-ui";
-import { request, type Category } from "../../api";
 
 type Kind = HomeSection["kind"];
 

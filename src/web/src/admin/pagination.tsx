@@ -1,4 +1,5 @@
-import type { Page, ResponseValidator } from "../api";
+import type { Page } from "../api/contracts";
+import type { ResponseValidator } from "../api/client";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useEffect, useState } from "react";
 import { useAdminApplication } from "@xcss/web/admin-shell";

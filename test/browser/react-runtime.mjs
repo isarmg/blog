@@ -26,6 +26,8 @@ try {
       await waitForApplication(page);
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Believe in the power of stories');
       await expect(page.getByRole('link', { name: /articles/i }).first()).toBeVisible();
+      assert.ok(modules.some(response => /\/assets\/PublicApp-/.test(response.url())));
+      assert.ok(modules.every(response => !/\/assets\/AdminApp-/.test(response.url())));
 
       await page.goto(`${base}/article/1?lang=en`);
       await waitForApplication(page);
@@ -33,6 +35,7 @@ try {
       await expect(page.locator('.article-markdown')).toContainText('中文正文');
       await expect(page.getByRole('button', { name: 'Copy code', exact: true })).toBeVisible();
 
+      modules.length = 0;
       await page.goto(`${base}/admin?lang=en#articles`);
       await waitForApplication(page);
       const region = page.getByRole('region', { name: 'Articles', exact: true });
@@ -44,7 +47,8 @@ try {
       await page.getByRole('button', { name: 'Preview content', exact: true }).click();
       await expect(page.locator('.editor-markdown-preview')).toContainText('Draft preview');
 
-      assert.ok(modules.length > 0, 'The built JavaScript entry was loaded');
+      assert.ok(modules.some(response => /\/assets\/AdminApp-/.test(response.url())));
+      assert.ok(modules.every(response => !/\/assets\/PublicApp-/.test(response.url())));
       assert.ok(modules.every(response => response.ok() || response.status() === 304));
       assert.deepEqual(errors, []);
       console.log(`${engine.name()}: React routes, admin navigation and Markdown preview passed`);

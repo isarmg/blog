@@ -1,13 +1,14 @@
-import { formatUtcTime } from "./utc-time.ts";
+import { formatUtcTime } from "../shared/utc-time";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { publicErrorMessage, request, type Page } from "./api";
-import { isApiClientError } from "@xcss/web/http-client";
+import { publicErrorMessage, request } from "../api/client";
 import {
+  type Page,
   isPublicComment,
   isPublicCommentPage,
   type PublicComment,
-} from "./public-contracts";
+} from "../api/contracts";
+import { isApiClientError } from "@xcss/web/http-client";
 import {
   clearSubmission,
   loadSubmission,
@@ -16,7 +17,7 @@ import {
   submissionKey,
   type CommentSubmission,
 } from "./comment-submission";
-import { safeImageUrl } from "./MediaPreview";
+import { safeImageUrl } from "../shared/MediaPreview";
 
 type CommentKind = "article" | "message" | "love";
 const commentPath = (kind: CommentKind) =>

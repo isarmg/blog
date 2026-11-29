@@ -1,9 +1,9 @@
-import { fetchJsonResponse } from "../api";
+import { fetchJsonResponse } from "../api/client";
 import { useEffect, useState, type ComponentType } from "react";
 import { createAdministratorApiClient } from "@xcss/web/admin-web";
 import { createXcssAdminApplication, AccountPage } from "@xcss/web/admin-shell";
 import { AdminWorkspace } from "./AdminLayout";
-import { clearValidation, languageHref, localizeValidation } from "../language";
+import { clearValidation, languageHref, localizeValidation } from "../shared/language";
 import { HomeSectionsPage } from "./pages/HomeSectionsPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { CommentsPage } from "./pages/CommentsPage";
@@ -59,7 +59,7 @@ function AdminPages() {
   );
 }
 
-export const AdminApp = createXcssAdminApplication({
+const XcssAdminApp = createXcssAdminApplication({
   product: { name: "blog" },
   client: createAdministratorApiClient({ fetchImpl: fetchJsonResponse }),
   workspace: { fontFamily: "var(--blog-font-ui)" },
@@ -76,3 +76,11 @@ export const AdminApp = createXcssAdminApplication({
     </div>
   ),
 });
+
+export default function AdminApp() {
+  return (
+    <div className="xocs-admin-app" data-xcss-scope="">
+      <XcssAdminApp />
+    </div>
+  );
+}

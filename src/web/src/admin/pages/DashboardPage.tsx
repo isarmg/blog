@@ -1,4 +1,4 @@
-import { isStatistics, type Statistics } from "../../admin-contracts";
+import { isStatistics, type Statistics } from "../../api/admin-contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useEffect, useState } from "react";
 import { useAdminApplication } from "@xcss/web/admin-shell";

@@ -1,5 +1,5 @@
-import { isDeleted, isTreePage } from "../../admin-contracts";
-import { formatUtcTime } from "../../utc-time";
+import { isDeleted, isTreePage } from "../../api/admin-contracts";
+import { formatUtcTime } from "../../shared/utc-time";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useState } from "react";
 import { useAdminApplication } from "@xcss/web/admin-shell";
@@ -11,7 +11,7 @@ import {
   PageHeader,
   Table,
 } from "@xcss/web/admin-ui";
-import { ImageLightbox, safeImageUrl } from "../../MediaPreview";
+import { ImageLightbox, safeImageUrl } from "../../shared/MediaPreview";
 import { AdminPager, useAdminPage } from "../pagination";
 
 export function TreeHolePage() {

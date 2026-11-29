@@ -1,5 +1,10 @@
-import { isDeleted, isAdminLink, isLinksPage, type AdminLink } from "../../admin-contracts";
-import { publicErrorMessage } from "../../api";
+import {
+  isDeleted,
+  isAdminLink,
+  isLinksPage,
+  type AdminLink,
+} from "../../api/admin-contracts";
+import { publicErrorMessage } from "../../api/client";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useRef, useState, type FormEvent } from "react";
 import { useAdminApplication } from "@xcss/web/admin-shell";

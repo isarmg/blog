@@ -1,5 +1,5 @@
 import { t } from "@xcss/web/admin-ui/i18n";
-import { safeImageUrl } from "./MediaPreview";
+import { safeImageUrl } from "../shared/MediaPreview";
 
 export type PhotoItem = {
   id: number;

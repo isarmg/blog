@@ -67,7 +67,9 @@ Linux 服务通过发布版依赖访问文件系统、事件循环和系统熵�
 ## 浏览器
 
 
-`src/web/src/main.tsx` 挂载 React，选择公开页面或管理后台。公开页面、后台编辑器和可复用的媒体组件各自处理页面状态。`public-contracts.ts` 和 `admin-contracts.ts` 在 API 响应入口验证页面所需的数据，站点媒体的可空字段用 `null` 表示未配置。Markdown 正文与预览共享渲染器和视频来源规则。
+[bootstrap.js](../src/web/src/bootstrap.js) 根据路径加载公开端或管理后台模块，[main.tsx](../src/web/src/main.tsx) 挂载 React 并加载共用样式。公开路由与页面位于 `public/`，文章阅读在 `public/article/`。后台路由与管理页位于 `admin/`，列表复用带取消与页码校验的分页逻辑。`shared/` 提供跨页面使用的媒体、语言和 Markdown 渲染逻辑。
+
+`api/client.ts` 负责 HTTP 请求和可显示错误，`api/contracts.ts` 与 `api/admin-contracts.ts` 定义并校验响应数据。站点媒体的可空字段用 `null` 表示未配置。
 
 管理后台复用 `@xcss/web` 发布组件。公开页面使用 Blog 样式和同一发布包的连续圆角实现。样式入口见[界面样式](interface-design.md)。
 

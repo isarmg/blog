@@ -1,11 +1,12 @@
-import { isDeleted } from "../../admin-contracts";
+import { isDeleted } from "../../api/admin-contracts";
 import {
   isCategories,
   isEditorLabels,
   isEditorLabel,
   type EditorLabel,
-} from "../../public-contracts";
-import { publicErrorMessage, type Category } from "../../api";
+  type Category,
+} from "../../api/contracts";
+import { publicErrorMessage } from "../../api/client";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useAdminApplication } from "@xcss/web/admin-shell";

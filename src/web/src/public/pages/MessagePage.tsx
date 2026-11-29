@@ -1,0 +1,109 @@
+import { mediaBackground } from "../../shared/site-media";
+import { isWallPost, isWallPosts, type WallPost } from "../../api/contracts";
+import { publicErrorMessage, request } from "../../api/client";
+import { t } from "@xcss/web/admin-ui/i18n";
+import { useEffect, useState, type FormEvent } from "react";
+import { PublicChrome, useSiteInfo } from "../PublicChrome";
+import { PublicComments } from "../PublicComments";
+import { safeHttpUrl } from "../http-url";
+
+export function MessagePage() {
+  const site = useSiteInfo();
+  const [items, setItems] = useState<WallPost[]>([]);
+  const [draft, setDraft] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    void request("/api/v1/tree-hole", isWallPosts, {
+      signal: controller.signal,
+    })
+      .then((loaded) =>
+        setItems((current) => [
+          ...current,
+          ...loaded.filter(
+            (item) => !current.some((existing) => existing.id === item.id),
+          ),
+        ]),
+      )
+      .catch(() => {
+        if (!controller.signal.aborted)
+          setError(t("留言加载失败", "Unable to load messages"));
+      });
+    return () => controller.abort();
+  }, []);
+  async function publish(event: FormEvent) {
+    event.preventDefault();
+    if (!draft.trim() || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const saved = await request("/api/v1/tree-hole/guest", isWallPost, {
+        method: "POST",
+        body: JSON.stringify({ message: draft.trim() }),
+      });
+      setItems((current) => [
+        saved,
+        ...current.filter((item) => item.id !== saved.id),
+      ]);
+      setDraft((current) => (current === draft ? "" : current));
+    } catch (reason) {
+      setError(publicErrorMessage(reason, t("发送失败", "Unable to send")));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <PublicChrome site={site} plainHeader title={t("留言板", "Message board")}>
+      <div className="message-page">
+        <section className="message-hero" style={mediaBackground(site?.media.guestbook_background)}>
+          <div
+            className="message-barrage"
+            aria-label={t("留言弹幕", "Message wall")}
+          >
+            {items.map((item, index) => (
+              <div
+                key={item.id}
+                className="message-barrage-item"
+                style={{
+                  animationDelay: `${-(index % 10) * 2.3}s`,
+                  top: `${8 + (index % 7) * 12}%`,
+                }}
+              >
+                {safeHttpUrl(item.avatar) && (
+                  <img src={safeHttpUrl(item.avatar) || ""} alt="" />
+                )}
+                <span>{item.message}</span>
+              </div>
+            ))}
+          </div>
+          <div className="message-form-wrap">
+            <h1>{t("弹幕", "Message wall")}</h1>
+            <form onSubmit={(event) => void publish(event)}>
+              <input
+                aria-label={t("发送弹幕", "Send a message")}
+                maxLength={60}
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                placeholder={t("留下点什么啦～", "Leave a message…")}
+              />
+              <button disabled={busy || !draft.trim()}>
+                {busy ? t("发射中…", "Sending…") : t("发射", "Send")}
+              </button>
+            </form>
+            <p className="message-anonymous">
+              {t(
+                "弹幕将匿名发布，无需登录。",
+                "Messages are posted anonymously. No account is needed.",
+              )}
+            </p>
+            {error && <p role="alert">{error}</p>}
+          </div>
+        </section>
+        <div className="message-comment-wrap">
+          <PublicComments kind="message" />
+        </div>
+      </div>
+    </PublicChrome>
+  );
+}

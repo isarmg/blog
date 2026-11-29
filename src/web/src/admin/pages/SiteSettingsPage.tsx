@@ -1,7 +1,7 @@
 import { imageTypes, uploadMedia, videoTypes } from "../media/upload-media";
-import { safeMediaUrl, siteMediaFields, type SiteMediaKey } from "../../site-media";
-import { isSite, type AdminSite } from "../../admin-contracts";
-import { publicErrorMessage } from "../../api";
+import { safeMediaUrl, siteMediaFields, type SiteMediaKey } from "../../shared/site-media";
+import { isSite, type AdminSite } from "../../api/admin-contracts";
+import { publicErrorMessage } from "../../api/client";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useAdminApplication } from "@xcss/web/admin-shell";

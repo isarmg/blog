@@ -1,15 +1,60 @@
-import { siteMediaFields } from "./site-media";
-import type {
-  Article,
-  ArticleSummary,
-  Category,
-  Page,
-  PublicLabel,
-  ResponseValidator,
-  SiteInfo,
-} from "./api";
+import { siteMediaFields, type SiteMedia } from "../shared/site-media";
+import type { ResponseValidator } from "./client";
 
-// These are the consumed read models of src/content/*.rs and src/home.rs.
+export type ArticleSummary = {
+  id: number;
+  article_title: string;
+  article_cover: string | null;
+  sort_id: number;
+  label_id: number;
+  sort_name: string | null;
+  label_name: string | null;
+  view_count: number;
+  like_count: number;
+  comment_count: number;
+  recommend_status: number;
+  view_status: number;
+  create_time: string | null;
+  excerpt: string | null;
+  search_snippet: string | null;
+};
+
+export type Article = Omit<ArticleSummary, "excerpt" | "search_snippet"> & {
+  user_id: number;
+  article_content: string;
+  video_url: string | null;
+  username: string | null;
+  comment_status: number;
+  password_required: number;
+  tips: string | null;
+  update_time: string | null;
+};
+export type Category = {
+  id: number;
+  sort_name: string;
+  sort_description: string | null;
+  priority: number | null;
+  article_count: number;
+};
+export type PublicLabel = {
+  id: number;
+  sort_id: number;
+  label_name: string;
+  label_description: string | null;
+  article_count: number;
+};
+export type SiteInfo = {
+  web_name: string | null;
+  web_title: string | null;
+  notices: string | null;
+  background_image: string | null;
+  avatar: string | null;
+  random_cover: string | null;
+  media: SiteMedia;
+};
+export type Page<T> = { items: T[]; total: number; page: number; size: number };
+
+// Read models returned by the Rust content routes.
 // Nullable fields are required; missing fields and coercion are not accepted.
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);

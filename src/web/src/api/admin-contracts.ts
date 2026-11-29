@@ -17,8 +17,22 @@ import {
   type Family,
   type Link,
   type PublicLetter,
-} from "./public-contracts.ts";
-import type { SiteInfo } from "./api.ts";
+  type SiteInfo,
+} from "./contracts";
+
+export type ArticleInput = {
+  article_title: string;
+  article_content: string;
+  article_cover: string | null;
+  video_url: string | null;
+  sort_id: number;
+  label_id: number;
+  view_status: boolean;
+  recommend_status: boolean;
+  comment_status: boolean;
+  password: string | null;
+  tips: string | null;
+};
 
 export type Comment = {
   id: number;

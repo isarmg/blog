@@ -1,8 +1,8 @@
-import { formatArticleNewsTime } from "./article-news-time.ts";
-import { isNews, type NewsEntry } from "./public-contracts";
+import { formatArticleNewsTime } from "../../shared/article-news-time";
+import { isNews, type NewsEntry } from "../../api/contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useEffect, useState } from "react";
-import { publicErrorMessage, request } from "./api";
+import { publicErrorMessage, request } from "../../api/client";
 
 export function ArticleNews({ articleId }: { articleId: number }) {
   const [items, setItems] = useState<NewsEntry[]>([]),

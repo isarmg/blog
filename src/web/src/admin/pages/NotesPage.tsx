@@ -1,7 +1,7 @@
-import { isDeleted, isNotesPage, isUploadedImage } from "../../admin-contracts";
-import { formatUtcTime } from "../../utc-time";
-import { isNote, type Note } from "../../public-contracts";
-import { publicErrorMessage } from "../../api";
+import { isDeleted, isNotesPage, isUploadedImage } from "../../api/admin-contracts";
+import { formatUtcTime } from "../../shared/utc-time";
+import { isNote, type Note } from "../../api/contracts";
+import { publicErrorMessage } from "../../api/client";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useAdminApplication } from "@xcss/web/admin-shell";
@@ -15,7 +15,7 @@ import {
   Table,
 } from "@xcss/web/admin-ui";
 import { FilePicker } from "../media/FilePicker";
-import { ImageLightbox, safeImageUrl } from "../../MediaPreview";
+import { ImageLightbox, safeImageUrl } from "../../shared/MediaPreview";
 import { uploadFilename } from "../media/upload-filename";
 import { AdminPager, useAdminPage } from "../pagination";
 

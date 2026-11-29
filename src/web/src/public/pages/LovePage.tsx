@@ -1,6 +1,6 @@
-import { languageHref } from "./language";
-import { mediaBackground, safeMediaUrl } from "./site-media";
-import { formatUtcTime, parseUtcDate } from "./utc-time.ts";
+import { languageHref } from "../../shared/language";
+import { mediaBackground, safeMediaUrl } from "../../shared/site-media";
+import { formatUtcTime, parseUtcDate } from "../../shared/utc-time";
 import {
   isFamilies,
   isLinkClasses,
@@ -9,16 +9,17 @@ import {
   type Family,
   type LinkClass,
   type PublicNote,
-} from "./public-contracts";
+  type Page,
+} from "../../api/contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useEffect, useRef, useState } from "react";
-import { publicErrorMessage, request, type Page } from "./api";
-import { ImageLightbox, safeImageUrl } from "./MediaPreview";
-import { PhotoGrid, type PhotoItem } from "./PhotoGallery";
-import { PublicChrome, useSiteInfo } from "./PublicChrome";
-import { PublicComments } from "./PublicComments";
-import { ReferencePetals } from "./ReferencePetals";
-import { timeTogether } from "./love-time.ts";
+import { publicErrorMessage, request } from "../../api/client";
+import { ImageLightbox, safeImageUrl } from "../../shared/MediaPreview";
+import { PhotoGrid, type PhotoItem } from "../PhotoGallery";
+import { PublicChrome, useSiteInfo } from "../PublicChrome";
+import { PublicComments } from "../PublicComments";
+import { ReferencePetals } from "../ReferencePetals";
+import { timeTogether } from "../love-time";
 
 type Tab = "notes" | "photos" | "wishes";
 

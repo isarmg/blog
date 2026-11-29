@@ -4,11 +4,12 @@ import {
   renderMarkdown,
   videoMarkup,
   type TextSelection,
-} from "../../markdown";
+} from "../../shared/markdown";
 import { imageTypes, uploadMedia, videoTypes } from "../media/upload-media";
 import { articlePasswordError } from "./article-password";
-import { isArticle, isCategories, isEditorLabels } from "../../public-contracts";
-import { publicErrorMessage, request, type ArticleInput, type Category } from "../../api";
+import { isArticle, isCategories, isEditorLabels, type Category } from "../../api/contracts";
+import { publicErrorMessage, request } from "../../api/client";
+import type { ArticleInput } from "../../api/admin-contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAdminApplication } from "@xcss/web/admin-shell";

@@ -1,15 +1,15 @@
-import { mediaBackground, safeMediaUrl } from "./site-media";
-import { formatUtcTime } from "./utc-time.ts";
-import { isSiteInfo } from "./public-contracts";
+import { mediaBackground, safeMediaUrl } from "../shared/site-media";
+import { formatUtcTime } from "../shared/utc-time";
+import { isSiteInfo, type SiteInfo } from "../api/contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { request, type SiteInfo } from "./api";
+import { request } from "../api/client";
 import {
   LanguageControl,
   languageHref,
   clearValidation,
   localizeValidation,
-} from "./language";
+} from "../shared/language";
 
 const links = [
   ["🏡", t("首页", "Home"), "/"],

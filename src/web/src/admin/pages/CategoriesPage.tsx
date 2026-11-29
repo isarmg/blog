@@ -1,6 +1,6 @@
-import { isDeleted } from "../../admin-contracts";
-import { isCategories, isCategory } from "../../public-contracts";
-import { publicErrorMessage, type Category } from "../../api";
+import { isDeleted } from "../../api/admin-contracts";
+import { isCategories, isCategory, type Category } from "../../api/contracts";
+import { publicErrorMessage } from "../../api/client";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useEffect, useRef, useState } from "react";
 import { useAdminApplication } from "@xcss/web/admin-shell";

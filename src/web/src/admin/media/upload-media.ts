@@ -1,8 +1,8 @@
-import { t } from '@xcss/web/admin-ui/i18n';
-import { DisplayError, type ResponseValidator } from '../../api';
-import { isUploadedImage } from '../../admin-contracts';
-import { isRecord } from '../../public-contracts';
-import { uploadFilename } from './upload-filename';
+import { t } from "@xcss/web/admin-ui/i18n";
+import { DisplayError, type ResponseValidator } from "../../api/client";
+import { isUploadedImage } from "../../api/admin-contracts";
+import { isRecord } from "../../api/contracts";
+import { uploadFilename } from "./upload-filename";
 
 type MediaClient = {
   request<T>(path: string, validate: ResponseValidator<T>, options?: RequestInit): Promise<T>;

@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { isCommentPage, isDeleted } from "../../admin-contracts";
-import { formatUtcTime } from "../../utc-time";
+import { isCommentPage, isDeleted } from "../../api/admin-contracts";
+import { formatUtcTime } from "../../shared/utc-time";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useAdminApplication } from "@xcss/web/admin-shell";
 import {
