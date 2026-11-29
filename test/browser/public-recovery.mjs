@@ -459,6 +459,42 @@ async function guestbookMessageRecovery(browser) {
   }
 }
 
+async function guestbookReducedMotion(browser) {
+  const page = await browser.newPage({ locale: 'en', viewport: { width: 320, height: 640 }, reducedMotion: 'reduce' });
+  const messages = Array.from({ length: 8 }, (_, index) => ({
+    id: index + 1, message: `Guestbook note ${index + 1} from a reader enjoying the album.`,
+    user_id: null, username: null, avatar: null, image_path: null, create_time: null,
+  }));
+  await mockApi(page, { authenticated: false });
+  await page.route('**/api/v1/tree-hole', route => route.fulfill({ json: messages }));
+  try {
+    await page.goto(`${base}/message?lang=en`);
+    await page.evaluate(() => document.documentElement.style.setProperty('font-size', '32px', 'important'));
+    await expect(page.locator('html')).toHaveCSS('font-size', '32px');
+    const wall = page.locator('.message-barrage');
+    const items = wall.locator('.message-barrage-item');
+    await expect(items).toHaveText(messages.map(item => item.message));
+    await expect(items.last()).toHaveAttribute('data-xcss-server-corner-state', 'paint');
+    await expect.poll(() => wall.evaluate(node => {
+      const bounds = node.getBoundingClientRect();
+      const composer = document.querySelector('.message-form-wrap').getBoundingClientRect();
+      const comments = document.querySelector('.message-comment-wrap').getBoundingClientRect();
+      return bounds.top >= composer.bottom && bounds.bottom <= comments.top
+        && [...node.querySelectorAll('.message-barrage-item > span')].every(text => {
+          const range = document.createRange();
+          range.selectNodeContents(text);
+          const content = range.getBoundingClientRect();
+          return content.top >= bounds.top && content.bottom <= bounds.bottom
+            && content.left >= bounds.left && content.right <= bounds.right;
+        });
+    })).toBe(true);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await expect(items.first()).toHaveCSS('animation-name', 'message-float');
+    await expect(wall).toHaveCSS('position', 'absolute');
+  } finally { await page.close(); }
+}
+
 async function photoRecovery(browser) {
   const page = await browser.newPage({ locale: 'en', viewport: { width: 320, height: 640 } });
   const errors = [], reads = [];
@@ -912,12 +948,12 @@ async function loveNotesRecovery(browser) {
     image_path: index === 10 ? fixtureImage : null, is_public: 1, create_time: '2026-10-08', like_count: 0,
   }));
   const reads = [];
-  let respond;
+  let respond, holdFirstPage = false;
   await mockApi(page, { authenticated: false });
   await page.route('**/api/v1/notes/page?*', route => {
     const result = pageOf(entries, new URL(route.request().url()));
     reads.push(result.page);
-    if (result.page === 1) return route.fulfill({ json: result });
+    if (result.page === 1 && !holdFirstPage) return route.fulfill({ json: result });
     respond = fail => fail ? unavailable(route) : route.fulfill({ json: result });
   });
   try {
@@ -968,6 +1004,38 @@ async function loveNotesRecovery(browser) {
     await expect(cards).toHaveCount(1);
     await expect(pager).toContainText('Page 2');
     assert.deepEqual(reads, [1, 2, 2, 2]);
+
+    async function reopenMoments() {
+      respond = null;
+      await photos.focus();
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Shift+Tab');
+      await expect(moments).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect.poll(() => Boolean(respond)).toBe(true);
+    }
+
+    entries.pop();
+    holdFirstPage = true;
+    await reopenMoments();
+    const outOfRange = respond;
+    respond = null;
+    await outOfRange(false);
+    await expect.poll(() => Boolean(respond)).toBe(true);
+    await expect(results.getByRole('status')).toHaveText('Loading entries…');
+    const empty = results.getByText('No entries yet.', { exact: true });
+    await expect(empty).toHaveCount(0);
+    await expect(moments).toBeFocused();
+    await respond(false);
+    await expect(cards).toHaveCount(10);
+    await expect(pager).toHaveCount(0);
+
+    entries.length = 0;
+    await reopenMoments();
+    await respond(false);
+    await expect(empty).toBeVisible();
+    await expect(moments).toBeFocused();
+    assert.deepEqual(reads, [1, 2, 2, 2, 2, 1, 1]);
   } finally { await page.close(); }
 }
 
@@ -1243,6 +1311,10 @@ async function browsePageFallback(browser) {
         await page.goto(`${base}/search?lang=en&page=2`);
         await expect(page.getByRole('link', { name: /^Browse all articles/ })).toBeVisible();
         await expect(pager).toHaveCount(0);
+      } else {
+        await page.route('**/api/v1/labels?*', route => route.fulfill({ json: [
+          { id: 7, sort_id: 1, label_name: 'Weekend', label_description: null, article_count: 13 },
+        ] }));
       }
 
       const firstPage = `${base}${path}`;
@@ -1346,7 +1418,8 @@ async function filterRetryFocus(browser) {
       const categoryFailure = kind === 'categories';
       await page.route('**/api/v1/categories', read('categories', categories));
       await page.route('**/api/v1/labels?*', read('tags', categoryFailure ? [] : labels));
-      await page.goto(`${base}/sort?lang=en&sort_id=1&label_id=7`);
+      const labelFilter = categoryFailure ? '' : '&label_id=7';
+      await page.goto(`${base}/sort?lang=en&sort_id=1${labelFilter}`);
       const retry = page.getByRole('button', { name: 'Try again', exact: true });
       const waiting = page.locator('.original-category-panel');
       const selected = page.getByRole('button', { name: categoryFailure ? 'Coast 2' : 'Weekend 2', exact: true });
@@ -1378,6 +1451,86 @@ async function filterRetryFocus(browser) {
       assert.equal(reads, 3);
     } finally { await page.close(); }
   }
+}
+
+async function staleCategoryFilters(browser) {
+  const page = await browser.newPage({ locale: 'en', viewport: { width: 320, height: 640 } });
+  const index = `${base}/sort?lang=en`;
+  const category = { id: 1, sort_name: 'Coast', sort_description: null, priority: 0, article_count: 1 };
+  const label = { id: 7, sort_id: 1, label_name: 'Weekend', label_description: null, article_count: 0 };
+  const reads = [];
+  let holdLabels = false;
+  let releaseLabels;
+  try {
+    await mockApi(page, { authenticated: false });
+    await page.route('**/api/v1/categories', route => route.fulfill({ json: [category] }));
+    await page.route('**/api/v1/labels?*', route => {
+      const sort = new URL(route.request().url()).searchParams.get('sort_id');
+      const send = () => route.fulfill({ json: sort === '1' ? [label] : [] });
+      if (!holdLabels) return send();
+      holdLabels = false;
+      releaseLabels = send;
+    });
+    await page.route('**/api/v1/articles?*', route => {
+      const url = new URL(route.request().url());
+      const { searchParams } = url;
+      const sort = searchParams.get('sort_id'), tag = searchParams.get('label_id');
+      const items = sort === '99' || tag ? [] : [{ ...summary, article_title: 'Available story' }];
+      const data = pageOf(items, url);
+      reads.push([sort, tag, data.page]);
+      return route.fulfill({ json: data });
+    });
+
+    const previous = `${base}/message?lang=en`;
+    await page.goto(previous);
+    const historyLength = await page.evaluate(() => history.length);
+    await page.goto(`${index}&sort_id=99&label_id=7#public-content`);
+    await expect(page).toHaveURL(`${index}#public-content`);
+    const articleCard = page.locator('.original-list-card');
+    await expect(articleCard).toContainText('Available story');
+    await expect(page.getByRole('button', { name: 'All 1', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    assert.equal(await page.evaluate(() => history.length), historyLength + 1);
+    await page.goBack();
+    await expect(page).toHaveURL(previous);
+    await page.goForward();
+    await expect(page).toHaveURL(`${index}#public-content`);
+    await expect(articleCard).toContainText('Available story');
+
+    holdLabels = true;
+    const firstRead = reads.length;
+    const stale = `${index}&sort_id=1&label_id=99&page=3#public-content`;
+    const staleResponse = page.waitForResponse(response => {
+      const { pathname, searchParams } = new URL(response.url());
+      return pathname === '/api/v1/articles' && searchParams.get('page') === '3';
+    });
+    await page.goto(stale);
+    await (await staleResponse).finished();
+    await expect.poll(() => Boolean(releaseLabels)).toBe(true);
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await expect(page).toHaveURL(stale);
+    await expect(page.getByText('No articles yet', { exact: true })).toHaveCount(0);
+    await releaseLabels();
+    await expect(page).toHaveURL(`${index}&sort_id=1#public-content`);
+    await expect(articleCard).toContainText('Available story');
+    await expect(page.getByRole('button', { name: 'All tags 1', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    assert.deepEqual(reads.slice(firstRead), [['1', '99', 3], ['1', null, 1]]);
+
+    const validEmpty = `${index}&sort_id=1&label_id=7`;
+    const empty = page.getByText('No articles yet', { exact: true });
+    await page.goto(validEmpty);
+    await expect(empty).toBeVisible();
+    await expect(page).toHaveURL(validEmpty);
+    await expect(page.getByRole('button', { name: 'Weekend 0', exact: true })).toHaveAttribute('aria-pressed', 'true');
+
+    const failed = `${index}&sort_id=1&label_id=99`;
+    await page.route('**/api/v1/labels?*', unavailable, { times: 1 });
+    await page.goto(failed);
+    await expect(page.getByRole('alert')).toContainText('Unable to load tags');
+    await expect(page).toHaveURL(failed);
+    await page.getByRole('button', { name: 'Try again', exact: true }).click();
+    await expect(page).toHaveURL(`${index}&sort_id=1`);
+    await expect(articleCard).toContainText('Available story');
+  } finally { await page.close(); }
 }
 
 async function renderedLanguage(browser) {
@@ -1869,6 +2022,7 @@ try {
       await readingLayout(browser);
       await commentReplyRecovery(browser);
       await guestbookMessageRecovery(browser);
+      await guestbookReducedMotion(browser);
       await photoRecovery(browser);
       await initialPhotoCollection(browser);
       await photoCategoryRetryFocus(browser);
@@ -1881,6 +2035,7 @@ try {
       await browsePageFallback(browser);
       await browsePagerRecovery(browser);
       await filterRetryFocus(browser);
+      await staleCategoryFilters(browser);
       await renderedLanguage(browser);
       await correctedPage(browser);
       await correctedTimelinePages(browser);

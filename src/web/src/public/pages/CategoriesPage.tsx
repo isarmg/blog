@@ -6,7 +6,7 @@ import {
   type ArticleSummary,
 } from "../../api/contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
-import { useLayoutEffect, useRef, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { ArticleCard } from "../ArticleCard";
 import { ArticleCardCover } from "../ArticleCardCover";
 import { BrowseError, BrowsePager, useBrowseFocus } from "../BrowsePager";
@@ -134,10 +134,20 @@ export function CategoriesPage() {
   const categories = categoryData.value || [],
     labels = labelData.value || [],
     articles = articleData.value;
+  const category = categories.find((item) => item.id === selected);
+  const missingCategory = selected > 0 && categoryData.value !== null && !category;
+  const missingLabel = Boolean(category) && label > 0 && labelData.value !== null &&
+    !labels.some((item) => item.id === label);
+  const checkingFilter = selected > 0 && (categoryData.busy || (label > 0 && labelData.busy));
+  const settlingFilter = checkingFilter || missingCategory || missingLabel;
+  useEffect(() => {
+    if (missingCategory) navigate({ sort_id: null, label_id: null, page: null }, true);
+    else if (missingLabel) navigate({ label_id: null, page: null }, true);
+  }, [missingCategory, missingLabel, navigate]);
   const categoryFilters = useRef<HTMLDivElement>(null);
   const labelFilters = useRef<HTMLDivElement>(null);
   const { resultsRef, pagerRef, retryProps } = useBrowseFocus(articleData);
-  useCorrectedPage(articles, page, navigate);
+  useCorrectedPage(settlingFilter ? null : articles, page, navigate);
   function choose(value: number) {
     navigate({
       sort_id: value > 0 ? String(value) : null,
@@ -151,10 +161,7 @@ export function CategoriesPage() {
   }
   return (
     <PublicChrome
-      title={
-        categories.find((item) => item.id === selected)?.sort_name ||
-        t("文章分类", "Article categories")
-      }
+      title={category?.sort_name || t("文章分类", "Article categories")}
       subtitle={t(
         "就算风吹散了冰雪，想念也会留下来。",
         "Memories remain after the snow has melted.",
@@ -212,10 +219,7 @@ export function CategoriesPage() {
             onClick={() => chooseLabel(0)}
           >
             {t("全部标签 ", "All tags ")}
-            <small>
-              {categories.find((item) => item.id === selected)?.article_count ||
-                0}
-            </small>
+            <small>{category?.article_count ?? 0}</small>
           </button>
           {labels.map((item) => (
             <button
@@ -233,7 +237,7 @@ export function CategoriesPage() {
       <FilterLoadError data={categoryData} waitingTarget={categoryFilters} filters={categoryFilters} />
       <FilterLoadError data={labelData} waitingTarget={categoryFilters} filters={labelFilters} />
       <BrowseError error={articleData.error} {...retryProps} />
-      {articleData.busy && (
+      {(articleData.busy || (settlingFilter && articles?.total === 0)) && (
         <p role="status">{t("正在加载文章…", "Loading articles…")}</p>
       )}
       <section
@@ -246,7 +250,7 @@ export function CategoriesPage() {
         {articles?.items.map((item) => (
           <ArticleListCard item={item} key={item.id} />
         ))}
-        {articles?.items.length === 0 && (
+        {!settlingFilter && articles?.total === 0 && (
           <div className="original-empty-articles">
             <span aria-hidden="true">✿</span>
             <h3>{t("还没有文章", "No articles yet")}</h3>

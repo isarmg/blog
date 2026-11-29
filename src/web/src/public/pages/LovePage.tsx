@@ -73,12 +73,19 @@ export function LovePage() {
   const [tab, setTab] = useState<Tab>("photos");
   const [now, setNow] = useState(Date.now());
   const [notePage, setNotePage] = useState(1);
-  const noteData = useBrowseData(
+  const noteRequest = useBrowseData(
     tab === "notes" ? `/api/v1/notes/page?page=${notePage}&size=10` : null,
     isNotePage,
     t("记录加载失败", "Unable to load entries"),
     true,
   );
+  const lastNotePage = noteRequest.value?.page === notePage
+    ? Math.max(1, Math.ceil(noteRequest.value.total / noteRequest.value.size))
+    : notePage;
+  const correctingNotePage = notePage > lastNotePage;
+  const noteData = correctingNotePage
+    ? { ...noteRequest, value: null, busy: true }
+    : noteRequest;
   const notes = noteData.value;
   const { resultsRef, pagerRef, retryProps } = useBrowseFocus(noteData);
   const [classes, setClasses] = useState<LinkClass[]>([]);
@@ -102,6 +109,10 @@ export function LovePage() {
   const photoRetry = useRef<HTMLButtonElement>(null);
   const [lightbox, setLightbox] = useState<string | null>(null);
   const content = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (correctingNotePage) setNotePage(lastNotePage);
+  }, [correctingNotePage, lastNotePage]);
 
   useEffect(() => {
     const controller = new AbortController();
