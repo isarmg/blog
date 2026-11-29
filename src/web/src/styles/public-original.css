@@ -66,6 +66,8 @@
 .original-public .article-card-body p{margin:0;line-height:1.7}
 .original-public .back-top{position:fixed;z-index:75;right:22px;bottom:25px;width:45px;height:45px;border:0;border-radius:50%;background:#fff;color:var(--blog-green);font-size:1.5rem;box-shadow:0 2px 12px #0004;cursor:pointer}
 .original-public .reading-layout{max-width:1120px;gap:24px}.original-public .reading-card{border:0;box-shadow:0 1px 20px -6px #0005}.original-public .reading-article{padding:36px 45px}.original-public .reading-article>h2{font-size:1.7rem}.original-public .article-markdown{color:#1f1f1f;line-height:2}.original-public .article-markdown blockquote{border-left:4px solid #03a9f4;background:#ecf7fe;padding:12px 18px;margin:22px 0}.original-public .reading-progress span{background:var(--blog-green)}.original-public .reading-toc nav,.original-public .reading-toc details{border:0;box-shadow:0 1px 20px -6px #0004}
+.original-public .password-form { overflow-wrap: anywhere; }
+.original-public .password-form input { min-inline-size: 0; }
 .original-public .wall-card{border:0;box-shadow:0 1px 20px -6px #0005}.original-public .search-form button,.original-public .pager button,.original-public .comment-form>button[type=submit],.original-public .password-form button{background:var(--blog-green);color:#fff}
 .original-public .wall-photo-button{min-width:72px;min-height:72px;background:#f0f4f4;margin-bottom:12px}
 .original-public .wall-photo-button img{min-width:72px;min-height:72px}

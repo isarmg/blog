@@ -14,6 +14,7 @@ async function articleRecovery(browser) {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await mockApi(page, { authenticated: false });
+  const passwordHint = 'UseThePrivateJournalArchiveKeyFromTheSharedFieldRecordingNotes';
   let scenario = 'loading', detailReads = 0, accessReads = 0, unlocks = 0;
   let pendingDetail;
   await page.route('**/api/v1/articles/1', route => {
@@ -29,7 +30,7 @@ async function articleRecovery(browser) {
     accessReads++;
     if (scenario === 'access-unavailable') return unavailable(route);
     if (scenario === 'missing') return absent(route);
-    return route.fulfill({ json: { password_required: scenario === 'restricted' ? 1 : 0, tips: 'A private story' } });
+    return route.fulfill({ json: { password_required: scenario === 'restricted' ? 1 : 0, tips: passwordHint } });
   });
   await page.route('**/api/v1/articles/1/unlock', route => {
     unlocks++;
@@ -70,6 +71,7 @@ async function articleRecovery(browser) {
       assert.equal(detailReads, 2, 'Retry repeats the failed detail read');
     }
 
+    await page.setViewportSize({ width: 320, height: 640 });
     scenario = 'access-unavailable'; accessReads = 0;
     await page.goto(`${base}/article/1?lang=en`);
     await expect(page.getByRole('alert')).toContainText('temporarily unavailable');
@@ -78,13 +80,27 @@ async function articleRecovery(browser) {
     await page.getByRole('button', { name: 'Try again', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'This article requires an access password', exact: true })).toBeVisible();
     assert.equal(accessReads, 2, 'Access recovery repeats the probe rather than the detail');
+    const form = page.locator('.password-form');
+    await expect(form.locator('p')).toHaveText(passwordHint);
+    await page.evaluate(() => document.fonts.ready);
+    await expect.poll(() => form.evaluate(node => {
+      const bounds = node.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(node.querySelector('p'));
+      const content = [range, ...node.querySelectorAll('input, button')];
+      return content.every(element => {
+        const { left, right } = element.getBoundingClientRect();
+        return left >= bounds.left && right <= bounds.right;
+      });
+    })).toBe(true);
     await page.getByLabel('Access password', { exact: true }).fill('correct password');
     await page.getByRole('button', { name: 'Read article', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Protected story', exact: true })).toBeVisible();
     await expect(page.locator('.article-markdown')).toContainText('中文正文');
-    await expect(page.locator('.password-form')).toHaveCount(0);
+    await expect(form).toHaveCount(0);
     assert.equal(unlocks, 1);
 
+    await page.setViewportSize({ width: 1280, height: 900 });
     scenario = 'public-after-404';
     await page.goto(`${base}/article/1?lang=en`);
     await expect(page.getByRole('alert')).toContainText('Unable to load the article');
@@ -646,6 +662,90 @@ async function toolboxGroups(browser) {
   } finally { await page.close(); }
 }
 
+async function toolboxPager(browser) {
+  const page = await browser.newPage({ locale: 'en', viewport: { width: 320, height: 640 }, reducedMotion: 'reduce' });
+  const reads = [];
+  const links = Array.from({ length: 25 }, (_, index) => ({
+    id: index + 1, title: `Resource ${index + 1}`, classify: 'Resources', cover: null,
+    url: '/menory', introduction: null, link_type: 'favorites', create_time: null,
+  }));
+  let holdNext = false, respond;
+  await mockApi(page, { authenticated: false });
+  await page.route('**/api/v1/links/page?*', route => {
+    const url = new URL(route.request().url());
+    reads.push(Number(url.searchParams.get('page')));
+    const send = fail => fail ? unavailable(route) : route.fulfill({ json: pageOf(links, url) });
+    if (holdNext) {
+      holdNext = false;
+      respond = send;
+      return;
+    }
+    return send(false);
+  });
+  const toolbox = `${base}/favorite?lang=en`;
+  const results = page.getByRole('region', { name: 'Toolbox results', exact: true });
+  const previous = page.getByRole('button', { name: 'Previous page', exact: true });
+  const next = page.getByRole('button', { name: 'Next page', exact: true });
+  const retry = page.getByRole('button', { name: 'Try again', exact: true });
+  async function requestPage(button) {
+    respond = null;
+    holdNext = true;
+    await button.press('Enter');
+    await expect.poll(() => Boolean(respond)).toBe(true);
+    await expect(page.getByRole('status').filter({ hasText: 'Loading…' })).toBeVisible();
+  }
+  async function expectVisibleFocus(button) {
+    await expect(button).toBeFocused();
+    await expect(button).toHaveCSS('outline-style', 'solid');
+    await expect(button).toBeInViewport({ ratio: 1 });
+  }
+  try {
+    await page.goto(toolbox);
+    await expect(page.getByRole('link', { name: 'Resource 24', exact: true })).toBeVisible();
+    await requestPage(next);
+    await expectVisibleFocus(next);
+    await expect(next).toBeDisabled();
+    await page.keyboard.press('Enter');
+    await respond(true);
+
+    for (const fail of [true, false]) {
+      await expectVisibleFocus(retry);
+      await requestPage(retry);
+      await expect(results).toBeFocused();
+      await respond(fail);
+    }
+    const lastLink = page.getByRole('link', { name: 'Resource 25', exact: true });
+    await expect(lastLink).toBeVisible();
+    await expect(results).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(lastLink).toBeFocused();
+
+    await requestPage(previous);
+    await expectVisibleFocus(previous);
+    await expect(previous).toBeDisabled();
+    await respond(false);
+    await expect(page).toHaveURL(toolbox);
+    await expect(page.getByRole('link', { name: 'Resource 24', exact: true })).toBeVisible();
+    await expectVisibleFocus(previous);
+    await expect(previous).toBeDisabled();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    await expect(next).toBeFocused();
+
+    await requestPage(next);
+    await expectVisibleFocus(next);
+    await respond(false);
+    await expect(page).toHaveURL(`${toolbox}&page=2`);
+    await expect(lastLink).toBeVisible();
+    await expectVisibleFocus(next);
+    await expect(next).toBeDisabled();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Shift+Tab');
+    await expect(previous).toBeFocused();
+    assert.deepEqual(reads, [1, 2, 2, 2, 1, 2]);
+  } finally { await page.close(); }
+}
+
 async function renderedLanguage(browser) {
   const context = await browser.newContext({ locale: 'en', viewport: { width: 1280, height: 900 } });
   const errors = [];
@@ -954,6 +1054,7 @@ try {
       await initialPhotoCollection(browser);
       await lovePhotoRecovery(browser);
       await toolboxGroups(browser);
+      await toolboxPager(browser);
       await renderedLanguage(browser);
       await correctedPage(browser);
       await journalMetadata(browser);

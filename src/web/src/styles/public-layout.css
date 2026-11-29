@@ -132,6 +132,9 @@
 .original-public .search-form input { min-height: 48px; background: var(--public-surface); color: var(--public-ink); border-color: var(--public-border); }
 .original-public :is(.search-form button, .pager button, .travel-more, .comment-form > button[type=submit]) { min-height: 44px; padding: 10px 20px; background: var(--public-accent); color: var(--public-surface); }
 .original-public .pager { justify-content: center; gap: 12px 24px; }
+.original-public .toolbox-pager[data-has-pages=false]:not(:focus-within) { display: none; }
+.original-public .toolbox-pager button { scroll-margin-block: 8px; }
+.original-public .toolbox-pager button[aria-disabled=true] { opacity: .6; cursor: default; }
 .original-public .travel-page { box-sizing: border-box; max-width: none; width: 100%; margin: 0; padding: 0; }
 .original-public .travel-banner { height: auto; min-height: 210px; }
 .original-public .travel-banner > div { padding: 32px; align-items: flex-start; text-align: left; }
