@@ -325,6 +325,7 @@ async fn home_section_targets_are_parsed_before_replacing_the_existing_sections(
             {"title":" Latest ","kind":"latest","sort_id":null,"priority":0,"enabled":true},
             {"title":"Recommended","kind":"recommended","sort_id":null,"priority":1,"enabled":false},
             {"title":"Category","kind":"category","sort_id":1,"priority":2,"enabled":true},
+            {"title":"Repeated category","kind":"category","sort_id":1,"priority":3,"enabled":false},
         ]),
     )
     .await;
@@ -336,6 +337,21 @@ async fn home_section_targets_are_parsed_before_replacing_the_existing_sections(
     assert_eq!(sections[1]["kind"], "recommended");
     assert_eq!(sections[2]["kind"], "category");
     assert_eq!(sections[2]["sort_id"], 1);
+    assert_eq!(sections[3]["title"], "Repeated category");
+    assert_eq!(sections[3]["sort_id"], 1);
+    let response = admin(
+        &app,
+        &session,
+        "PUT",
+        MANAGE,
+        json!([
+            {"title":"New category","kind":"category","sort_id":1,"priority":0,"enabled":true},
+            {"title":"Missing category","kind":"category","sort_id":999,"priority":1,"enabled":false},
+        ]),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(body_json(response).await["message"], "栏目所选分类不存在");
     let response = admin(&app, &session, "GET", MANAGE, Value::Null).await;
     assert_eq!(body_json(response).await, sections);
     let visible = public(&app, PUBLIC).await;

@@ -122,17 +122,24 @@ async fn save_sections(
         .into_iter()
         .map(Section::try_from)
         .collect::<Result<Vec<_>, _>>()?;
+    let category_ids: Vec<_> = sections
+        .iter()
+        .filter_map(|section| match section.kind {
+            SectionKind::Category(id) => Some(id),
+            SectionKind::Latest | SectionKind::Recommended => None,
+        })
+        .collect();
     let mut tx = crate::content::begin_mutation(&state.pool, &identity).await?;
-    for item in &sections {
-        if let SectionKind::Category(id) = item.kind {
-            let exists: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM sort WHERE id=?")
-                .bind(id)
-                .fetch_one(&mut *tx)
-                .await?;
-            if exists == 0 {
-                return Err(invalid("栏目所选分类不存在"));
-            }
-        }
+    if !category_ids.is_empty()
+        && sqlx::query_scalar::<_, bool>(
+            "SELECT EXISTS(SELECT 1 FROM json_each(?) AS requested
+               WHERE NOT EXISTS(SELECT 1 FROM sort WHERE id=requested.value))",
+        )
+        .bind(sqlx::types::Json(category_ids))
+        .fetch_one(&mut *tx)
+        .await?
+    {
+        return Err(invalid("栏目所选分类不存在"));
     }
     sqlx::query("DELETE FROM home_sections")
         .execute(&mut *tx)
