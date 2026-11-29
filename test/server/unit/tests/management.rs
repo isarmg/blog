@@ -360,10 +360,13 @@ async fn link_kinds_are_parsed_at_request_boundaries_before_database_writes() {
     for kind in ["favorites", "friendUrl", "lovePhoto", "funny"] {
         let response = admin(&app, &session, "POST", "/api/v1/content/links", link(kind)).await;
         assert_eq!(response.status(), StatusCode::OK);
-        assert_eq!(body_json(response).await["link_type"], kind);
+        let mut shared = body_json(response).await;
+        assert_eq!(shared["link_type"], kind);
+        let status = shared.as_object_mut().unwrap().remove("status");
+        assert_eq!(status, Some(json!(1)));
         let page = public(&app, &format!("/api/v1/links/page?kind={kind}")).await;
         assert_eq!(page["total"], 1);
-        assert_eq!(page["items"][0]["link_type"], kind);
+        assert_eq!(page["items"][0], shared);
     }
     let all = admin(&app, &session, "GET", "/api/v1/content/links", Value::Null).await;
     assert_eq!(all.status(), StatusCode::OK);
@@ -428,6 +431,10 @@ async fn notes_images_visibility_and_edits_complete_real_request_flow() {
     let visible = public(&app, "/api/v1/notes/page").await;
     assert_eq!(visible["items"][0]["content"], "Edited and published");
     assert_eq!(visible["items"][0]["image_path"], image);
+    assert!(edited.get("like_count").is_none());
+    let mut public_fields = edited;
+    public_fields["like_count"] = json!(0);
+    assert_eq!(visible["items"][0], public_fields);
     let response = admin(
         &app,
         &session,

@@ -11,14 +11,10 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, sqlx::FromRow)]
 pub(super) struct Note {
-    id: i64,
-    user_id: Option<i64>,
-    username: Option<String>,
-    content: String,
-    image_path: Option<String>,
+    #[sqlx(flatten)]
+    #[serde(flatten)]
+    fields: NoteFields,
     like_count: i64,
-    is_public: i64,
-    create_time: Option<String>,
 }
 pub(super) async fn note_page(
     State(state): State<AppState>,
@@ -37,7 +33,7 @@ pub(super) async fn note_page(
 }
 
 #[derive(Serialize, sqlx::FromRow)]
-pub(super) struct AdminNote {
+pub(super) struct NoteFields {
     id: i64,
     user_id: Option<i64>,
     username: Option<String>,
@@ -81,8 +77,8 @@ async fn validate_note_image(
 async fn load_admin_note(
     connection: &mut sqlx::SqliteConnection,
     id: i64,
-) -> Result<AdminNote, AppError> {
-    sqlx::query_as::<_, AdminNote>(
+) -> Result<NoteFields, AppError> {
+    sqlx::query_as::<_, NoteFields>(
         "SELECT w.id,w.user_id,u.username,w.content,w.image_path,w.is_public,w.create_time FROM wei_yan w LEFT JOIN user u ON u.id=w.user_id WHERE w.id=? AND w.type='friend'",
     )
     .bind(id)
@@ -96,7 +92,7 @@ pub(super) async fn create_admin_note(
     axum::Extension(identity): axum::Extension<AuthenticatedIdentity>,
     headers: HeaderMap,
     crate::ContractJson(input): crate::ContractJson<AdminNoteInput>,
-) -> ApiResult<AdminNote> {
+) -> ApiResult<NoteFields> {
     // Bind the initial normalized draft, independently of later edits to its row.
     let request = IdempotencyKey::from_headers(&headers)?
         .map(|key| key.bind_payload(&(input.content.as_str(), &input.image_path, input.is_public)));
@@ -154,7 +150,7 @@ pub(super) async fn update_admin_note(
     axum::Extension(identity): axum::Extension<AuthenticatedIdentity>,
     Path(id): Path<i64>,
     crate::ContractJson(input): crate::ContractJson<AdminNoteInput>,
-) -> ApiResult<AdminNote> {
+) -> ApiResult<NoteFields> {
     let mut transaction = crate::content::begin_mutation(&state.pool, &identity).await?;
     let exists: bool =
         sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM wei_yan WHERE id=? AND type='friend')")
@@ -181,7 +177,7 @@ pub(super) async fn update_admin_note(
 pub(super) async fn content_notes(
     State(state): State<AppState>,
     Query(query): Query<PageQuery>,
-) -> ApiResult<PageResult<AdminNote>> {
+) -> ApiResult<PageResult<NoteFields>> {
     let pagination = query.admin_bounds();
     let transaction = state.pool.begin().await?;
     let count = sqlx::query_scalar("SELECT COUNT(*) FROM wei_yan WHERE type='friend'");

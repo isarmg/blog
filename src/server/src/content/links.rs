@@ -91,15 +91,10 @@ pub(super) struct LinkStatusInput {
 }
 #[derive(Serialize, sqlx::FromRow)]
 pub(super) struct AdminLink {
-    id: i64,
-    title: Option<String>,
-    classify: Option<String>,
-    cover: Option<String>,
-    url: Option<String>,
-    introduction: Option<String>,
-    link_type: Option<String>,
+    #[sqlx(flatten)]
+    #[serde(flatten)]
+    link: PublicLink,
     status: Option<i64>,
-    create_time: Option<String>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -144,6 +139,23 @@ pub(super) struct LinkInput {
     link_type: LinkKind,
     status: bool,
 }
+
+type LinkWrite =
+    sqlx::query::QueryAs<'static, sqlx::Sqlite, AdminLink, sqlx::sqlite::SqliteArguments>;
+
+impl LinkInput {
+    fn write_query(self, sql: &'static str) -> LinkWrite {
+        sqlx::query_as(sql)
+            .bind(self.title)
+            .bind(self.classify)
+            .bind(self.cover)
+            .bind(self.url)
+            .bind(self.introduction)
+            .bind(self.link_type.as_str())
+            .bind(i64::from(self.status))
+    }
+}
+
 fn validate_link(input: &LinkInput) -> Result<(), AppError> {
     if input.title.trim().is_empty()
         || input.title.chars().count() > 64
@@ -174,17 +186,10 @@ pub(super) async fn create_link(
 ) -> ApiResult<AdminLink> {
     validate_link(&input)?;
     let mut transaction = crate::content::begin_mutation(&state.pool, &identity).await?;
-    let link = sqlx::query_as(
+    let link = input.write_query(
         "INSERT INTO resource_path(title,classify,cover,url,introduction,type,status) VALUES(?,?,?,?,?,?,?)
          RETURNING id,title,classify,cover,url,introduction,type AS link_type,status,create_time",
     )
-    .bind(input.title)
-    .bind(input.classify)
-    .bind(input.cover)
-    .bind(input.url)
-    .bind(input.introduction)
-    .bind(input.link_type.as_str())
-    .bind(i64::from(input.status))
     .fetch_one(&mut *transaction)
     .await?;
     transaction.commit().await?;
@@ -198,17 +203,10 @@ pub(super) async fn update_link(
 ) -> ApiResult<AdminLink> {
     validate_link(&input)?;
     let mut transaction = crate::content::begin_mutation(&state.pool, &identity).await?;
-    let link = sqlx::query_as(
+    let link = input.write_query(
         "UPDATE resource_path SET title=?,classify=?,cover=?,url=?,introduction=?,type=?,status=? WHERE id=?
          RETURNING id,title,classify,cover,url,introduction,type AS link_type,status,create_time",
     )
-    .bind(input.title)
-    .bind(input.classify)
-    .bind(input.cover)
-    .bind(input.url)
-    .bind(input.introduction)
-    .bind(input.link_type.as_str())
-    .bind(i64::from(input.status))
     .bind(id)
     .fetch_optional(&mut *transaction)
     .await?
