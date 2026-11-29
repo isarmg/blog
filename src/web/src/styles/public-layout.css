@@ -135,7 +135,7 @@
 .original-public .travel-banner > div { padding: 32px; align-items: flex-start; text-align: left; }
 .original-public .travel-banner h1 { font-size: clamp(1.6rem, 2.6vw, 2.4rem); }
 .original-public .travel-banner h2 { font-size: 1.1rem; line-height: 1.7; }
-.original-public .travel-content { padding: 32px 0 0; }
+.original-public .travel-content { padding: 32px 0 0; overflow-wrap: anywhere; }
 .original-public .travel-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 24px; padding: 0; }
 .original-public .travel-grid .travel-photo-card {
   width: 100%; height: auto; min-width: 0; margin: 0; padding: 12px;
@@ -215,6 +215,7 @@
 .original-public .wall-list > .wall-card :is(p, small) { color: inherit; }
 .original-public .favorite-page, .original-public .friend-page { max-width: none; padding-inline: 0; background: transparent; }
 .original-public .favorite-link-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 24px; }
+.original-public .favorite-groups { overflow-wrap: anywhere; }
 .original-public .favorite-groups h2 { color: var(--public-ink); }
 .original-public :is(.favorite-link-card small, .favorite-empty, .favorite-group-empty) { color: var(--public-muted); }
 .original-public .favorite-group-empty { padding-inline: 26px; background: var(--public-surface); border-color: var(--public-border); }

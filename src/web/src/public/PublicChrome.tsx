@@ -83,6 +83,8 @@ export function PublicChrome({
   const menuId = useId();
   const menu = useRef<HTMLElement>(null);
   const menuToggle = useRef<HTMLButtonElement>(null);
+  const heroHeading = useRef<HTMLHeadingElement>(null);
+  const main = useRef<HTMLElement>(null);
   const [dark, setDark] = useState(() => {
     try {
       return window.localStorage.getItem("xocs-theme") === "dark";
@@ -164,6 +166,11 @@ export function PublicChrome({
       }
       return next;
     });
+  }
+  function backToTop() {
+    (heroHeading.current ?? main.current)?.focus({ preventScroll: true });
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: reduceMotion ? "instant" : "smooth" });
   }
   const themeLabel = dark
     ? t("切换到浅色模式", "Switch to light mode")
@@ -272,7 +279,7 @@ export function PublicChrome({
           style={heroBackground}
         >
           <div className={articleMeta ? "hero-article-info" : "hero-center"}>
-            <h1>
+            <h1 ref={heroHeading} tabIndex={-1}>
               {home
                 ? info?.web_title ||
                   t("相信记录的力量", "Believe in the power of stories")
@@ -310,7 +317,9 @@ export function PublicChrome({
         </section>
       )}
       <main
+        ref={main}
         id="public-content"
+        tabIndex={-1}
         className={`public-main${home ? "" : " extra-main"}`}
       >
         {children}
@@ -320,7 +329,7 @@ export function PublicChrome({
           <button
             className="back-top"
             type="button"
-            onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+            onClick={backToTop}
             aria-label={t("返回顶部", "Back to top")}
           >
             <span aria-hidden="true">↑</span>

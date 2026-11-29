@@ -143,6 +143,26 @@ async function verifyNavigationCorners(page) {
   await page.setViewportSize({ width: 1024, height: 800 });
 }
 
+async function verifyReturnToTop(page, destination) {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.evaluate(() => window.scrollTo({ top: 480, behavior: 'instant' }));
+  const back = page.getByRole('button', { name: 'Back to top', exact: true });
+  await expect(back).toBeVisible();
+  await back.evaluate(button => {
+    button.addEventListener('click', () => {
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        window.returnToTopPosition = window.scrollY;
+      }));
+    }, { once: true });
+  });
+  await back.press('Enter');
+  await expect.poll(() => page.evaluate(() => window.returnToTopPosition)).toBe(0);
+  await expect(back).toHaveCount(0);
+  await expect(destination).toBeFocused();
+  await expect(destination).toBeInViewport();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+}
+
 async function verifyGuestbookReply(page) {
   await page.setViewportSize({ width: 320, height: 640 });
   const comments = Array.from({ length: 8 }, (_, index) => ({
@@ -173,6 +193,7 @@ async function verifyGuestbookReply(page) {
   await expect(editor).toHaveValue('A draft to keep');
   await waitForApplication(page);
   assert.equal(writes, 0);
+  await verifyReturnToTop(page, page.getByRole('main'));
   await page.setViewportSize({ width: 1024, height: 800 });
 }
 
@@ -194,8 +215,10 @@ try {
       await mockApi(page, { authenticated: true });
 
       await verifyHomeSections(page);
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Believe in the power of stories');
+      const homeHeading = page.getByRole('heading', { level: 1 });
+      await expect(homeHeading).toHaveText('Believe in the power of stories');
       await expect(page.getByRole('link', { name: /articles/i }).first()).toBeVisible();
+      await verifyReturnToTop(page, homeHeading);
       await verifyNavigationCorners(page);
       assert.ok(modules.some(response => /\/assets\/PublicApp-/.test(response.url())));
       assert.ok(modules.every(response => !/\/assets\/AdminApp-/.test(response.url())));

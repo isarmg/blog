@@ -271,12 +271,13 @@ async function photoRecovery(browser) {
 async function initialPhotoCollection(browser) {
   const page = await browser.newPage({ locale: 'en', viewport: { width: 1280, height: 900 } });
   const firstClass = 'Beach & sea';
+  const longClass = 'TheArchiveOfIndependentSounds';
   const widePhoto = '/__test-media/album-landscape.svg';
   const photos = Array.from({ length: 14 }, (_, index) => ({
-    id: index + 1, title: `Photo ${index + 1}`, classify: index < 2 ? firstClass : 'Town',
+    id: index + 1, title: `Photo ${index + 1}`, classify: index < 2 ? firstClass : longClass,
     cover: index === 0 ? widePhoto : null, url: null, introduction: null, link_type: 'lovePhoto', create_time: null,
   }));
-  const classes = [{ classify: firstClass, count: 2 }, { classify: 'Town', count: 12 }];
+  const classes = [{ classify: firstClass, count: 2 }, { classify: longClass, count: 12 }];
   const classUrl = '**/api/v1/links/classes?kind=lovePhoto';
   const { promise: initialClasses, resolve: releaseClasses } = Promise.withResolvers();
   const photoReads = [];
@@ -352,6 +353,12 @@ async function initialPhotoCollection(browser) {
     await page.keyboard.press('Escape');
     await expect(lightbox).toHaveCount(0);
     await expect(opener).toBeFocused();
+
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.getByRole('button', { name: `${longClass} 12`, exact: true }).press('Enter');
+    await expect(heading).toHaveText(longClass);
+    await expect(gallery).toHaveCount(12);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   } finally {
     releaseClasses();
     await page.close();
@@ -410,10 +417,12 @@ async function lovePhotoRecovery(browser) {
 }
 
 async function toolboxGroups(browser) {
-  const page = await browser.newPage({ locale: 'en', viewport: { width: 1280, height: 900 } });
+  const page = await browser.newPage({ locale: 'en', viewport: { width: 320, height: 640 } });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await mockApi(page, { authenticated: false });
+  const longTitle = 'TheInternationalIndependentSoundDesignCollective';
+  const longGroup = 'TheArchiveOfIndependentSounds';
+  await mockApi(page, { authenticated: false, site: { ...site, web_title: longTitle } });
   const classes = ['10', 'constructor', '2', '__proto__', null];
   const audioPath = '/__test-media/toolbox.wav';
   // A short PCM WAV lets the audio element resolve its metadata locally.
@@ -424,31 +433,42 @@ async function toolboxGroups(browser) {
     const kind = url.searchParams.get('kind');
     assert.equal(url.searchParams.get('size'), '24');
     const links = Array.from({ length: 25 }, (_, index) => ({
-      id: index + 1, title: `${kind} ${index + 1}`, classify: classes[index % classes.length],
+      id: index + 1, title: kind === 'funny' && index === 0 ? longTitle : `${kind} ${index + 1}`,
+      classify: index === 23 ? longGroup : classes[index % classes.length],
       cover: null, url: kind === 'funny' ? audioPath : null, introduction: null, link_type: kind, create_time: null,
     }));
     return route.fulfill({ json: pageOf(links, url) });
   });
+  const expectViewportWidth = () => expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   try {
     await page.goto(`${base}/favorite?lang=en`);
     const groups = page.locator('.favorite-link-group h2');
-    const favorites = ['2', '10', 'constructor', '__proto__', 'My favorites'];
+    const favorites = ['2', '10', 'constructor', '__proto__', 'My favorites', longGroup];
     await expect(groups).toHaveText(favorites);
     await expect(page.locator('.favorite-link-card')).toHaveCount(24);
+    await expectViewportWidth();
     await page.getByRole('button', { name: 'Next page', exact: true }).click();
     await expect(page.getByText('favorites 25', { exact: true })).toBeVisible();
     await expect(groups).toHaveText(['My favorites']);
 
     await page.getByRole('button', { name: /^Friends\b/ }).click();
-    await expect(groups).toHaveText(['♥️ Inspiration', '🥇 Friend links', '2', '10', 'constructor', '__proto__']);
+    await expect(groups).toHaveText(['♥️ Inspiration', '🥇 Friend links', '2', '10', 'constructor', '__proto__', longGroup]);
+    await expect(page.locator('.friend-site-info')).toContainText(longTitle);
     await expect(page.locator('.favorite-link-card')).toHaveCount(24);
+    await expectViewportWidth();
     await page.goBack();
     await expect(groups).toHaveText(favorites);
     await expect(page.getByText('favorites 1', { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: /^Music\b/ }).click();
     await expect(page.getByRole('button', { name: 'funny 2 constructor', exact: true })).toBeVisible();
-    await expect(page.locator('audio')).toHaveAttribute('src', `${base}${audioPath}`);
+    await expect(page.locator('.music-layout h2').first()).toHaveText(longTitle);
+    const player = page.locator('audio');
+    await expect(player).toHaveAttribute('src', `${base}${audioPath}`);
+    await expectViewportWidth();
+    const playerBox = await player.boundingBox();
+    assert.ok(playerBox && playerBox.x >= 0 && playerBox.x + playerBox.width <= 320,
+      'The audio player fits within the viewport');
     await expect(groups).toHaveCount(0);
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
