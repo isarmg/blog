@@ -34,16 +34,25 @@ site_media! {
 }
 
 pub(super) fn normalize_url(field: &mut Option<String>) -> Result<(), AppError> {
-    let Some(value) = field.as_deref() else {
+    let Some(raw) = field.as_deref() else {
         return Ok(());
     };
+    let value = validate_url(raw)?;
+    if value.is_empty() {
+        *field = None;
+    } else if value.len() != raw.len() {
+        *field = Some(value.to_owned());
+    }
+    Ok(())
+}
+
+fn validate_url(value: &str) -> Result<&str, AppError> {
     if value.chars().any(char::is_control) {
         return Err(invalid("媒体地址无效"));
     }
     let value = value.trim();
     if value.is_empty() {
-        *field = None;
-        return Ok(());
+        return Ok(value);
     }
     if value.len() > 2048 || value.contains('\\') || value.starts_with("//") {
         return Err(invalid("媒体地址无效"));
@@ -63,27 +72,30 @@ pub(super) fn normalize_url(field: &mut Option<String>) -> Result<(), AppError> 
     if !matches!(parsed.scheme(), "http" | "https") || !parsed.has_host() {
         return Err(invalid("媒体地址无效"));
     }
-    *field = Some(value.to_owned());
-    Ok(())
+    Ok(value)
 }
 
 pub(super) fn normalize_covers(field: &mut Option<String>) -> Result<(), AppError> {
-    let Some(value) = field.as_deref() else {
+    let Some(raw) = field.as_deref() else {
         return Ok(());
     };
-    let value = value.trim();
+    let value = raw.trim();
     if value.is_empty() {
         *field = None;
         return Ok(());
     }
-    let urls = if value.starts_with('[') {
-        serde_json::from_str::<Vec<String>>(value).map_err(AppError::MediaCovers)?
+    if value.starts_with('[') {
+        let urls = serde_json::from_str::<Vec<String>>(value).map_err(AppError::MediaCovers)?;
+        for url in &urls {
+            validate_url(url)?;
+        }
     } else {
-        value.lines().map(str::to_owned).collect()
-    };
-    for url in urls {
-        normalize_url(&mut Some(url))?;
+        for url in value.lines() {
+            validate_url(url)?;
+        }
     }
-    *field = Some(value.to_owned());
+    if value.len() != raw.len() {
+        *field = Some(value.to_owned());
+    }
     Ok(())
 }

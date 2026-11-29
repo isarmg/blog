@@ -651,7 +651,6 @@ async fn site_media_is_explicit_persistent_and_clearable_without_default_assets(
     site["web_name"] = "Configurable media".into();
     site["background_image"] = " https://images.example.test/home.jpg ".into();
     site["avatar"] = "/media/owner.png".into();
-    site["random_cover"] = "https://images.example.test/one.jpg\n/media/two.jpg".into();
     let mut expected_media = empty["media"].clone();
     for (index, key) in keys.into_iter().enumerate() {
         let url = if key == "toolbox_video" {
@@ -662,15 +661,24 @@ async fn site_media_is_explicit_persistent_and_clearable_without_default_assets(
         site["media"][key] = format!(" {url} ").into();
         expected_media[key] = url.into();
     }
-    let response = admin(&app, &session, "PUT", "/api/v1/content/site", site).await;
-    assert_eq!(response.status(), StatusCode::OK);
-    let saved = body_json(response).await;
+    let text_covers = "https://images.example.test/one.jpg \r\n\r\n /media/two.jpg";
+    let json_covers = r#"[ "/media/\u006fne.jpg", " /media/two.jpg " ]"#;
+    for covers in [text_covers, json_covers] {
+        site["random_cover"] = format!("\u{3000}{covers}\t").into();
+        let response = admin(&app, &session, "PUT", "/api/v1/content/site", site).await;
+        assert_eq!(response.status(), StatusCode::OK);
+        site = body_json(response).await;
+        assert_eq!(site["random_cover"], covers);
+        let public_site = public(&app, "/api/v1/site").await;
+        assert_eq!(public_site["media"], site["media"]);
+        assert_eq!(public_site["random_cover"], covers);
+    }
+    let saved = site;
     assert_eq!(
         saved["background_image"],
         "https://images.example.test/home.jpg"
     );
     assert_eq!(saved["media"], expected_media);
-    assert_eq!(public(&app, "/api/v1/site").await["media"], saved["media"]);
     let (persisted, status): (String, i64) = sqlx::query_as("SELECT media,status FROM web_info")
         .fetch_one(&pool)
         .await
