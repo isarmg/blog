@@ -76,6 +76,7 @@ impl FamilyInput {
 fn valid_image(value: Option<&str>) -> bool {
     value.is_none_or(|v| {
         v.len() <= 2048
+            && !v.chars().any(char::is_control)
             && (v.starts_with("https://") || v.starts_with("http://") || v.starts_with("/media/"))
     })
 }

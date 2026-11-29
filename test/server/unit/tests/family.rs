@@ -155,6 +155,49 @@ async fn family_is_admin_owned_and_other_authors_stay_isolated() {
 }
 
 #[tokio::test]
+async fn family_cover_addresses_reject_controls_without_mutating_profiles() {
+    const MANAGE: &str = "/api/v1/content/family";
+    let (_directory, app, pool) = setup().await;
+    let session = login(&app).await;
+
+    let mut input = details(true);
+    input["bg_cover"] = "/media/family\0.png".into();
+    let response = admin(&app, &session, "POST", MANAGE, input.clone()).await;
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(body_json(response).await["message"], "恋爱笔记内容无效");
+    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM family")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(count, 0);
+
+    let covers = [
+        ("bg_cover", "/media/family.png"),
+        ("man_cover", "http://images.example.test/first.png"),
+        ("woman_cover", "https://images.example.test/second.png"),
+    ];
+    for (field, address) in covers {
+        input[field] = address.into();
+    }
+    let response = admin(&app, &session, "POST", MANAGE, input.clone()).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let created = body_json(response).await;
+    for (field, address) in covers {
+        assert_eq!(created[field], address);
+    }
+
+    input["woman_cover"] = "https://images.example.test/family\n.png".into();
+    let id = created["id"].as_i64().unwrap();
+    let response = admin(&app, &session, "PUT", &format!("{MANAGE}/{id}"), input).await;
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(body_json(response).await["message"], "恋爱笔记内容无效");
+
+    let response = admin(&app, &session, "GET", MANAGE, serde_json::Value::Null).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(body_json(response).await, serde_json::json!([created]));
+}
+
+#[tokio::test]
 async fn concurrent_family_creation_only_creates_one_home() {
     let (_directory, app, pool) = setup().await;
     let session = login(&app).await;
