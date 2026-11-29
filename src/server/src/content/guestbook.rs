@@ -15,7 +15,15 @@ pub(super) struct TreeHole {
     image_path: Option<String>,
     create_time: Option<String>,
 }
-const TREE_HOLE_PAGE: &str = "SELECT t.id,t.user_id,u.username,t.avatar,t.message,t.image_path,t.create_time FROM tree_hole t LEFT JOIN user u ON u.id=t.user_id ORDER BY t.id DESC LIMIT ? OFFSET ?";
+
+macro_rules! tree_hole_query {
+    ($offset:literal) => {
+        concat!(
+            "SELECT t.id,t.user_id,u.username,t.avatar,t.message,t.image_path,t.create_time FROM tree_hole t LEFT JOIN user u ON u.id=t.user_id ORDER BY t.id DESC LIMIT ?",
+            $offset
+        )
+    };
+}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -29,9 +37,8 @@ pub(super) async fn tree_hole(
 ) -> ApiResult<Vec<TreeHole>> {
     const MAX_SIZE: i64 = 100;
     Ok(Json(
-        sqlx::query_as(TREE_HOLE_PAGE)
+        sqlx::query_as(tree_hole_query!(""))
             .bind(query.size.unwrap_or(MAX_SIZE).clamp(1, MAX_SIZE))
-            .bind(0_i64)
             .fetch_all(&state.pool)
             .await?,
     ))
@@ -69,7 +76,7 @@ pub(super) async fn content_tree_hole(
     let pagination = query.admin_bounds();
     let transaction = state.pool.begin().await?;
     let count = sqlx::query_scalar("SELECT COUNT(*) FROM tree_hole");
-    let rows = sqlx::query_as(TREE_HOLE_PAGE);
+    let rows = sqlx::query_as(tree_hole_query!(" OFFSET ?"));
     pagination.fetch(transaction, count, rows).await.map(Json)
 }
 pub(super) async fn delete_tree_hole(
