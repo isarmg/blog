@@ -1,10 +1,23 @@
 import assert from 'node:assert/strict';
 import { chromium, firefox, expect } from './dependencies.mjs';
 import { preview } from '../tools/assets/test-preview.mjs';
-import { article, mockApi, pageOf, summary, waitForApplication } from './browser-fixtures.mjs';
+import { article, fixtureImage, mockApi, pageOf, summary, waitForApplication } from './browser-fixtures.mjs';
 
 const server = await preview();
 const base = server.url.origin;
+
+async function verifyArticleCardCorners(card) {
+  await expect(card).toHaveAttribute('data-xcss-server-corner-state', 'clip');
+  const outline = card.locator(':scope > svg[data-xcss-server-corner-decoration="foreground"] > path');
+  await expect(outline).toHaveAttribute('d', /^M.+Z.*M.+Z$/s);
+  await expect(outline).toHaveCSS('fill-rule', 'evenodd');
+  assert.ok(await card.evaluate(async element => {
+    const url = getComputedStyle(element).borderImageSource.match(/^url\("(blob:.*)"\)$/)?.[1];
+    if (!url) return false;
+    const source = await (await fetch(url)).text();
+    return !new DOMParser().parseFromString(source, 'image/svg+xml').querySelector('parsererror, filter');
+  }), 'The clipped card surface contains no shadow that can leave a square corner seam');
+}
 
 async function verifyHomeSections(page) {
   const sources = [
@@ -13,7 +26,9 @@ async function verifyHomeSections(page) {
     { title: 'Travel stories', kind: 'category', sort_id: 1 },
     { title: 'Travel highlights', kind: 'category', sort_id: 1 },
   ].map((section, index) => ({ ...section, id: index + 1, priority: index, enabled: true }));
-  const articles = Array.from({ length: 7 }, (_, index) => ({ ...summary, id: index + 1 }));
+  const articles = Array.from({ length: 7 }, (_, index) => ({
+    ...summary, id: index + 1, article_cover: index === 1 ? fixtureImage : null,
+  }));
   const requests = [];
   let failure = null;
   const unavailable = route => route.fulfill({ status: 503, json: { code: 'service_unavailable', retryable: true } });
@@ -31,6 +46,10 @@ async function verifyHomeSections(page) {
   for (const { title } of sources) {
     await expect(page.getByRole('region', { name: title }).locator('.article-card')).toHaveCount(6);
   }
+  const cards = page.getByRole('region', { name: sources[0].title }).locator('.article-card');
+  await expect(cards.nth(1).locator('img')).toHaveAttribute('src', `${base}${fixtureImage}`);
+  await verifyArticleCardCorners(cards.first());
+  await verifyArticleCardCorners(cards.nth(1));
   const sidebar = page.locator('.aside-recommended a');
   await expect(sidebar).toHaveCount(5);
   assert.deepEqual(requests.sort(), ['?size=6', '?size=6&recommended=true', '?size=6&sort_id=1']);
@@ -52,6 +71,9 @@ async function verifyNavigationCorners(page) {
   await expect(header).toHaveAttribute('data-xcss-server-corner-state', 'paint');
   await expect(header).toHaveCSS('border-radius', '0px');
   await expect(decoration).toHaveCSS('backdrop-filter', 'blur(14px)');
+  const cardExtent = await page.locator('.aside-profile').evaluate(element =>
+    getComputedStyle(element).getPropertyValue('--xcss-server-corner-extent').trim());
+  await expect(header).toHaveCSS('--xcss-server-corner-extent', cardExtent);
   assert.ok(await header.evaluate(async element => {
     const url = getComputedStyle(element).borderImageSource.match(/^url\("(blob:.*)"\)$/)?.[1];
     if (!url) return false;
@@ -63,8 +85,14 @@ async function verifyNavigationCorners(page) {
   await toggle.click();
   const menu = page.getByRole('navigation', { name: 'Main navigation' });
   await expect(menu).toHaveAttribute('data-xcss-server-corner-state', 'clip');
-  await menu.getByRole('link', { name: 'Articles', exact: true }).click();
-  await expect(page).toHaveURL(/\/sort\?lang=en$/);
+  await expect(menu).toHaveCSS('--xcss-server-corner-extent', cardExtent);
+  await menu.getByRole('link', { name: 'Toolbox', exact: true }).click();
+  await expect(page).toHaveURL(/\/favorite\?lang=en$/);
+  const banner = page.locator('.favorite-banner');
+  await expect(banner).toBeVisible();
+  const bannerBox = await banner.boundingBox();
+  const headerBox = await header.boundingBox();
+  assert.ok(bannerBox.y >= headerBox.y + headerBox.height + 8, 'The Toolbox banner clears the taller navigation bar');
 }
 
 try {
@@ -90,6 +118,9 @@ try {
       await verifyNavigationCorners(page);
       assert.ok(modules.some(response => /\/assets\/PublicApp-/.test(response.url())));
       assert.ok(modules.every(response => !/\/assets\/AdminApp-/.test(response.url())));
+
+      await page.goto(`${base}/sort?lang=en`);
+      await verifyArticleCardCorners(page.locator('.original-list-card').first());
 
       await page.goto(`${base}/article/1?lang=en`);
       await waitForApplication(page);

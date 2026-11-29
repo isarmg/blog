@@ -5,6 +5,7 @@
   --public-muted: #435a64;
   --public-border: #c4d8de;
   --public-accent: #16665f;
+  --public-header-height: 64px;
   --haze-blue: #c5dff0;
   --haze-mint: #b9e1db;
   --haze-gold: #f7e6c7;
@@ -48,10 +49,14 @@
   background: transparent;
 }
 
+.public-site.original-public.page-favorite .public-main {
+  padding-top: calc(var(--public-header-height) + 2 * var(--haze-header-offset));
+}
+
 .public-site.original-public .public-header,
 .public-site.original-public .public-header:is(.entered, :hover) {
   /* Paint the glass contour while the mobile menu can open below it. */
-  --xcss-server-corner-extent: 18px;
+  --xcss-server-corner-extent: var(--xcss-server-corner-panel, 42px);
   inset: var(--haze-header-offset) var(--public-gutter) auto;
   width: auto;
   padding-inline: clamp(10px, 1.4vw, 22px);
@@ -79,7 +84,7 @@
 }
 
 .public-site.original-public .public-header :is(nav a, .public-header-controls button):is(:hover, [aria-current="page"]) {
-  --xcss-server-corner-extent: 12px;
+  --xcss-server-corner-extent: var(--xcss-server-corner-control, 27px);
   border-radius: var(--xcss-server-corner-extent);
   background: var(--haze-selected);
   color: var(--public-accent);
@@ -87,19 +92,25 @@
 
 @media (width > 1180px) {
   .public-site.original-public .public-header nav > a {
+    height: 44px;
     padding-inline: clamp(6px, 3vw - 29px, 12px);
   }
 }
 
 @media (max-width: 1180px) {
+  .public-site.original-public {
+    --public-header-height: 58px;
+  }
+
   .public-site.original-public .public-header > nav.open {
     --haze-menu-gap: 8px;
+    --xcss-server-corner-extent: var(--xcss-server-corner-panel, 42px);
     position: absolute;
     top: calc(100% + var(--haze-menu-gap));
     right: 0;
     width: min(360px, 100%);
     max-height: calc(100dvh - var(--public-header-height) - 2 * var(--haze-header-offset) - var(--haze-menu-gap));
-    border-radius: 16px;
+    border-radius: var(--xcss-server-corner-extent);
     background: var(--haze-nav);
     color: var(--public-ink);
     box-shadow: var(--haze-shadow);
@@ -162,8 +173,6 @@
   .announcement,
   .aside-search,
   .aside-recommended,
-  .article-card,
-  .original-list-card,
   .original-tag-panel,
   .favorite-link-card,
   .friend-site-info,
@@ -176,6 +185,14 @@
   background: var(--haze-panel);
   border-color: var(--haze-edge);
   box-shadow: var(--haze-shadow);
+}
+
+.public-site.original-public :is(.article-card, .original-list-card) {
+  --xcss-server-corner-foreground: 1;
+  background: var(--haze-panel);
+  border-color: var(--haze-edge);
+  /* A shadow on the masked card leaves a square seam outside each curve. */
+  box-shadow: none;
 }
 
 .public-site.original-public :is(.article-card-cover, .original-list-cover):not(:has(img)) {
