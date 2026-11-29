@@ -567,7 +567,7 @@ where
 #[derive(Clone)]
 struct RequestContextInstalled;
 
-async fn request_id_boundary<S>(mut request: Request, inner: S) -> Response
+pub(crate) async fn request_id_boundary<S>(mut request: Request, inner: S) -> Response
 where
     S: tower::Service<Request, Response = Response, Error = std::convert::Infallible>,
 {

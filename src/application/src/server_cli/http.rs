@@ -18,14 +18,7 @@ pub const JSON_BODY_TIMEOUT: Duration = Duration::from_secs(10);
 /// Apply the same bounded correlation and error policy as xcss's native
 /// transport. Install this outside product input/authentication middleware.
 pub async fn request_context_middleware(request: Request, next: Next) -> Response {
-    use tower::ServiceExt;
-    match crate::server_runtime::request_service(next)
-        .oneshot(request)
-        .await
-    {
-        Ok(response) => response,
-        Err(never) => match never {},
-    }
+    crate::server_runtime::request_id_boundary(request, next).await
 }
 
 fn json_data_reason(error: &dyn std::error::Error) -> &'static str {
