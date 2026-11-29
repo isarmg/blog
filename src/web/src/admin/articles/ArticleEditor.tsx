@@ -11,7 +11,7 @@ import { isArticle, isCategories, isEditorLabels, type Category } from "../../ap
 import { publicErrorMessage, request } from "../../api/client";
 import type { ArticleInput } from "../../api/admin-contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAdminApplication } from "@xcss/web/admin-shell";
 import {
   Button,
@@ -49,6 +49,8 @@ export function ArticleEditor({ id }: { id?: number }) {
   >([]);
   const [saving, setSaving] = useState(false);
   const [preview, setPreview] = useState(false);
+  const previewId = useId();
+  const previewGroup = useRef<HTMLDivElement>(null);
   const [contentVideo, setContentVideo] = useState("");
   const contentField = useRef<HTMLTextAreaElement | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -71,6 +73,11 @@ export function ArticleEditor({ id }: { id?: number }) {
     const timer = window.setTimeout(() => setPreviewDraft(article.article_content), 200);
     return () => window.clearTimeout(timer);
   }, [preview, article.article_content]);
+  useLayoutEffect(() => {
+    if (preview) {
+      previewGroup.current?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+    }
+  }, [preview]);
   const previewHtml = useMemo(() => preview ? renderMarkdown(previewDraft) : "", [preview, previewDraft]);
   const [loadedId, setLoadedId] = useState<number | null | undefined>(
     id ? null : undefined,
@@ -410,28 +417,37 @@ export function ArticleEditor({ id }: { id?: number }) {
                   }
                 />
               </FormField>
-              <div className="xcss-actions">
-                <Button
-                  type="button"
-                  onClick={() => {
-                    if (!preview) setPreviewDraft(article.article_content);
-                    setPreview(!preview);
-                  }}
-                >
-                  {preview
-                    ? t("收起预览", "Hide preview")
-                    : t("预览正文", "Preview content")}
-                </Button>
-                <FilePicker
-                  label={t("插入正文图片", "Insert content image")}
-                  accept={imageTypes}
-                  disabled={uploading || saving}
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    event.target.value = "";
-                    void upload(file, "image");
-                  }}
-                />
+              <div ref={previewGroup} className="editor-preview-group">
+                <div className="xcss-actions">
+                  <Button
+                    type="button"
+                    aria-expanded={preview}
+                    aria-controls={preview ? previewId : undefined}
+                    onClick={() => {
+                      if (!preview) setPreviewDraft(article.article_content);
+                      setPreview(!preview);
+                    }}
+                  >
+                    {preview
+                      ? t("收起预览", "Hide preview")
+                      : t("预览正文", "Preview content")}
+                  </Button>
+                  <FilePicker
+                    label={t("插入正文图片", "Insert content image")}
+                    accept={imageTypes}
+                    disabled={uploading || saving}
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      event.target.value = "";
+                      void upload(file, "image");
+                    }}
+                  />
+                </div>
+                {preview && (
+                  <section id={previewId} aria-label={t("正文预览", "Content preview")} className="xcss-content-panel editor-markdown-preview">
+                    <div className="article-markdown" dangerouslySetInnerHTML={{ __html: previewHtml }} />
+                  </section>
+                )}
               </div>
               <div className="form-grid">
                 <FormField label={t("正文视频地址", "Content video URL")}>
@@ -456,9 +472,6 @@ export function ArticleEditor({ id }: { id?: number }) {
                   }}
                 />
               </div>
-              {preview && <section className="xcss-content-panel editor-markdown-preview">
-                <div className="article-markdown" dangerouslySetInnerHTML={{ __html: previewHtml }} />
-              </section>}
               <div className="form-grid">
                 <FormField label={t("视频地址", "Video URL")}>
                   <TextField
