@@ -6,7 +6,7 @@ import {
 } from "../../api/contracts";
 import { DisplayError, publicErrorMessage, request } from "../../api/client";
 import { t } from "@xcss/web/admin-ui/i18n";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useAdminApplication } from "@xcss/web/admin-shell";
 import {
   Button,
@@ -31,6 +31,7 @@ export function HomeSectionsPage() {
     [categoryFailure, setCategoryFailure] = useState("");
   const [saving, setSaving] = useState(false);
   const savePending = useRef<AbortController | null>(null);
+  const movedButton = useRef<HTMLButtonElement | null>(null);
   const [version, setVersion] = useState(0),
     [categoryVersion, setCategoryVersion] = useState(0);
   useEffect(() => {
@@ -71,6 +72,13 @@ export function HomeSectionsPage() {
     },
     [],
   );
+  useLayoutEffect(() => {
+    const button = movedButton.current;
+    movedButton.current = null;
+    if (button?.matches(":focus-visible")) {
+      button.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+    }
+  }, [rows]);
   function change(index: number, patch: Partial<HomeSection>) {
     setRows(
       (current) =>
@@ -79,7 +87,9 @@ export function HomeSectionsPage() {
         ) || null,
     );
   }
-  function move(index: number, delta: number) {
+  function move(index: number, delta: number, button: HTMLButtonElement) {
+    if (button.getAttribute("aria-disabled") === "true") return;
+    movedButton.current = button.matches(":focus-visible") ? button : null;
     setRows((current) => {
       if (!current || index + delta < 0 || index + delta >= current.length)
         return current;
@@ -136,7 +146,7 @@ export function HomeSectionsPage() {
     }
   }
   return (
-    <section className="xcss-content-stack">
+    <section className="xcss-content-stack xocs-home-sections">
       <PageHeader>
         <div>
           <h1>{t("首页栏目", "Home sections")}</h1>
@@ -281,8 +291,9 @@ export function HomeSectionsPage() {
                         aria-label={t("上移栏目 {0}", "Move section {0} up", [
                           index + 1,
                         ])}
-                        disabled={index === 0}
-                        onClick={() => move(index, -1)}
+                        aria-disabled={index === 0}
+                        tabIndex={index === 0 ? -1 : undefined}
+                        onClick={(event) => move(index, -1, event.currentTarget)}
                       >
                         ↑
                       </Button>
@@ -290,8 +301,9 @@ export function HomeSectionsPage() {
                         aria-label={t("下移栏目 {0}", "Move section {0} down", [
                           index + 1,
                         ])}
-                        disabled={index === rows.length - 1}
-                        onClick={() => move(index, 1)}
+                        aria-disabled={index === rows.length - 1}
+                        tabIndex={index === rows.length - 1 ? -1 : undefined}
+                        onClick={(event) => move(index, 1, event.currentTarget)}
                       >
                         ↓
                       </Button>

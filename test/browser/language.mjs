@@ -69,6 +69,19 @@ try {
           await expect(options.last()).toHaveAccessibleName('中文分类');
           await category.press('Escape');
           await expect(category).toBeFocused();
+          if (home) {
+            await page.keyboard.press('Tab');
+            await page.keyboard.press('Tab');
+            await expect(page.getByRole('button', { name: 'Move section 2 up', exact: true })).toBeFocused();
+            await page.keyboard.press('Enter');
+            const moveUp = page.getByRole('button', { name: 'Move section 1 up', exact: true });
+            await expect(moveUp).toBeFocused();
+            await expect(moveUp).toBeDisabled();
+            await expect(moveUp).toHaveAttribute('tabindex', '-1');
+            await expect(moveUp).toBeInViewport({ ratio: 1 });
+            await page.keyboard.press('Enter');
+            await expect(page.getByRole('textbox', { name: 'Section 1 title', exact: true })).toHaveValue('New section');
+          }
           await expect(page.locator('.xcss-admin-shell .xcss-loading')).toHaveCount(0);
         }
         assert.equal(await page.getByRole('alert').count(), 0, `${path}: ${await page.getByRole('alert').allTextContents()}`);
