@@ -135,3 +135,58 @@ async fn comment_reads_preserve_sources_default_sizes_and_pagination_bounds() {
         assert_eq!(response.status(), StatusCode::NOT_FOUND, "{path}");
     }
 }
+
+#[tokio::test]
+async fn comment_deletion_preserves_floor_and_submission_receipts() {
+    let (_directory, app, pool) = setup().await;
+    let session = login(&app).await;
+    sqlx::raw_sql(
+        "INSERT INTO comment(id,source,type,parent_comment_id,floor_comment_id,comment_content) VALUES
+            (1,0,'message',0,NULL,'Root'),(2,0,'message',1,1,'Reply'),
+            (3,0,'message',2,1,'Nested reply'),(4,0,'message',NULL,NULL,'Legacy root'),
+            (5,0,'message',4,4,'Legacy reply'),(6,0,'message',999,999,'Orphan');
+         INSERT INTO comment_submission(request_id,request_hash,comment_id)
+            SELECT printf('00000000-0000-4000-8000-%012d',id),zeroblob(32),id FROM comment;",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let cases: [(i64, StatusCode, &[i64]); 4] = [
+        (2, StatusCode::OK, &[1, 3, 4, 5, 6]),
+        (1, StatusCode::OK, &[4, 5, 6]),
+        (4, StatusCode::OK, &[6]),
+        (999, StatusCode::NOT_FOUND, &[6]),
+    ];
+    for (id, expected, remaining) in cases {
+        let response = admin(
+            &app,
+            &session,
+            "DELETE",
+            &format!("/api/v1/content/comments/{id}"),
+            serde_json::Value::Null,
+        )
+        .await;
+        assert_eq!(response.status(), expected, "comment {id}");
+        if expected == StatusCode::OK {
+            assert_eq!(
+                body_json(response).await,
+                serde_json::json!({"deleted": true})
+            );
+        }
+        let comments: Vec<i64> = sqlx::query_scalar("SELECT id FROM comment ORDER BY id")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+        assert_eq!(comments, remaining, "comment {id}");
+        let receipts: Vec<Option<i64>> =
+            sqlx::query_scalar("SELECT comment_id FROM comment_submission ORDER BY request_id")
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+        let expected_receipts: Vec<_> = (1..=6)
+            .map(|id| remaining.contains(&id).then_some(id))
+            .collect();
+        assert_eq!(receipts, expected_receipts, "comment {id}");
+    }
+}

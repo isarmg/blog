@@ -379,29 +379,17 @@ pub(super) async fn delete_comment(
     axum::Extension(identity): axum::Extension<AuthenticatedIdentity>,
     Path(id): Path<i64>,
 ) -> ApiResult<DeletionReceipt> {
-    let mut transaction = crate::content::begin_mutation(&state.pool, &identity).await?;
-    let root: Option<Option<i64>> =
-        sqlx::query_scalar("SELECT parent_comment_id FROM comment WHERE id=?")
-            .bind(id)
-            .fetch_optional(&mut *transaction)
-            .await?;
-    let Some(parent) = root else {
-        return Err(absent());
-    };
-    if parent.unwrap_or(0) == 0 {
-        sqlx::query("DELETE FROM comment WHERE id=? OR floor_comment_id=?")
-            .bind(id)
-            .bind(id)
-            .execute(&mut *transaction)
-            .await?;
-    } else {
-        sqlx::query("DELETE FROM comment WHERE id=?")
-            .bind(id)
-            .execute(&mut *transaction)
-            .await?;
-    }
-    transaction.commit().await?;
-    Ok(Json(DeletionReceipt::CONFIRMED))
+    let transaction = crate::content::begin_mutation(&state.pool, &identity).await?;
+    let deletion = sqlx::query(
+        "DELETE FROM comment WHERE id IN (
+            SELECT ?1
+            UNION ALL
+            SELECT reply.id FROM comment root JOIN comment reply ON reply.floor_comment_id=root.id
+            WHERE root.id=?1 AND (root.parent_comment_id IS NULL OR root.parent_comment_id=0)
+         )",
+    )
+    .bind(id);
+    super::finish_delete(transaction, deletion).await
 }
 
 pub(super) fn public_routes() -> Router<AppState> {
