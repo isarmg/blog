@@ -227,8 +227,11 @@ async function verifyReturnToTop(page, destination) {
 
 async function verifyGuestbookReply(page) {
   await page.setViewportSize({ width: 320, height: 640 });
+  const username = 'InternationalIndependentSoundDesignCollective';
   const comments = Array.from({ length: 8 }, (_, index) => ({
-    id: index + 1, user_id: null, username: `Guest ${index + 1}`, avatar: null,
+    id: index + 1, user_id: index === 0 ? 1 : null,
+    username: index === 0 ? username : `Guest ${index + 1}`,
+    avatar: index === 0 ? fixtureImage : null,
     comment_content: `Public comment ${index + 1}`, create_time: null, parent_username: null, reply_count: 0,
   }));
   await page.route('**/api/v1/message-comments?*', route =>
@@ -240,7 +243,16 @@ async function verifyGuestbookReply(page) {
   });
   await page.goto(`${base}/message?lang=en`);
   const editor = page.getByRole('textbox', { name: 'Write your thoughts', exact: true });
-  const reply = page.locator('.public-comment').first().getByRole('button', { name: 'Reply', exact: true });
+  const comment = page.locator('.public-comment').first();
+  const author = comment.locator('.public-comment-head strong');
+  await expect(author).toHaveText(username);
+  assert.ok(await author.evaluate(node => {
+    const head = node.closest('.public-comment-head').getBoundingClientRect();
+    const text = document.createRange();
+    text.selectNodeContents(node);
+    return [...text.getClientRects()].every(line => line.left >= head.left && line.right <= head.right + 1);
+  }), 'The long username stays inside the comment header');
+  const reply = comment.getByRole('button', { name: 'Reply', exact: true });
   await editor.fill('A draft to keep');
   await reply.scrollIntoViewIfNeeded();
   await reply.focus();
@@ -248,7 +260,14 @@ async function verifyGuestbookReply(page) {
   await reply.press('Enter');
   await expect(editor).toBeFocused();
   await expect(editor).toBeInViewport();
-  const cancel = page.getByRole('button', { name: 'Reply to Guest 1 · Cancel', exact: true });
+  const cancel = page.getByRole('button', { name: `Reply to ${username} · Cancel`, exact: true });
+  const form = await page.locator('.comment-form').boundingBox();
+  for (const control of [editor, cancel]) {
+    const box = await control.boundingBox();
+    assert.ok(box && box.x >= form.x && box.x + box.width <= form.x + form.width + 1,
+      'The reply controls stay within the editor form');
+  }
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   await cancel.press('Enter');
   await expect(cancel).toHaveCount(0);
   await expect(editor).toBeFocused();

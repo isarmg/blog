@@ -132,9 +132,9 @@
 .original-public .search-form input { min-height: 48px; background: var(--public-surface); color: var(--public-ink); border-color: var(--public-border); }
 .original-public :is(.search-form button, .pager button, .travel-more, .comment-form > button[type=submit]) { min-height: 44px; padding: 10px 20px; background: var(--public-accent); color: var(--public-surface); }
 .original-public .pager { justify-content: center; gap: 12px 24px; }
-.original-public .toolbox-pager[data-has-pages=false]:not(:focus-within) { display: none; }
-.original-public .toolbox-pager button { scroll-margin-block: 8px; }
-.original-public .toolbox-pager button[aria-disabled=true] { opacity: .6; cursor: default; }
+.original-public .browse-pager[data-visible=false]:not(:focus-within) { display: none; }
+.original-public .browse-pager button { scroll-margin-block: 8px; }
+.original-public .browse-pager button[aria-disabled=true] { opacity: .6; cursor: default; }
 .original-public .travel-page { box-sizing: border-box; max-width: none; width: 100%; margin: 0; padding: 0; }
 .original-public .travel-banner { height: auto; min-height: 210px; }
 .original-public .travel-banner > div { padding: 32px; align-items: flex-start; text-align: left; }
@@ -264,6 +264,8 @@ html:has(.original-public .image-lightbox[open]) { overflow: hidden; scrollbar-g
 }
 .original-public .reading-article { max-width: none; width: 100%; padding: clamp(24px, 3vw, 56px); background: var(--public-surface); color: var(--public-ink); }
 .original-public .reading-article .article-markdown > :is(p, ul, ol, blockquote) { max-width: 90ch; }
+.original-public .article-table-scroll { overflow-x: auto; overflow-wrap: normal; }
+.original-public .article-table-scroll:focus-visible { outline: 3px solid var(--public-accent); outline-offset: 4px; }
 .original-public .reading-card a { color: var(--public-accent); }
 .original-public .article-end-info { color: var(--public-muted); }
 .original-public .article-end-info :is(a, button) { color: var(--public-accent); }
@@ -300,6 +302,7 @@ html:has(.original-public .image-lightbox[open]) { overflow: hidden; scrollbar-g
   color: var(--public-ink);
   --xcss-server-corner-extent: var(--xcss-server-corner-control, 27px);
 }
+.original-public .article-comments { overflow-wrap: anywhere; }
 .original-public .article-comments h3 { color: var(--public-ink); }
 .original-public .message-comment-wrap .article-comments { background: var(--public-surface); color: var(--public-ink); border-color: var(--public-border); }
 .original-public .public-comment-head strong { color: var(--public-ink); }

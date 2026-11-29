@@ -121,9 +121,12 @@ async function articleRecovery(browser) {
 
 async function readingLayout(browser) {
   const page = await browser.newPage({ locale: 'en', viewport: { width: 320, height: 750 }, reducedMotion: 'reduce' });
+  const columns = Array.from({ length: 8 }, (_, index) => `Station ${index + 1}`);
+  const table = [columns, columns.map(() => '---'), columns.map((_, index) => index === 7 ? 'Final reading' : '18 °C')]
+    .map(row => `| ${row.join(' | ')} |`).join('\n');
   const sections = Array.from({ length: 6 }, (_, index) =>
     `## Section ${index + 1}\n\n${'A paragraph for the reading view. '.repeat(45)}\n\n`).join('') +
-    'Use `build-config` when writing posts.';
+    'Use `build-config` when writing posts.\n\n[Station index](https://example.test/)\n\n' + table;
   let content = sections;
   await mockApi(page, { authenticated: false });
   await page.route('**/api/v1/articles/1', route => route.fulfill({ json: { ...article, article_content: content } }));
@@ -153,6 +156,14 @@ async function readingLayout(browser) {
         await expect(inlineCode).toHaveCSS('color', 'rgb(237, 244, 244)');
         await expect(inlineCode).toHaveAttribute('data-xcss-server-corner-state', 'paint');
         await expect.poll(() => paintedSurfaceColor(inlineCode).catch(() => null)).toBe('rgb(24, 38, 48)');
+        const tableScroll = reading.getByRole('region', { name: 'Article table', exact: true });
+        await expect(tableScroll.getByRole('table').getByRole('columnheader')).toHaveCount(columns.length);
+        await reading.getByRole('link', { name: 'Station index', exact: true }).press('Tab');
+        await expect(tableScroll).toBeFocused();
+        await expect(tableScroll).toHaveCSS('outline-style', 'solid');
+        await page.keyboard.press('ArrowRight');
+        await expect.poll(() => tableScroll.evaluate(node => node.scrollLeft)).toBeGreaterThan(0);
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
       }
       const desktop = width > 900;
       const nav = toc.locator('nav');
@@ -800,6 +811,51 @@ async function toolboxPager(browser) {
   } finally { await page.close(); }
 }
 
+async function articleBrowsePager(browser) {
+  const entries = Array.from({ length: 13 }, (_, index) => ({
+    ...summary, id: index + 1, article_title: `Story ${index + 1}`,
+  }));
+  for (const [path, name] of [['/search?lang=en&q=story', 'Search results'], ['/sort?lang=en', 'Article list']]) {
+    const page = await browser.newPage({ locale: 'en', viewport: { width: 320, height: 640 }, reducedMotion: 'reduce' });
+    try {
+      await mockApi(page, { authenticated: false });
+      const reads = [];
+      let respond;
+      await page.route('**/api/v1/articles?*', route => {
+        const result = pageOf(entries, new URL(route.request().url()));
+        reads.push(result.page);
+        if (result.page === 1) return route.fulfill({ json: result });
+        respond = fail => fail ? unavailable(route) : route.fulfill({ json: result });
+      });
+      await page.goto(`${base}${path}`);
+      const next = page.getByRole('button', { name: 'Next page', exact: true });
+      const retry = page.getByRole('button', { name: 'Try again', exact: true });
+      const results = page.getByRole('region', { name, exact: true });
+      await expect(next).toBeEnabled();
+      await next.press('Enter');
+      await expect.poll(() => Boolean(respond)).toBe(true);
+      await expect(next).toBeFocused();
+      await expect(next).toBeDisabled();
+      await expect(next).toBeInViewport({ ratio: 1 });
+      await page.keyboard.press('Enter');
+      await respond(true);
+      respond = null;
+
+      await expect(retry).toBeFocused();
+      await expect(retry).toBeInViewport({ ratio: 1 });
+      await retry.press('Enter');
+      await expect.poll(() => Boolean(respond)).toBe(true);
+      await expect(results).toBeFocused();
+      await respond(false);
+      const last = results.getByRole('link', { name: /Story 13/ });
+      await expect(last).toBeVisible();
+      await page.keyboard.press('Tab');
+      await expect(last).toBeFocused();
+      assert.deepEqual(reads, [1, 2, 2]);
+    } finally { await page.close(); }
+  }
+}
+
 async function renderedLanguage(browser) {
   const context = await browser.newContext({ locale: 'en', viewport: { width: 1280, height: 900 } });
   const errors = [];
@@ -1137,6 +1193,7 @@ try {
       await lovePhotoRecovery(browser);
       await toolboxGroups(browser);
       await toolboxPager(browser);
+      await articleBrowsePager(browser);
       await renderedLanguage(browser);
       await correctedPage(browser);
       await journalMetadata(browser);

@@ -1,7 +1,8 @@
 import { mediaBackground, safeMediaUrl } from "../../shared/site-media";
 import { isLinkPage, type Link } from "../../api/contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { BrowseError, BrowsePager, useBrowseFocus } from "../BrowsePager";
 import { PublicChrome, useSiteInfo } from "../PublicChrome";
 import { languageHref } from "../../shared/language";
 import {
@@ -34,24 +35,10 @@ export function ToolboxPage() {
   );
   const result = data.value,
     items = result?.items ?? [];
-  const resultsRegion = useRef<HTMLElement>(null);
-  const pager = useRef<HTMLElement>(null);
-  const retryButton = useRef<HTMLButtonElement>(null);
+  const { resultsRef, pagerRef, retryProps } = useBrowseFocus(data);
   const hasPages = page > 1 || Boolean(result && result.total > result.size);
-  const previousDisabled = data.busy || page <= 1;
-  const nextDisabled = !result || page * result.size >= result.total;
   const site = useSiteInfo();
   useCorrectedPage(result, page, navigate);
-  useLayoutEffect(() => {
-    const active = document.activeElement;
-    if (!active?.matches(":focus-visible")) return;
-    const pagerHasFocus = pager.current?.contains(active);
-    if (data.error && (pagerHasFocus || active === resultsRegion.current)) {
-      retryButton.current?.focus();
-    } else if (pagerHasFocus) {
-      active.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
-    }
-  }, [result, data.error]);
   function selectTab(next: ToolboxTab) {
     if (next !== tab) navigate({ tab: next, page: null });
   }
@@ -118,28 +105,12 @@ export function ToolboxPage() {
           </div>
         </section>
         <section
-          ref={resultsRegion}
+          ref={resultsRef}
           className="favorite-groups"
           tabIndex={-1}
           aria-label={t("百宝箱内容", "Toolbox results")}
         >
-          {data.error && (
-            <p role="alert">
-              {data.error}{" "}
-              <button
-                ref={retryButton}
-                type="button"
-                onClick={(event) => {
-                  if (event.currentTarget.matches(":focus-visible")) {
-                    resultsRegion.current?.focus({ preventScroll: true });
-                  }
-                  data.retry();
-                }}
-              >
-                {t("重试", "Try again")}
-              </button>
-            </p>
-          )}
+          <BrowseError error={data.error} {...retryProps} />
           {data.busy && <p role="status">{t("正在加载…", "Loading…")}</p>}
           {tab === "friends" && (
             <div className="friend-page">
@@ -205,38 +176,16 @@ export function ToolboxPage() {
               )}
             </>
           )}
-          <nav
-            ref={pager}
-            className="pager toolbox-pager"
-            data-has-pages={hasPages}
-            aria-label={t("百宝箱分页", "Toolbox pages")}
+          <BrowsePager
+            ref={pagerRef}
+            data={data}
+            page={page}
+            visible={hasPages}
+            label={t("百宝箱分页", "Toolbox pages")}
+            onPageChange={setPage}
           >
-            <button
-              type="button"
-              aria-disabled={previousDisabled}
-              tabIndex={previousDisabled ? -1 : undefined}
-              onClick={() => {
-                if (!previousDisabled) setPage(page - 1);
-              }}
-            >
-              {t("上一页", "Previous page")}
-            </button>
-            <span>
-              {result
-                ? t("第 {0} 页 · 共 {1} 条", "Page {0} · {1} links", [page, result.total])
-                : t("第 {0} 页", "Page {0}", [page])}
-            </span>
-            <button
-              type="button"
-              aria-disabled={nextDisabled}
-              tabIndex={nextDisabled ? -1 : undefined}
-              onClick={() => {
-                if (!nextDisabled) setPage(page + 1);
-              }}
-            >
-              {t("下一页", "Next page")}
-            </button>
-          </nav>
+            {result && t("第 {0} 页 · 共 {1} 条", "Page {0} · {1} links", [page, result.total])}
+          </BrowsePager>
         </section>
       </div>
     </PublicChrome>

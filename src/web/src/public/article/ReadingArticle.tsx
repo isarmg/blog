@@ -44,6 +44,15 @@ export function ReadingArticle({ article }: { article: Article }) {
       button.textContent = t("复制代码", "Copy code");
       pre.prepend(button);
     });
+    holder.content.querySelectorAll("table").forEach((table) => {
+      const scroll = document.createElement("div");
+      scroll.className = "article-table-scroll";
+      scroll.tabIndex = 0;
+      scroll.setAttribute("role", "region");
+      scroll.setAttribute("aria-label", t("文章表格", "Article table"));
+      table.before(scroll);
+      scroll.append(table);
+    });
     holder.content.querySelectorAll("img").forEach((img) => {
       img.setAttribute("loading", "lazy");
       img.setAttribute("decoding", "async");

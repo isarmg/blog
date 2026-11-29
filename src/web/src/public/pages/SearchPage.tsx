@@ -3,6 +3,7 @@ import { isArticlePage } from "../../api/contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { ArticleCard } from "../ArticleCard";
 import { ArticleCardCover } from "../ArticleCardCover";
+import { BrowseError, BrowsePager, useBrowseFocus } from "../BrowsePager";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { PublicChrome } from "../PublicChrome";
 import { languageHref } from "../../shared/language";
@@ -41,8 +42,8 @@ export function SearchPage() {
     isArticlePage,
     t("搜索失败", "Search failed"),
   );
-  const result = data.value,
-    error = data.error;
+  const result = data.value;
+  const { resultsRef, pagerRef, retryProps } = useBrowseFocus(data);
   const matchTerm = result?.items.length ? term : "";
   const pattern = useMemo(
     () => matchTerm ? new RegExp(matchTerm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "giu") : null,
@@ -73,24 +74,22 @@ export function SearchPage() {
         />
         <button type="submit">{t("搜索", "Search")}</button>
       </form>
-      {error && (
-        <p role="alert">
-          {error}{" "}
-          <button type="button" onClick={data.retry}>
-            {t("重试", "Try again")}
-          </button>
-        </p>
-      )}
+      <BrowseError error={data.error} {...retryProps} />
       {data.busy && <p role="status">{t("正在搜索…", "Searching…")}</p>}
       {term && result && (
         <p className="original-search-count">
           “{term}
           {t("” 找到 ", "” found ")}
-          {result?.total ?? 0}
+          {result.total}
           {t(" 篇文章；标题匹配优先。", " articles; title matches come first.")}
         </p>
       )}
-      <div className="original-article-list">
+      <section
+        ref={resultsRef}
+        className="original-article-list"
+        tabIndex={-1}
+        aria-label={t("搜索结果", "Search results")}
+      >
         <h2>{t("🍃 发现", "🍃 Discover")}</h2>
         {(!term || result?.items.length === 0) && (
           <div className="public-empty-state search-empty-state">
@@ -146,21 +145,15 @@ export function SearchPage() {
             </div>
           </ArticleCard>
         ))}
-        {result && (
-          <div className="pager">
-            <button disabled={page <= 1} onClick={() => setPage(page - 1)}>
-              {t("上一页", "Previous page")}
-            </button>
-            <span>{t("第 {0} 页", "Page {0}", [page])}</span>
-            <button
-              disabled={page * 12 >= result.total}
-              onClick={() => setPage(page + 1)}
-            >
-              {t("下一页", "Next page")}
-            </button>
-          </div>
-        )}
-      </div>
+        <BrowsePager
+          ref={pagerRef}
+          data={data}
+          page={page}
+          visible={Boolean(result)}
+          label={t("搜索结果分页", "Search result pages")}
+          onPageChange={setPage}
+        />
+      </section>
     </PublicChrome>
   );
 }

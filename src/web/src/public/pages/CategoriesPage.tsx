@@ -8,6 +8,7 @@ import {
 import { t } from "@xcss/web/admin-ui/i18n";
 import { ArticleCard } from "../ArticleCard";
 import { ArticleCardCover } from "../ArticleCardCover";
+import { BrowseError, BrowsePager, useBrowseFocus } from "../BrowsePager";
 import { PublicChrome } from "../PublicChrome";
 import { languageHref } from "../../shared/language";
 import {
@@ -104,6 +105,7 @@ export function CategoriesPage() {
   const categories = categoryData.value || [],
     labels = labelData.value || [],
     articles = articleData.value;
+  const { resultsRef, pagerRef, retryProps } = useBrowseFocus(articleData);
   useCorrectedPage(articles, page, navigate);
   function choose(value: number) {
     navigate({
@@ -176,21 +178,18 @@ export function CategoriesPage() {
           ))}
         </div>
       )}
-      {[categoryData, labelData, articleData].map(
-        (data, index) =>
-          data.error && (
-            <p role="alert" key={index}>
-              {data.error}{" "}
-              <button type="button" onClick={data.retry}>
-                {t("重试", "Try again")}
-              </button>
-            </p>
-          ),
-      )}
+      <BrowseError error={categoryData.error} onRetry={categoryData.retry} />
+      <BrowseError error={labelData.error} onRetry={labelData.retry} />
+      <BrowseError error={articleData.error} {...retryProps} />
       {articleData.busy && (
         <p role="status">{t("正在加载文章…", "Loading articles…")}</p>
       )}
-      <div className="original-article-list">
+      <section
+        ref={resultsRef}
+        className="original-article-list"
+        tabIndex={-1}
+        aria-label={t("文章列表", "Article list")}
+      >
         <h2>{t("🍃 发现", "🍃 Discover")}</h2>
         {articles?.items.map((item) => (
           <ArticleListCard item={item} key={item.id} />
@@ -210,26 +209,17 @@ export function CategoriesPage() {
             <a href={languageHref("/")}>{t("回到首页", "Back to home")}</a>
           </div>
         )}
-        {articles && (articles.total > 0 || page > 1) && (
-          <div className="pager">
-            <button disabled={page <= 1} onClick={() => setPage(page - 1)}>
-              {t("上一页", "Previous page")}
-            </button>
-            <span>
-              {t("第 {0} 页 · 共 {1} 篇", "Page {0} · {1} articles", [
-                page,
-                articles.total,
-              ])}
-            </span>
-            <button
-              disabled={page * 12 >= articles.total}
-              onClick={() => setPage(page + 1)}
-            >
-              {t("下一页", "Next page")}
-            </button>
-          </div>
-        )}
-      </div>
+        <BrowsePager
+          ref={pagerRef}
+          data={articleData}
+          page={page}
+          visible={Boolean(articles && (articles.total > 0 || page > 1))}
+          label={t("文章分页", "Article pages")}
+          onPageChange={setPage}
+        >
+          {articles && t("第 {0} 页 · 共 {1} 篇", "Page {0} · {1} articles", [page, articles.total])}
+        </BrowsePager>
+      </section>
     </PublicChrome>
   );
 }
