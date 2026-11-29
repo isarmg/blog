@@ -329,10 +329,17 @@ pub(crate) fn is_token_shape(value: &str) -> bool {
     if value.len() != SESSION_TOKEN_ENCODED_BYTES {
         return false;
     }
-    let Ok(decoded) = URL_SAFE_NO_PAD.decode(value) else {
+    let mut decoded = [0; SESSION_TOKEN_BYTES];
+    if !matches!(
+        URL_SAFE_NO_PAD.decode_slice(value, &mut decoded),
+        Ok(SESSION_TOKEN_BYTES)
+    ) {
         return false;
-    };
-    decoded.len() == SESSION_TOKEN_BYTES && URL_SAFE_NO_PAD.encode(decoded) == value
+    }
+    let mut canonical = [0; SESSION_TOKEN_ENCODED_BYTES];
+    URL_SAFE_NO_PAD
+        .encode_slice(decoded, &mut canonical)
+        .is_ok_and(|written| &canonical[..written] == value.as_bytes())
 }
 
 /// Derive the stable CSRF token for one canonical session secret. The fixed
