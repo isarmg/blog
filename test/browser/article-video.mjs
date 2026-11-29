@@ -191,8 +191,9 @@ try {
       await expect.poll(() => Boolean(pending)).toBe(true);
       await expect(page.locator('form.editor-form').first().locator('button[type="submit"]')).toBeDisabled();
       await expect(page.getByRole('button', { name: names.mainUpload, exact: true })).toBeDisabled();
-      await body.press('ControlOrMeta+Home'); await body.pressSequentially('New draft 😀'); await body.press('Enter');
-      const concurrentDraft = await body.inputValue(), inlineUpload = uploads.at(-1).value;
+      const concurrentDraft = `New draft 😀\n${beforeUpload}`;
+      await body.fill(concurrentDraft);
+      const inlineUpload = uploads.at(-1).value;
       await releasePending(); mode = 'success';
       await expect.poll(() => body.inputValue()).toContain(inlineUpload.path);
       assert.ok((await body.inputValue()).startsWith('New draft 😀\n'), 'Upload preserves newer text before the saved cursor');
