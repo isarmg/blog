@@ -96,10 +96,10 @@ def open_directory(path, *, trusted=False):
                                     dir_fd=descriptor)
                 os.close(descriptor)
                 descriptor = following
-            info = os.fstat(descriptor)
-            if trusted and (info.st_uid != 0 or
-                            (info.st_mode & 0o022 and not info.st_mode & stat.S_ISVTX)):
-                raise ValueError('installation ancestors must be root owned and protected from other writers')
+            if trusted:
+                info = os.fstat(descriptor)
+                if info.st_uid != 0 or (info.st_mode & 0o022 and not info.st_mode & stat.S_ISVTX):
+                    raise ValueError('installation ancestors must be root owned and protected from other writers')
         return descriptor
     except BaseException:
         os.close(descriptor)
@@ -136,7 +136,7 @@ def read_regular(path, maximum=MAX_METADATA_BYTES, *, allow_hardlinks=False):
         if (identity(before) != identity(opened) or not stat.S_ISREG(opened.st_mode)
                 or (opened.st_nlink != 1 and not allow_hardlinks) or opened.st_size > maximum):
             raise ValueError('a stable single-link regular file is required')
-        with os.fdopen(os.dup(descriptor), 'rb') as stream:
+        with os.fdopen(descriptor, 'rb', closefd=False) as stream:
             value = stream.read(maximum + 1)
         if (len(value) > maximum or identity(os.fstat(descriptor)) != identity(opened)
                 or identity(path.lstat()) != identity(opened)):
