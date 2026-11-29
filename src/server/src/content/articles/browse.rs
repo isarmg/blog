@@ -139,10 +139,11 @@ fn article_page_sql(
                 ("article", String::new(), "0", DATE_ORDER)
             } else {
                 // Prefer a taxonomy index when available; global trigram searches start with FTS.
-                // Embedded NUL still uses the existing SQLite length/LIKE predicates.
-                let (table, hits) = if query.sort_id.is_none()
+                let (table, hits) = if search.contains('\0') {
+                    // FTS5 stops parsing a MATCH expression at NUL; keep the LIKE filter.
+                    ("article", "")
+                } else if query.sort_id.is_none()
                     && query.label_id.is_none()
-                    && !search.contains('\0')
                     && search.chars().nth(2).is_some()
                 {
                     (

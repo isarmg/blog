@@ -87,3 +87,40 @@ async fn public_search_treats_punctuation_as_literal_and_keeps_utf8_terms() {
         assert_eq!(page["items"][0]["id"], 1, "{term}");
     }
 }
+
+#[tokio::test]
+async fn public_search_with_embedded_nul_preserves_like_results_and_visibility() {
+    let (_dir, app, pool) = setup().await;
+    sqlx::raw_sql(
+        "INSERT INTO article(id,user_id,sort_id,label_id,article_title,article_content,view_status,password,create_time) VALUES
+         (1,1,1,1,'Title abc','Plain content',1,NULL,'2026-10-12 00:00:00'),
+         (2,1,1,1,'Body result','Body abc',1,NULL,'2026-10-12 00:00:00'),
+         (3,1,1,1,'Private abc','Plain content',0,NULL,'2026-10-12 00:00:00'),
+         (4,1,1,1,'Protected body','Body abc',0,'fixture','2026-10-12 00:00:00'),
+         (5,1,1,1,'Protected abc','Plain content',0,'fixture','2026-10-12 00:00:00')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query("INSERT INTO article(id,user_id,sort_id,label_id,article_title,article_content,create_time) VALUES(6,1,2,2,?,'Plain content','2026-10-12 00:00:00')")
+        .bind("Other category abc\0Stored suffix")
+        .execute(&pool)
+        .await
+        .unwrap();
+    for (filter, expected) in [
+        ("search=abc%00suffix", &[6, 5, 1, 2][..]),
+        ("search=abc%00suffix&sort_id=1&label_id=1", &[5, 1, 2][..]),
+    ] {
+        let page = articles(&app, filter).await;
+        assert_eq!(page["total"], expected.len());
+        let items = page["items"].as_array().unwrap();
+        let ids: Vec<_> = items
+            .iter()
+            .map(|item| item["id"].as_i64().unwrap())
+            .collect();
+        assert_eq!(ids, expected);
+        let protected = items.iter().find(|item| item["id"] == 5).unwrap();
+        assert!(protected["excerpt"].is_null());
+        assert!(protected["search_snippet"].is_null());
+    }
+}
