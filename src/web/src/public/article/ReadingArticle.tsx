@@ -19,7 +19,7 @@ export function ReadingArticle({ article, focusAfterUnlock = false }: { article:
   const [progress, setProgress] = useState(0);
   const [active, setActive] = useState("");
   const [copyrightOpen, setCopyrightOpen] = useState(false);
-  const [lightbox, setLightbox] = useState<string | null>(null);
+  const [lightbox, setLightbox] = useState<{ src: string; alt: string } | null>(null);
   const [copyStatus, setCopyStatus] = useState("");
   useLayoutEffect(() => {
     if (focusAfterUnlock) {
@@ -68,7 +68,7 @@ export function ReadingArticle({ article, focusAfterUnlock = false }: { article:
     holder.content.querySelectorAll("img").forEach((img) => {
       img.setAttribute("loading", "lazy");
       img.setAttribute("decoding", "async");
-      if (img.closest("a[href]")) return;
+      if (img.closest("a[href]") || !safeMediaUrl(img.getAttribute("src"), document.baseURI)) return;
       img.setAttribute("role", "button");
       img.setAttribute("tabindex", "0");
       img.setAttribute(
@@ -102,8 +102,10 @@ export function ReadingArticle({ article, focusAfterUnlock = false }: { article:
       return;
     }
     if (target instanceof HTMLImageElement && target.getAttribute("role") === "button") {
+      const src = safeMediaUrl(target.getAttribute("src"), document.baseURI);
+      if (!src) return;
       event.preventDefault();
-      setLightbox(safeMediaUrl(target.getAttribute("src")) ?? null);
+      setLightbox({ src, alt: target.alt });
     }
   }
   useEffect(() => {
@@ -291,7 +293,7 @@ export function ReadingArticle({ article, focusAfterUnlock = false }: { article:
             </p>
         </PublicDialog>
       )}
-      <ImageLightbox src={lightbox} onClose={() => setLightbox(null)} />
+      <ImageLightbox src={lightbox?.src ?? null} alt={lightbox?.alt} onClose={() => setLightbox(null)} />
     </>
   );
 }

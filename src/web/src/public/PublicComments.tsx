@@ -1,6 +1,6 @@
 import { formatUtcTime } from "../shared/utc-time";
 import { t } from "@xcss/web/admin-ui/i18n";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { publicErrorMessage, request, writeRejectionStatus } from "../api/client";
 import {
   type Page,
@@ -182,6 +182,7 @@ export function CommentThread({
   const submitting = useRef(false);
   const pendingRef = useRef(saved.submission);
   const editor = useRef<HTMLTextAreaElement>(null);
+  const restoreEditorAfterClear = useRef(false);
   const [loadedComments, setLoadedComments] = useState<{
     data: Page<PublicComment>;
     refresh: number;
@@ -196,6 +197,11 @@ export function CommentThread({
   const [refresh, setRefresh] = useState(0),
     [page, setPage] = useState(1),
     [busy, setBusy] = useState(false);
+  useLayoutEffect(() => {
+    if (!restoreEditorAfterClear.current) return;
+    restoreEditorAfterClear.current = false;
+    if (document.activeElement === document.body) editor.current?.focus();
+  }, [pending, storageFailure]);
   useEffect(() => {
     const controller = new AbortController();
     const filter = kind === "article" ? `&article_id=${articleId}` : "";
@@ -300,7 +306,9 @@ export function CommentThread({
       setBusy(false);
     }
   }
-  function abandon() {
+  function abandon(event: MouseEvent<HTMLButtonElement>) {
+    // Keyboard activation has no click count, even when the button already has focus.
+    const restoreEditor = event.detail === 0 && document.activeElement === event.currentTarget;
     if (
       busy ||
       !window.confirm(
@@ -317,6 +325,7 @@ export function CommentThread({
       setStorageFailure(true);
       return;
     }
+    restoreEditorAfterClear.current = restoreEditor;
     pendingRef.current = null;
     setPending(null);
     setDraft("");

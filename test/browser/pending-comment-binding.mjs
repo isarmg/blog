@@ -16,6 +16,8 @@ const cases = [
   { name: 'article target matches', page: '/article/1', endpoint: '/api/v1/comments', article: 1, payload: { ...submission, article_id: 1 }, valid: true },
   { name: 'message target matches', page: '/message', endpoint: '/api/v1/message-comments', article: 0, payload: submission, valid: true },
   { name: 'love target matches', page: '/love', endpoint: '/api/v1/love-comments', article: 0, payload: submission, valid: true },
+  { name: 'keyboard clears a valid receipt', page: '/article/1', endpoint: '/api/v1/comments', article: 1, payload: { ...submission, article_id: 1 }, valid: true, clear: true },
+  { name: 'keyboard clears unreadable storage', page: '/message', endpoint: '/api/v1/message-comments', article: 0, payload: { ...submission, article_id: 1 }, clear: true },
 ];
 const results = [];
 try {
@@ -23,7 +25,7 @@ try {
     const browser = await engine.launch();
     try {
       for (const scenario of cases) {
-        const page = await browser.newPage();
+        const page = await browser.newPage(scenario.clear ? { viewport: { width: 320, height: 480 }, reducedMotion: 'reduce' } : {});
         const requests = [], errors = [];
         page.on('pageerror', error => errors.push(error.message));
         try {
@@ -40,8 +42,35 @@ try {
           if (scenario.page === '/love') await page.locator('.love-tabs').getByRole('button', { name: /^Wishes/ }).click();
           const comments = page.locator('.article-comments');
           await expect(comments).toBeVisible();
-          if (scenario.valid) {
-            const confirm = comments.getByRole('button', { name: 'Confirm original submission', exact: true });
+          const confirm = comments.getByRole('button', { name: 'Confirm original submission', exact: true });
+          if (scenario.clear) {
+            const editor = comments.getByRole('textbox', { name: 'Write your thoughts', exact: true });
+            const clear = comments.getByRole('button', { name: 'Clear pending submission', exact: true });
+            await expect(editor).toBeDisabled();
+            if (scenario.valid) {
+              await confirm.focus();
+              await page.keyboard.press('Tab');
+            } else {
+              await clear.focus();
+            }
+            await expect(clear).toBeFocused();
+            page.once('dialog', dialog => dialog.dismiss());
+            await page.keyboard.press('Enter');
+            await expect(clear).toBeFocused();
+            await expect(editor).toBeDisabled();
+            assert.equal(await page.evaluate(key => sessionStorage.getItem(key), key), raw);
+
+            page.once('dialog', dialog => dialog.accept());
+            await page.keyboard.press('Enter');
+            await expect(clear).toHaveCount(0);
+            await expect(editor).toHaveValue('');
+            await expect(editor).toBeFocused();
+            await expect(editor).toBeInViewport({ ratio: 1 });
+            await page.keyboard.type('A new thought');
+            await expect(editor).toHaveValue('A new thought');
+            assert.equal(await page.evaluate(key => sessionStorage.getItem(key), key), null);
+            assert.deepEqual(requests, []);
+          } else if (scenario.valid) {
             await expect(confirm).toBeEnabled();
             await expect(comments.getByRole('textbox')).toHaveValue(scenario.payload.content);
             await confirm.click();
@@ -49,7 +78,6 @@ try {
             assert.deepEqual(requests, [scenario.payload]);
             assert.equal(await page.evaluate(key => sessionStorage.getItem(key), key), null);
           } else {
-            const confirm = comments.getByRole('button', { name: 'Confirm original submission', exact: true });
             if (await confirm.count()) {
               await confirm.click();
               await expect.poll(() => requests.length).toBe(1);

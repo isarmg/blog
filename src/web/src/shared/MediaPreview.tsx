@@ -81,7 +81,7 @@ export function PublicDialog({ className, label, onClose, children, closeOnSurfa
   );
 }
 
-export function ImageLightbox({ src, onClose }: { src: string | null; onClose: () => void }) {
+export function ImageLightbox({ src, alt, onClose }: { src: string | null; alt?: string; onClose: () => void }) {
   if (!src) return null;
   return (
     <PublicDialog className="image-lightbox" label={t("查看图片", "View image")} onClose={onClose} closeOnSurface>
@@ -93,7 +93,7 @@ export function ImageLightbox({ src, onClose }: { src: string | null; onClose: (
       >
         ×
       </button>
-      <img src={src} alt={t("放大的图片", "Enlarged image")} />
+      <img src={src} alt={alt || t("放大的图片", "Enlarged image")} />
     </PublicDialog>
   );
 }

@@ -14,12 +14,12 @@ export const siteMediaFields = [
 export type SiteMediaKey = (typeof siteMediaFields)[number][0];
 export type SiteMedia = Record<SiteMediaKey, string | null>;
 
-export function safeMediaUrl(value: string | null | undefined): string | undefined {
+export function safeMediaUrl(value: string | null | undefined, relativeTo?: string): string | undefined {
   const text = value?.trim();
   if (!text || /[\\\x00-\x1f\x7f]/.test(text) || text.startsWith('//')) return;
-  if (!text.startsWith('/') && !/^https?:\/\//i.test(text)) return;
+  if (!relativeTo && !text.startsWith('/') && !/^https?:\/\//i.test(text)) return;
   try {
-    const url = new URL(text, window.location.origin);
+    const url = new URL(text, relativeTo ?? window.location.origin);
     if (['http:', 'https:'].includes(url.protocol) && !url.username && !url.password) {
       return url.href;
     }

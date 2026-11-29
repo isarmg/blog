@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { chromium, firefox, expect } from './dependencies.mjs';
 import { preview } from '../tools/assets/test-preview.mjs';
-import { article, fixtureImage, mockApi, pageOf, site, summary, waitForApplication } from './browser-fixtures.mjs';
+import { article, fixtureImage, fixtureImageBytes, mockApi, pageOf, site, summary, waitForApplication } from './browser-fixtures.mjs';
 import { paintedSurfaceColor } from './painted-surface.mjs';
 
 const server = await preview();
@@ -712,6 +712,22 @@ async function initialPhotoCollection(browser) {
     await expect(heading).toHaveText(longClass);
     await expect(gallery).toHaveCount(12);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+
+    await page.evaluate(() => document.documentElement.style.setProperty('font-size', '32px', 'important'));
+    await expect(page.locator('html')).toHaveCSS('font-size', '32px');
+    const banner = page.locator('.travel-banner');
+    await expect(banner.getByRole('heading')).toHaveText(['Photo album', 'Every photo holds a memory']);
+    await expect(banner).toHaveAttribute('data-xcss-server-corner-state', 'clip');
+    await expect.poll(() => banner.evaluate(node => {
+      const bounds = node.getBoundingClientRect();
+      return [...node.querySelectorAll('h1, h2')].every(heading => {
+        const range = document.createRange();
+        range.selectNodeContents(heading);
+        const text = range.getBoundingClientRect();
+        return text.top >= bounds.top && text.bottom <= bounds.bottom
+          && text.left >= bounds.left && text.right <= bounds.right;
+      });
+    })).toBe(true);
   } finally {
     releaseClasses();
     await page.close();
@@ -1847,11 +1863,15 @@ async function publicModals(browser) {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await mockApi(page, { authenticated: false });
+  await page.route('**/article/relative-image.png', route =>
+    route.fulfill({ contentType: 'image/png', body: fixtureImageBytes }));
   await page.route('**/api/v1/articles/1', route => route.fulfill({ json: {
     ...article,
     article_content: [
       article.article_content,
       '![Modal illustration](/__test-media/image.png)',
+      '![Relative tide chart](./relative-image.png)',
+      `![Embedded spot](data:image/png;base64,${fixtureImageBytes.toString('base64')})`,
       '[![Linked illustration](/__test-media/image.png)](/sort)',
     ].join('\n\n'),
   } }));
@@ -1877,6 +1897,7 @@ async function publicModals(browser) {
     const lightbox = page.getByRole('dialog', { name: 'View image', exact: true });
     const closeImage = lightbox.getByRole('button', { name: 'Close image', exact: true });
     await modalFocus(page, lightbox, closeImage, closeImage);
+    await expect(lightbox.getByRole('img', { name: 'Modal illustration', exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(lightbox).toHaveCount(0);
     await expect(illustration).toBeFocused();
@@ -1886,9 +1907,26 @@ async function publicModals(browser) {
     await expect(lightbox).toHaveCount(0);
     await expect(illustration).toBeFocused();
 
-    const linkedIllustration = page.getByRole('link', { name: 'Linked illustration', exact: true }).locator('img');
-    await expect(linkedIllustration).not.toHaveAttribute('tabindex');
-    await linkedIllustration.click();
+    const relativeIllustration = page.getByRole('button', { name: 'View image: Relative tide chart', exact: true });
+    await relativeIllustration.scrollIntoViewIfNeeded();
+    await expect.poll(() => relativeIllustration.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+    await relativeIllustration.press('Space');
+    const enlarged = lightbox.getByRole('img', { name: 'Relative tide chart', exact: true });
+    await expect(enlarged).toHaveAttribute('src', `${base}/article/relative-image.png`);
+    await expect(closeImage).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(lightbox).toHaveCount(0);
+    await expect(relativeIllustration).toBeFocused();
+
+    const embedded = page.getByRole('img', { name: 'Embedded spot', exact: true });
+    await expect(embedded).toBeVisible();
+    await expect(embedded).not.toHaveAttribute('tabindex');
+    const linkedIllustration = page.getByRole('link', { name: 'Linked illustration', exact: true });
+    await page.keyboard.press('Tab');
+    await expect(linkedIllustration).toBeFocused();
+    const linkedImage = linkedIllustration.locator('img');
+    await expect(linkedImage).not.toHaveAttribute('tabindex');
+    await linkedImage.click();
     await expect(page).toHaveURL(`${base}/sort?lang=en`);
     await expect(lightbox).toHaveCount(0);
 
