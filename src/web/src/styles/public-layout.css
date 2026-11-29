@@ -96,7 +96,7 @@
   outline-offset: -3px;
 }
 .original-public .section-heading { margin-bottom: 20px; color: var(--public-ink); }
-.original-public .section-heading h2 { font-size: 1.2rem; }
+.original-public .section-heading h2 { font-size: 1.2rem; overflow-wrap: anywhere; }
 .original-public .section-heading > a { display: inline-flex; align-items: center; min-height: 44px; }
 .original-public .article-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 24px; }
 .original-public .article-card,
@@ -163,7 +163,7 @@
 }
 .original-public .travel-photo-body small { color: var(--public-muted); font-size: .85rem; }
 .original-public .travel-more { display: block; margin: 24px auto 0; border: 0; scroll-margin-block: 8px; }
-.original-public .travel-more[aria-disabled=true] { opacity: .6; cursor: default; }
+.original-public :is(.travel-more, .travel-content > .original-tag-panel button)[aria-disabled=true] { opacity: .6; cursor: default; }
 html:has(.original-public .image-lightbox[open]) { overflow: hidden; scrollbar-gutter: stable; }
 .original-public .image-lightbox[open] {
   display: grid;

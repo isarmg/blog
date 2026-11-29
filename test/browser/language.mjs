@@ -210,8 +210,15 @@ try {
       await page.getByRole('button', { name: 'Save sections', exact: true }).click();
       await expect(page.getByRole('alert')).toContainText('Enter a section title');
       await page.goto(base + '/?lang=en');
-      await page.getByRole('button', { name: 'Switch to dark mode', exact: true }).click();
+      await page.getByRole('button', { name: 'Switch to Chinese', exact: true }).focus();
+      await page.keyboard.press('Tab');
+      const theme = page.getByRole('button', { name: /^Switch to (dark|light) mode$/ });
+      await expect(theme).toBeFocused();
+      await expect(theme).toHaveCSS('outline-color', 'rgb(22, 102, 95)');
+      await page.keyboard.press('Enter');
       await expect(page.locator('.original-public')).toHaveClass(/theme-dark/);
+      await expect(theme).toBeFocused();
+      await expect(theme).toHaveCSS('outline-color', 'rgb(145, 221, 204)');
       await expect(page.getByRole('button', { name: 'Switch to light mode', exact: true })).toHaveAttribute('aria-pressed', 'true');
       await assertEnglish(page);
       await page.reload();

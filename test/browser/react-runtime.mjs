@@ -56,6 +56,8 @@ async function verifyHomeSections(page) {
   const longTitle = 'TheInternationalFieldRecordingAndSoundDesignArchive';
   const recommendations = articles.map((item, index) => index < 2
     ? { ...item, article_title: `${longTitle}${index + 1}` } : item);
+  const categoryName = 'InternationalIndependentFieldNotesAndSoundRecordings';
+  const labelName = 'IndependentSoundRecordingArchive';
   const requests = [];
   let failure = null;
   let heldCategory;
@@ -69,6 +71,12 @@ async function verifyHomeSections(page) {
   const siteUrl = '**/api/v1/site';
   const avatarSite = route => route.fulfill({ json: { ...site, web_name: `${avatarInitial} Archive` } });
   await page.route(siteUrl, avatarSite);
+  await page.route('**/api/v1/categories', route => route.fulfill({ json: [
+    { id: 1, sort_name: categoryName, sort_description: null, priority: 0, article_count: 1 },
+  ] }), { times: 1 });
+  await page.route('**/api/v1/labels', route => route.fulfill({ json: [
+    { id: 1, sort_id: 1, label_name: labelName, label_description: null, article_count: 1 },
+  ] }), { times: 1 });
   await page.route('**/api/v1/home-sections', route => failure === 'sections'
     ? unavailable(route) : route.fulfill({ json: sources }));
   await page.route('**/api/v1/articles?*', route => {
@@ -119,6 +127,25 @@ async function verifyHomeSections(page) {
       return box.left >= row.left && box.right <= row.right + 1 && box.bottom <= row.bottom + 1;
     });
   }))).toBe(true);
+  const taxonomyLinks = page.locator(':is(.aside-categories, .aside-labels) a');
+  await expect(taxonomyLinks).toHaveCount(2);
+  await expect(page.locator('.aside-categories strong')).toHaveText(categoryName);
+  await expect(page.locator('.aside-labels a')).toHaveText(labelName);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '125%';
+    return document.fonts.ready;
+  });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await expect.poll(() => taxonomyLinks.evaluateAll(links => links.every(link => {
+    const range = document.createRange();
+    range.selectNodeContents(link.querySelector('strong') ?? link);
+    const text = range.getBoundingClientRect();
+    const tile = link.getBoundingClientRect();
+    const panel = link.closest('section').getBoundingClientRect();
+    return tile.right <= panel.right + 1 && text.left >= tile.left && text.right <= tile.right + 1 && text.bottom <= tile.bottom + 1;
+  }))).toBe(true);
+  await page.evaluate(() => document.documentElement.style.removeProperty('font-size'));
   await page.setViewportSize(viewport);
 
   for (const [problem, message] of [

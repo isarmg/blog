@@ -428,6 +428,7 @@
 .original-public .aside-recommended a > span:last-child { overflow-wrap: anywhere; }
 .original-public .aside-labels>div{display:flex;flex-wrap:wrap;gap:8px}
 .original-public .aside-labels a{padding:5px 8px;background:#f1f3f5;color:#58606a;font-size:.77rem}
+.original-public :is(.aside-categories strong, .aside-labels a) { overflow-wrap: anywhere; }
 .original-public .aside-labels a:hover{background:#e2f6f2;color:#1d9990}
 .original-public .aside-latest>div{max-height:260px;overflow:hidden}
 .original-public .aside-latest p{overflow:hidden;margin:0;padding:7px 0;border-bottom:1px solid #f2f3f4;color:#666;font-size:.8rem;white-space:nowrap;text-overflow:ellipsis}

@@ -563,6 +563,52 @@ async function initialPhotoCollection(browser) {
   }
 }
 
+async function photoCategoryRetryFocus(browser) {
+  for (const classes of [[{ classify: 'Coast', count: 2 }], []]) {
+    const page = await browser.newPage({ locale: 'en', viewport: { width: 320, height: 568 }, reducedMotion: 'reduce' });
+    try {
+      let reads = 0, respond;
+      await mockApi(page, { authenticated: false });
+      await page.route('**/api/v1/links/classes?kind=lovePhoto', route => {
+        if (++reads === 1) return unavailable(route);
+        respond = fail => fail ? unavailable(route) : route.fulfill({ json: classes });
+      });
+      await page.goto(`${base}/travel?lang=en`);
+      const retry = page.getByRole('button', { name: /^Retry(?:ing)? categories/ });
+      const heading = page.locator('.travel-content > h2');
+      await expect(retry).toBeVisible();
+      await expect(heading).toHaveText('All photos');
+      await page.getByRole('button', { name: 'Open navigation', exact: true }).focus();
+      await page.keyboard.press('Tab');
+      await expect(retry).toBeFocused();
+
+      for (const fail of [true, false]) {
+        respond = null;
+        await page.keyboard.press('Enter');
+        await expect.poll(() => Boolean(respond)).toBe(true);
+        await expect(retry).toHaveText('Retrying categories…');
+        await expect(retry).toBeDisabled();
+        await expect(retry).toBeFocused();
+        await expect(retry).toBeInViewport({ ratio: 1 });
+        await expect(heading).toHaveText('All photos');
+        await page.keyboard.press('Enter');
+        await respond(fail);
+        if (fail) {
+          await expect(retry).toBeEnabled();
+          await expect(retry).toBeFocused();
+        }
+      }
+
+      await expect(retry).toHaveCount(0);
+      const destination = classes.length ? page.getByRole('button', { name: 'Coast 2', exact: true }) : heading;
+      if (classes.length) await expect(destination).toHaveAttribute('aria-pressed', 'true');
+      await expect(destination).toBeFocused();
+      await expect(destination).toBeInViewport({ ratio: 1 });
+      assert.equal(reads, 3, 'Pressing Enter again while waiting does not request categories again');
+    } finally { await page.close(); }
+  }
+}
+
 async function lovePhotoRecovery(browser) {
   const page = await browser.newPage({ locale: 'en', viewport: { width: 1280, height: 900 } });
   const album = 'GoldenHourAroundTheAlpineValleys';
@@ -1389,6 +1435,7 @@ try {
       await commentReplyRecovery(browser);
       await photoRecovery(browser);
       await initialPhotoCollection(browser);
+      await photoCategoryRetryFocus(browser);
       await lovePhotoRecovery(browser);
       await photoContinuationFocus(browser);
       await loveNotesRecovery(browser);

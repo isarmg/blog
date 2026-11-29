@@ -7,7 +7,7 @@ import {
 } from "../../api/contracts";
 import { request } from "../../api/client";
 import { t } from "@xcss/web/admin-ui/i18n";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ImageLightbox } from "../../shared/MediaPreview";
 import { PublicChrome } from "../PublicChrome";
 import { PhotoGrid, usePhotoPageFocus } from "../PhotoGallery";
@@ -20,18 +20,24 @@ export function PhotosPage() {
     [classesBusy, setClassesBusy] = useState(false),
     [classesAttempt, setClassesAttempt] = useState(0);
   const classesLoading = useRef(false);
+  const retryButton = useRef<HTMLButtonElement>(null);
+  const selectedCategory = useRef<HTMLButtonElement>(null);
+  const albumHeading = useRef<HTMLHeadingElement>(null);
+  const restoreRetryFocus = useRef(false);
   useEffect(() => {
     const controller = new AbortController();
     classesLoading.current = true;
     setClassesBusy(true);
-    setClassesError("");
     void request("/api/v1/links/classes?kind=lovePhoto", isLinkClasses, {
       signal: controller.signal,
     })
       .then((value) => {
         if (!controller.signal.aborted) {
+          const retry = retryButton.current;
+          restoreRetryFocus.current = retry === document.activeElement && Boolean(retry?.matches(":focus-visible"));
           setClasses(value);
           setSelected((current) => current || value[0]?.classify || "");
+          setClassesError("");
         }
       })
       .catch(() => {
@@ -50,6 +56,13 @@ export function PhotosPage() {
       });
     return () => controller.abort();
   }, [classesAttempt]);
+  useLayoutEffect(() => {
+    if (classesError || !restoreRetryFocus.current) return;
+    restoreRetryFocus.current = false;
+    if (document.activeElement === document.body) {
+      (selectedCategory.current ?? albumHeading.current)?.focus();
+    }
+  }, [classes, classesError, selected]);
   function retryClasses() {
     if (classesLoading.current) return;
     classesLoading.current = true;
@@ -73,16 +86,21 @@ export function PhotosPage() {
               <p role="alert">
                 {classesError}{" "}
                 <button
+                  ref={retryButton}
                   type="button"
-                  disabled={classesBusy}
+                  aria-disabled={classesBusy}
+                  tabIndex={classesBusy ? -1 : undefined}
                   onClick={retryClasses}
                 >
-                  {t("重试分类", "Retry categories")}
+                  {classesBusy ? t("正在重试分类…", "Retrying categories…") : t("重试分类", "Retry categories")}
                 </button>
               </p>
             )}
             {classes.length > 0 && (
               <button
+                ref={selected === "" ? selectedCategory : undefined}
+                type="button"
+                aria-pressed={selected === ""}
                 className={selected === "" ? "active" : ""}
                 onClick={() => setSelected("")}
               >
@@ -91,6 +109,9 @@ export function PhotosPage() {
             )}
             {classes.map((item) => (
               <button
+                ref={selected === item.classify ? selectedCategory : undefined}
+                type="button"
+                aria-pressed={selected === item.classify}
                 className={selected === item.classify ? "active" : ""}
                 onClick={() => setSelected(item.classify)}
                 key={item.classify}
@@ -99,7 +120,9 @@ export function PhotosPage() {
               </button>
             ))}
           </div>
-          {selected !== null && <h2>{selected || t("全部照片", "All photos")}</h2>}
+          {selected !== null && (
+            <h2 ref={albumHeading} tabIndex={-1}>{selected || t("全部照片", "All photos")}</h2>
+          )}
           <PhotoCollection
             key={selected ?? undefined}
             classify={selected}
