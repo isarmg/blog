@@ -3,29 +3,31 @@ import { imageTypes, uploadMedia, videoTypes } from "./upload-media";
 import {
   isCommentPage,
   isResourcePage,
-  isList,
-  isLabel,
   isSite,
   isStatistics,
   isDeleted,
-  isLink,
+  isAdminLink,
   isLinksPage,
   isTreePage,
   isNotesPage,
-  isNote,
-  isFamily,
+  isAdminFamily,
   isUploadedImage,
   isAdminLetter,
   type AdminLetter,
   type AdminSite,
-  type Note,
   type Resource,
-  type Label,
   type Statistics,
-  type Link,
-  type Family,
+  type AdminLink,
+  type AdminFamily,
 } from "./admin-contracts.ts";
-import { isCategories } from "./public-contracts.ts";
+import {
+  isCategories,
+  isEditorLabel,
+  isEditorLabels,
+  isNote,
+  type EditorLabel,
+  type Note,
+} from "./public-contracts.ts";
 import { formatUtcTime } from "./utc-time.ts";
 import { uploadFilename } from "./upload-filename.ts";
 import { publicErrorMessage } from "./api";
@@ -621,7 +623,7 @@ export function SitePage() {
 
 export function LabelsPage() {
   const { client, notify } = useAdminApplication();
-  const [labels, setLabels] = useState<Label[]>([]);
+  const [labels, setLabels] = useState<EditorLabel[]>([]);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [sortId, setSortId] = useState(0);
@@ -664,7 +666,7 @@ export function LabelsPage() {
   useEffect(() => {
     const controller = new AbortController();
     void client
-      .request("/api/v1/content/labels", isList, { signal: controller.signal })
+      .request("/api/v1/content/labels", isEditorLabels, { signal: controller.signal })
       .then((value) => {
         if (!controller.signal.aborted) {
           setLabels(value);
@@ -703,7 +705,7 @@ export function LabelsPage() {
       });
     return () => controller.abort();
   }, [client, categoryVersion]);
-  function edit(item: Label) {
+  function edit(item: EditorLabel) {
     if (savePending.current) return;
     editingId.current = item.id;
     setEditing(item.id);
@@ -734,7 +736,7 @@ export function LabelsPage() {
         editing
           ? `/api/v1/content/labels/${editing}`
           : "/api/v1/content/labels",
-        isLabel,
+        isEditorLabel,
         {
           method: editing ? "PUT" : "POST",
           signal: controller.signal,
@@ -1187,7 +1189,7 @@ export function LinksPage() {
   const [result, setResult] = useState<{
     client: typeof client;
     selection: typeof selection;
-    data: Page<Link> | null;
+    data: Page<AdminLink> | null;
     failure: string;
   } | null>(null);
   const { kind, status, page } = selection;
@@ -1210,7 +1212,7 @@ export function LinksPage() {
     void client
       .request(
         `/api/v1/content/links?${query}`,
-        (value): value is Page<Link> =>
+        (value): value is Page<AdminLink> =>
           isLinksPage(value) && value.page === page && value.size === 20,
         { signal: controller.signal },
       )
@@ -1236,7 +1238,7 @@ export function LinksPage() {
       });
     return () => controller.abort();
   }, [client, selection]);
-  function edit(item: Link) {
+  function edit(item: AdminLink) {
     setEditing(item.id);
     setForm({
       title: item.title || "",
@@ -1263,7 +1265,7 @@ export function LinksPage() {
     try {
       await client.request(
         editing ? `/api/v1/content/links/${editing}` : "/api/v1/content/links",
-        isLink,
+        isAdminLink,
         {
           method: editing ? "PUT" : "POST",
           body: JSON.stringify({
@@ -1307,7 +1309,7 @@ export function LinksPage() {
   }
   async function approve(id: number) {
     try {
-      await client.request(`/api/v1/content/links/${id}/status`, isLink, {
+      await client.request(`/api/v1/content/links/${id}/status`, isAdminLink, {
         method: "PUT",
         body: JSON.stringify({ active: true }),
       });
@@ -2282,7 +2284,7 @@ const emptyFamily = {
   family_info: "",
   status: true,
 };
-function familyForm(item: Family) {
+function familyForm(item: AdminFamily) {
   return {
     bg_cover: item.bg_cover || "",
     man_cover: item.man_cover || "",
@@ -2312,8 +2314,8 @@ export function FamilyPage() {
     void client
       .request(
         "/api/v1/content/family",
-        (value): value is Family[] =>
-          Array.isArray(value) && value.length <= 1 && value.every(isFamily),
+        (value): value is AdminFamily[] =>
+          Array.isArray(value) && value.length <= 1 && value.every(isAdminFamily),
         { signal: controller.signal },
       )
       .then((value) => {
@@ -2361,7 +2363,7 @@ export function FamilyPage() {
         editing
           ? `/api/v1/content/family/${editing}`
           : "/api/v1/content/family",
-        isFamily,
+        isAdminFamily,
         { method: editing ? "PUT" : "POST", body: JSON.stringify(payload) },
       );
       setEditing(home.id);

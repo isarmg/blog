@@ -8,7 +8,7 @@ import {
   isNotePage,
   type Family,
   type LinkClass,
-  type Note,
+  type PublicNote,
 } from "./public-contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useEffect, useRef, useState } from "react";
@@ -67,7 +67,7 @@ export function LovePage() {
   const [familyVersion, setFamilyVersion] = useState(0);
   const [tab, setTab] = useState<Tab>("photos");
   const [now, setNow] = useState(Date.now());
-  const [notes, setNotes] = useState<Page<Note> | null>(null);
+  const [notes, setNotes] = useState<Page<PublicNote> | null>(null);
   const [notePage, setNotePage] = useState(1);
   const [noteBusy, setNoteBusy] = useState(false);
   const [noteFailure, setNoteFailure] = useState("");

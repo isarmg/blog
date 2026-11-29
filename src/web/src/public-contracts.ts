@@ -16,15 +16,17 @@ export const isRecord = (value: unknown): value is Record<string, unknown> =>
 const isString = (value: unknown): value is string => typeof value === "string";
 const isNullableString = (value: unknown): value is string | null =>
   value === null || isString(value);
-const isInteger = (value: unknown): value is number =>
-  typeof value === "number" && Number.isSafeInteger(value);
-const isCount = (value: unknown): value is number =>
+export const isInteger = (value: unknown): value is number =>
+  Number.isSafeInteger(value);
+export const isCount = (value: unknown): value is number =>
   isInteger(value) && value >= 0;
-const isId = (value: unknown): value is number => isInteger(value) && value > 0;
-const isNullableId = (value: unknown): value is number | null =>
+export const isId = (value: unknown): value is number =>
+  isInteger(value) && value > 0;
+export const isNullableId = (value: unknown): value is number | null =>
   value === null || isId(value);
-const isFlag = (value: unknown): value is number => value === 0 || value === 1;
-const strings = (value: Record<string, unknown>, fields: string[]) =>
+export const isFlag = (value: unknown): value is 0 | 1 =>
+  value === 0 || value === 1;
+export const hasNullableStrings = (value: Record<string, unknown>, fields: readonly string[]) =>
   fields.every((field) => isNullableString(value[field]));
 
 export function arrayOf<T>(
@@ -54,7 +56,7 @@ function articleFields(value: Record<string, unknown>): boolean {
     isString(value.article_title) &&
     isCount(value.sort_id) &&
     isCount(value.label_id) &&
-    strings(value, [
+    hasNullableStrings(value, [
       "article_cover",
       "sort_name",
       "label_name",
@@ -70,7 +72,7 @@ function articleFields(value: Record<string, unknown>): boolean {
 export const isArticleSummary = (value: unknown): value is ArticleSummary =>
   isRecord(value) &&
   articleFields(value) &&
-  strings(value, ["excerpt", "search_snippet"]);
+  hasNullableStrings(value, ["excerpt", "search_snippet"]);
 export const isArticlePage = pageOf(isArticleSummary);
 export const isArticle = (value: unknown): value is Article =>
   isRecord(value) &&
@@ -79,7 +81,7 @@ export const isArticle = (value: unknown): value is Article =>
   isString(value.article_content) &&
   isFlag(value.comment_status) &&
   isFlag(value.password_required) &&
-  strings(value, ["video_url", "username", "tips", "update_time"]);
+  hasNullableStrings(value, ["video_url", "username", "tips", "update_time"]);
 export const isArticleAccess = (
   value: unknown,
 ): value is { password_required: number; tips: string | null } =>
@@ -94,38 +96,32 @@ export const isCategory = (value: unknown): value is Category =>
   (value.priority === null || isInteger(value.priority)) &&
   isCount(value.article_count);
 export const isCategories = arrayOf(isCategory);
-export const isPublicLabel = (value: unknown): value is PublicLabel =>
-  isRecord(value) &&
-  isId(value.id) &&
-  isId(value.sort_id) &&
-  isString(value.label_name) &&
-  isNullableString(value.label_description) &&
-  isCount(value.article_count);
-export const isPublicLabels = arrayOf(isPublicLabel);
 export type EditorLabel = {
   id: number;
   sort_id: number;
   label_name: string;
   label_description: string | null;
 };
-export const isEditorLabels = arrayOf(
-  (value: unknown): value is EditorLabel =>
-    isRecord(value) &&
-    isId(value.id) &&
-    isId(value.sort_id) &&
-    isString(value.label_name) &&
-    isNullableString(value.label_description),
-);
+export const isEditorLabel = (value: unknown): value is EditorLabel =>
+  isRecord(value) &&
+  isId(value.id) &&
+  isId(value.sort_id) &&
+  isString(value.label_name) &&
+  isNullableString(value.label_description);
+export const isEditorLabels = arrayOf(isEditorLabel);
+const isPublicLabel = (value: unknown): value is PublicLabel =>
+  isEditorLabel(value) && "article_count" in value && isCount(value.article_count);
+export const isPublicLabels = arrayOf(isPublicLabel);
 export const isSiteInfo = (value: unknown): value is SiteInfo =>
   isRecord(value) &&
-  strings(value, [
+  hasNullableStrings(value, [
     "web_name",
     "web_title",
     "notices",
     "background_image",
     "avatar",
     "random_cover",
-  ]) && isRecord(value.media) && strings(value.media, siteMediaFields.map(([key]) => key));
+  ]) && isRecord(value.media) && hasNullableStrings(value.media, siteMediaFields.map(([key]) => key));
 export const isSiteStats = (
   value: unknown,
 ): value is { article_count: number; view_count: number } =>
@@ -164,7 +160,7 @@ export const isPublicComment = (value: unknown): value is PublicComment =>
   isRecord(value) &&
   isId(value.id) &&
   isNullableId(value.user_id) &&
-  strings(value, ["username", "avatar", "create_time", "parent_username"]) &&
+  hasNullableStrings(value, ["username", "avatar", "create_time", "parent_username"]) &&
   isString(value.comment_content) &&
   isCount(value.reply_count);
 export const isPublicCommentPage = pageOf(isPublicComment, 50);
@@ -184,19 +180,17 @@ export type PublicLetter = {
   sender: string;
   content: string;
 };
+export const isLetter = (value: unknown): value is PublicLetter =>
+  isRecord(value) &&
+  isString(value.recipient) && isString(value.sender) && isString(value.content);
 export const isPublicLetter = (value: unknown): value is PublicLetter | null =>
-  value === null ||
-  (isRecord(value) &&
-    ["recipient", "sender", "content"].every(
-      (key) => typeof value[key] === "string",
-    ));
+  value === null || isLetter(value);
 export type Note = {
   id: number;
   user_id: number | null;
   username: string | null;
   content: string;
   image_path: string | null;
-  like_count: number;
   is_public: number;
   create_time: string | null;
 };
@@ -204,11 +198,15 @@ export const isNote = (value: unknown): value is Note =>
   isRecord(value) &&
   isId(value.id) &&
   isNullableId(value.user_id) &&
-  strings(value, ["username", "image_path", "create_time"]) &&
+  hasNullableStrings(value, ["username", "image_path", "create_time"]) &&
   isString(value.content) &&
-  isCount(value.like_count) &&
   isFlag(value.is_public);
-export const isNotePage = pageOf(isNote, 50);
+export type PublicNote = Note & { like_count: number };
+export const isNotePage = pageOf(
+  (value): value is PublicNote =>
+    isNote(value) && "like_count" in value && isCount(value.like_count),
+  50,
+);
 export type WallPost = {
   id: number;
   user_id: number | null;
@@ -222,7 +220,7 @@ export const isWallPost = (value: unknown): value is WallPost =>
   isRecord(value) &&
   isId(value.id) &&
   isNullableId(value.user_id) &&
-  strings(value, ["username", "avatar", "image_path", "create_time"]) &&
+  hasNullableStrings(value, ["username", "avatar", "image_path", "create_time"]) &&
   isString(value.message);
 export const isWallPosts = arrayOf(isWallPost);
 export type Link = {
@@ -238,7 +236,7 @@ export type Link = {
 export const isLink = (value: unknown): value is Link =>
   isRecord(value) &&
   isId(value.id) &&
-  strings(value, [
+  hasNullableStrings(value, [
     "title",
     "classify",
     "cover",
@@ -265,19 +263,18 @@ export type Family = {
   countdown_time: string | null;
   family_info: string | null;
 };
-export const isFamilies = arrayOf(
-  (value: unknown): value is Family =>
-    isRecord(value) &&
-    isId(value.id) &&
-    strings(value, [
-      "bg_cover",
-      "man_cover",
-      "woman_cover",
-      "man_name",
-      "woman_name",
-      "timing",
-      "countdown_title",
-      "countdown_time",
-      "family_info",
-    ]),
-);
+export const isFamily = (value: unknown): value is Family =>
+  isRecord(value) &&
+  isId(value.id) &&
+  hasNullableStrings(value, [
+    "bg_cover",
+    "man_cover",
+    "woman_cover",
+    "man_name",
+    "woman_name",
+    "timing",
+    "countdown_title",
+    "countdown_time",
+    "family_info",
+  ]);
+export const isFamilies = arrayOf(isFamily);
