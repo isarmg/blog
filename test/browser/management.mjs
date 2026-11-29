@@ -241,8 +241,21 @@ try {
         await expect(next).toBeFocused();
         await expect(next).toBeInViewport({ ratio: 1 });
       }
-      await page.getByRole('row').filter({ hasText: 'Update 1' }).getByRole('button', { name: 'Edit', exact: true }).click();
-      const content = page.getByLabel('Update content', { exact: true }); await content.fill('Edited oldest update');
+      await page.setViewportSize({ width: 320, height: 568 });
+      const editUpdate = updates.getByRole('row').filter({ hasText: 'Update 1' }).getByRole('button', { name: 'Edit', exact: true });
+      await updatesRegion.focus();
+      await page.keyboard.press('Tab');
+      await expect(editUpdate).toBeFocused();
+      await page.keyboard.press('Enter');
+      const updateForm = page.getByRole('form', { name: 'Article update form', exact: true });
+      const content = page.getByLabel('Update content', { exact: true });
+      await expect(updateForm).toBeFocused();
+      await expect(updateForm.getByRole('heading', { name: 'Edit update', exact: true })).toBeInViewport({ ratio: 1 });
+      await page.keyboard.press('Tab');
+      await expect(content).toBeFocused();
+      await expect(content).toHaveValue('Update 1');
+      await page.setViewportSize({ width: 320, height: 900 });
+      await content.fill('Edited oldest update');
       await page.getByLabel('Update time (UTC)', { exact: true }).fill('2026-10-12T06:07:08');
       failNewsPage = 5; await previous.click(); await expect(page.getByRole('alert').first()).toContainText('Unable to load article updates');
       await expect(previous).toBeEnabled();

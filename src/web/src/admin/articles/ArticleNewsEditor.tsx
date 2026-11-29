@@ -36,6 +36,8 @@ export function ArticleNewsEditor({ id }: { id: number }) {
     [failure, setFailure] = useState("");
   const [saving, setSaving] = useState(false);
   const [pendingCreation, setPendingCreation] = useState<UpdateCreation | null>(null);
+  const editorForm = useRef<HTMLFormElement>(null);
+  const editorHeading = useRef<HTMLHeadingElement>(null);
   const savePending = useRef<AbortController | null>(null);
   const ready = data !== null;
   function fieldDate(value: string | null) {
@@ -79,6 +81,8 @@ export function ArticleNewsEditor({ id }: { id: number }) {
     setContent(item.content);
     setDate(fieldDate(item.create_time));
     setFailure("");
+    editorForm.current?.focus({ preventScroll: true });
+    editorHeading.current?.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
   }
   async function publish(retry?: UpdateCreation) {
     if (savePending.current || (!retry && (!ready || pendingCreation))) return;
@@ -191,12 +195,18 @@ export function ArticleNewsEditor({ id }: { id: number }) {
           {t("进展提交结果尚未确认。请确认原提交。", "Your update submission is not yet confirmed. Confirm the original submission.")}
         </ErrorState>
       )}
-      <form className="editor-form" onSubmit={(event) => {
-        event.preventDefault();
-        void publish();
-      }}>
+      <form
+        ref={editorForm}
+        className="editor-form"
+        aria-label={t("文章进展表单", "Article update form")}
+        tabIndex={-1}
+        onSubmit={(event) => {
+          event.preventDefault();
+          void publish();
+        }}
+      >
         <fieldset className="xocs-fieldset" disabled={saving || !ready}>
-          <h3>
+          <h3 ref={editorHeading}>
             {editing
               ? t("编辑进展", "Edit update")
               : t("新增进展", "Add update")}
