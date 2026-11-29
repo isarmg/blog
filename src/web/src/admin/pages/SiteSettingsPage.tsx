@@ -63,6 +63,8 @@ export function SiteSettingsPage() {
   const { client, notify } = useAdminApplication();
   const [site, setSite] = useState<AdminSite | null>(null);
   const [failure, setFailure] = useState("");
+  const [invalidAuthorName, setInvalidAuthorName] = useState(false);
+  const authorInput = useRef<HTMLInputElement>(null);
   const [saving, setSaving] = useState(false);
   const [version, setVersion] = useState(0);
   const [uploading, setUploading] = useState(false);
@@ -93,12 +95,9 @@ export function SiteSettingsPage() {
     event.preventDefault();
     if (!site || savePending.current || uploadPending.current) return;
     if (!isTextLengthValid(site.author_name, 100)) {
-      setFailure(
-        t(
-          "站长显示名须为 1–100 个字符",
-          "The site owner display name must contain 1–100 characters",
-        ),
-      );
+      setFailure("");
+      setInvalidAuthorName(true);
+      authorInput.current?.focus();
       return;
     }
     const controller = new AbortController();
@@ -206,16 +205,31 @@ export function SiteSettingsPage() {
                     }
                   />
                 </FormField>
-                <FormField label={t("站长显示名", "Site owner display name")}>
-                  <TextField
-                    required
-                    maxLength={200}
-                    value={site.author_name}
-                    onChange={(event) =>
-                      change("author_name", event.target.value)
-                    }
-                  />
-                </FormField>
+                <div>
+                  <FormField label={t("站长显示名", "Site owner display name")}>
+                    <TextField
+                      ref={authorInput}
+                      required
+                      maxLength={200}
+                      value={site.author_name}
+                      aria-invalid={invalidAuthorName || undefined}
+                      aria-describedby={invalidAuthorName ? "xocs-site-author-error" : undefined}
+                      onChange={(event) => {
+                        const name = event.target.value;
+                        change("author_name", name);
+                        if (invalidAuthorName && isTextLengthValid(name, 100)) setInvalidAuthorName(false);
+                      }}
+                    />
+                  </FormField>
+                  {invalidAuthorName && (
+                    <p id="xocs-site-author-error" className="xcss-danger" role="alert">
+                      {t(
+                        "站长显示名须为 1–100 个字符",
+                        "The site owner display name must contain 1–100 characters",
+                      )}
+                    </p>
+                  )}
+                </div>
               </div>
               <p className="xocs-field-help">
                 {t(

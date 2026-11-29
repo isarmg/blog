@@ -110,20 +110,33 @@ try {
       await page.setViewportSize({ width: 1280, height: 900 });
       await expect.poll(() => articleTable.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
 
-      await page.setViewportSize({ width: 320, height: 640 });
+      await page.setViewportSize({ width: 320, height: 568 });
       await page.goto(`${base}/admin?lang=en#site`);
       const authorName = page.getByLabel('Site owner display name', { exact: true });
       const saveSettings = page.getByRole('button', { name: 'Save settings', exact: true });
+      const randomCovers = page.getByRole('textbox', { name: 'Random covers', exact: true });
+      const authorMessage = 'The site owner display name must contain 1–100 characters';
+      const authorError = page.getByRole('alert').filter({ hasText: authorMessage });
       for (const invalid of ['   ', '😀'.repeat(99) + 'ab']) {
         await authorName.fill(invalid);
-        await saveSettings.click();
-        await expect(page.getByRole('alert')).toContainText('must contain 1–100 characters');
+        await randomCovers.focus();
+        await page.keyboard.press('Tab');
+        await expect(saveSettings).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(authorName).toBeFocused();
+        await expect(authorName).toBeInViewport({ ratio: 1 });
+        await expect(authorError).toBeInViewport({ ratio: 1 });
+        await expect(authorName).toHaveAccessibleDescription(authorMessage);
+        await expect(authorName).toHaveAttribute('aria-invalid', 'true');
         await expect(authorName).toHaveValue(invalid);
         assert.equal(mutations.length, 0);
       }
+      await page.setViewportSize({ width: 320, height: 640 });
       const fullLengthName = '😀'.repeat(100);
       await authorName.fill(fullLengthName);
-      await page.getByRole('textbox', { name: 'Random covers', exact: true }).focus();
+      await expect(authorError).toHaveCount(0);
+      await expect(authorName).not.toHaveAttribute('aria-invalid', 'true');
+      await randomCovers.focus();
       await page.keyboard.press('Tab');
       await expect(saveSettings).toBeFocused();
       await page.keyboard.press('Enter');
