@@ -43,7 +43,7 @@ import {
   Table,
   TextField,
 } from "@xcss/web/admin-ui";
-import type { Category, Page, SiteInfo } from "./api";
+import type { Category, Page } from "./api";
 import { ImageLightbox, safeImageUrl } from "./MediaPreview";
 import { adminGroups } from "./AdminLayout";
 import { FilePicker } from "./FilePicker.tsx";

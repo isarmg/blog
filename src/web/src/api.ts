@@ -1,7 +1,7 @@
 import type { SiteMedia } from "./site-media";
 import { t } from "@xcss/web/admin-ui/i18n";
-import type { ErrorEnvelope } from "@xcss/web/contracts";
 import { isApiClientError, requestJson } from "@xcss/web/http-client";
+
 export type ArticleSummary = {
   id: number;
   article_title: string;
@@ -19,32 +19,11 @@ export type ArticleSummary = {
   excerpt: string | null;
   search_snippet: string | null;
 };
-export class ApiError extends Error {
-  readonly status: number;
-  readonly envelope: ErrorEnvelope | null;
-  constructor(status: number, envelope: ErrorEnvelope | null) {
-    super(publicErrorMessage({ status }));
-    this.name = "ApiError";
-    this.status = status;
-    this.envelope = envelope;
-  }
-}
-
-/** A successful HTTP response did not prove the requested operation's result. */
-export class ApiContractError extends Error {
-  readonly status: number;
-  readonly reason: "invalid_json" | "invalid_response";
-  constructor(status: number, reason: "invalid_json" | "invalid_response") {
-    super(
-      t(
-        "服务器响应格式无效，无法确认操作结果。",
-        "The server response was invalid. The operation result could not be confirmed.",
-      ),
-    );
-    this.name = "ApiContractError";
-    this.status = status;
-    this.reason = reason;
-  }
+function invalidResponseMessage() {
+  return t(
+    "服务器响应格式无效，无法确认操作结果。",
+    "The server response was invalid. The operation result could not be confirmed.",
+  );
 }
 
 /** Only locally authored validation text may be shown verbatim. */
@@ -53,12 +32,10 @@ export function publicErrorMessage(
   error: unknown,
   fallback = t("请求失败，请重试。", "Request failed. Please retry."),
 ): string {
-  if (error instanceof DisplayError || error instanceof ApiContractError)
-    return error.message;
-  const status =
-    error && typeof error === "object" && "status" in error
-      ? error.status
-      : undefined;
+  if (error instanceof DisplayError) return error.message;
+  if (!isApiClientError(error)) return fallback;
+  const { status } = error;
+  if (status >= 200 && status < 300) return invalidResponseMessage();
   if (status === 400)
     return t("请检查输入内容后重试。", "Check the input and try again.");
   if (status === 401)
@@ -91,7 +68,7 @@ export function publicErrorMessage(
       "请求过于频繁，请稍后重试。",
       "Too many requests. Please try again later.",
     );
-  if (typeof status === "number" && status >= 500)
+  if (status >= 500)
     return t(
       "服务暂时不可用，请稍后重试。",
       "The service is temporarily unavailable. Please try again later.",
@@ -104,8 +81,6 @@ export type Article = Omit<ArticleSummary, "excerpt" | "search_snippet"> & {
   article_content: string;
   video_url: string | null;
   username: string | null;
-  sort_name: string | null;
-  label_name: string | null;
   comment_status: number;
   password_required: number;
   tips: string | null;
@@ -178,31 +153,17 @@ export const fetchJsonResponse: typeof fetch = async (input, options) => {
 export async function request<T>(
   path: string,
   validate: ResponseValidator<T>,
-  options: RequestInit = {},
-  csrf?: string,
+  { signal, ...init }: RequestInit = {},
 ): Promise<T> {
-  if (typeof validate !== "function")
-    throw new TypeError("A response validator is required.");
-  const headers = new Headers(options.headers);
-  if (options.body !== undefined && !headers.has("Content-Type"))
+  const headers = new Headers(init.headers);
+  if (init.body !== undefined && !headers.has("Content-Type"))
     headers.set("Content-Type", "application/json");
-  const { signal, ...init } = options;
-  let data: unknown;
-  try {
-    data = await requestJson(path, {
-      ...init,
-      headers,
-      signal: signal ?? undefined,
-      csrfToken: csrf,
-      fetchImpl: fetchJsonResponse,
-    });
-  } catch (error) {
-    if (!isApiClientError(error) || error.status === 0) throw error;
-    if (error.status >= 200 && error.status < 300)
-      throw new ApiContractError(error.status, "invalid_json");
-    throw new ApiError(error.status, error.envelope ?? null);
-  }
-  if (!validate(data))
-    throw new ApiContractError(200, "invalid_response");
+  const data = await requestJson<unknown>(path, {
+    ...init,
+    headers,
+    signal: signal ?? undefined,
+    fetchImpl: fetchJsonResponse,
+  });
+  if (!validate(data)) throw new DisplayError(invalidResponseMessage());
   return data;
 }

@@ -18,6 +18,7 @@ async function articleRecovery(browser) {
     detailReads++;
     if (scenario === 'unavailable') return unavailable(route);
     if (scenario === 'invalid') return route.fulfill({ json: { article_title: 'Incomplete detail' } });
+    if (scenario === 'malformed') return route.fulfill({ contentType: 'application/json', body: 'PRIVATE invalid JSON' });
     if (scenario === 'available') return route.fulfill({ json: article });
     return absent(route);
   });
@@ -33,11 +34,13 @@ async function articleRecovery(browser) {
     return route.fulfill({ json: { ...article, article_title: 'Protected story', password_required: 1, view_status: 0 } });
   });
   try {
-    for (const failure of ['unavailable', 'invalid']) {
+    for (const failure of ['unavailable', 'invalid', 'malformed']) {
       scenario = failure;
       detailReads = 0; accessReads = 0;
       await page.goto(`${base}/article/1?lang=en`);
       await expect(page.getByRole('alert')).toBeVisible();
+      if (failure !== 'unavailable') await expect(page.getByRole('alert')).toContainText('The server response was invalid');
+      await expect(page.locator('body')).not.toContainText('PRIVATE invalid JSON');
       await waitForApplication(page);
       await expect(page.getByText('Loading article…', { exact: true })).toHaveCount(0);
       assert.equal(accessReads, 0, 'Transport/contract failures must not probe article visibility');

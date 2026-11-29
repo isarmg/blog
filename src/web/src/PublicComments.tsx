@@ -1,7 +1,8 @@
 import { formatUtcTime } from "./utc-time.ts";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ApiError, publicErrorMessage, request, type Page } from "./api";
+import { publicErrorMessage, request, type Page } from "./api";
+import { isApiClientError } from "@xcss/web/http-client";
 import {
   isPublicComment,
   isPublicCommentPage,
@@ -293,8 +294,8 @@ export function CommentThread({
     } catch (reason) {
       const rejected =
         !retry &&
-        reason instanceof ApiError &&
-        reason.envelope !== null &&
+        isApiClientError(reason) &&
+        reason.envelope !== undefined &&
         [400, 401, 403, 404, 409, 413, 429].includes(reason.status);
       if (rejected) {
         try {

@@ -2,7 +2,7 @@ import { insertVideoBlock, rebaseSelection, renderMarkdown, videoMarkup, type Te
 import { imageTypes, uploadMedia, videoTypes } from "./upload-media";
 import { safeMediaUrl } from "./site-media";
 import { articlePasswordError } from "./article-password.ts";
-import { isUploadedImage, isNewsPage } from "./admin-contracts.ts";
+import { isNewsPage } from "./admin-contracts.ts";
 import { formatUtcTime, parseUtcDate, utcDateTimeInput } from "./utc-time.ts";
 import { formatArticleNewsTime } from "./article-news-time.ts";
 import {
@@ -20,7 +20,8 @@ import {
   isWallPosts,
   type NewsEntry,
 } from "./public-contracts";
-import { ApiError, fetchJsonResponse, publicErrorMessage } from "./api";
+import { fetchJsonResponse, publicErrorMessage } from "./api";
+import { isApiClientError } from "@xcss/web/http-client";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { StrictMode, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -2133,7 +2134,7 @@ function Site() {
         }
       } catch (reason) {
         if (controller.signal.aborted) return;
-        if (reason instanceof ApiError && reason.status === 404) {
+        if (isApiClientError(reason) && reason.status === 404) {
           setArticleFailure({ message: t("文章不存在", "Article not found"), retry: "detail" });
         } else {
           setArticleFailure({ message: publicErrorMessage(reason), retry: "access" });
@@ -2147,7 +2148,7 @@ function Site() {
         .then(value => { if (!controller.signal.aborted) setArticle(value); })
         .catch(reason => {
           if (controller.signal.aborted) return;
-          if (reason instanceof ApiError && reason.status === 404) {
+          if (isApiClientError(reason) && reason.status === 404) {
             void readAccess();
           } else {
             setArticleFailure({ message: publicErrorMessage(reason), retry: "detail" });
@@ -2178,7 +2179,7 @@ function Site() {
       setPassword("");
     } catch (reason) {
       if (!controller.signal.aborted) setFailure(
-        reason instanceof ApiError && [401, 403, 404].includes(reason.status)
+        isApiClientError(reason) && [401, 403, 404].includes(reason.status)
           ? t("访问密码错误或文章不可用", "Incorrect password or article unavailable")
           : publicErrorMessage(reason),
       );
