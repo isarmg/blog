@@ -365,10 +365,16 @@ async fn home_section_targets_are_parsed_before_replacing_the_existing_sections(
 async fn link_kinds_are_parsed_at_request_boundaries_before_database_writes() {
     let (_directory, app, pool) = setup().await;
     let session = login(&app).await;
+    let photo_class = "📷".repeat(32);
     let link = |kind| {
+        let classify = if kind == "lovePhoto" {
+            photo_class.as_str()
+        } else {
+            "group"
+        };
         json!({
             "title": kind,
-            "classify": "group",
+            "classify": classify,
             "cover": null,
             "url": null,
             "introduction": null,
@@ -390,7 +396,26 @@ async fn link_kinds_are_parsed_at_request_boundaries_before_database_writes() {
     let all = admin(&app, &session, "GET", "/api/v1/content/links", Value::Null).await;
     assert_eq!(all.status(), StatusCode::OK);
     assert_eq!(body_json(all).await["total"], 4);
-    assert_eq!(public(&app, "/api/v1/links/classes").await[0]["count"], 1);
+    let classes = public(&app, "/api/v1/links/classes").await;
+    assert_eq!(classes, json!([{"classify":photo_class,"count":1}]));
+    let filter_path = |classify: &str| {
+        let query = url::form_urlencoded::Serializer::new(String::new())
+            .append_pair("kind", "lovePhoto")
+            .append_pair("classify", classify)
+            .finish();
+        format!("/api/v1/links/page?{query}")
+    };
+    let filtered = public(&app, &filter_path(&photo_class)).await;
+    assert_eq!(filtered["total"], 1);
+    assert_eq!(filtered["items"][0]["classify"], photo_class);
+    for (classify, expected) in [
+        ("a".repeat(100), StatusCode::OK),
+        ("a".repeat(101), StatusCode::BAD_REQUEST),
+        ("📷".repeat(33), StatusCode::BAD_REQUEST),
+    ] {
+        let response = admin(&app, &session, "GET", &filter_path(&classify), Value::Null).await;
+        assert_eq!(response.status(), expected);
+    }
     for path in [
         "/api/v1/links/page?kind=unknown",
         "/api/v1/links/classes?kind=unknown",
@@ -406,6 +431,10 @@ async fn link_kinds_are_parsed_at_request_boundaries_before_database_writes() {
         let response = admin(&app, &session, method, path, link("unknown")).await;
         assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     }
+    let mut oversized = link("lovePhoto");
+    oversized["classify"] = "📷".repeat(33).into();
+    let response = admin(&app, &session, "POST", "/api/v1/content/links", oversized).await;
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     let rows: Vec<(String, String)> =
         sqlx::query_as("SELECT title,type FROM resource_path ORDER BY id")
             .fetch_all(&pool)

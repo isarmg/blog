@@ -49,11 +49,22 @@ pub(super) struct LinkPageQuery {
     page: Option<i64>,
     size: Option<i64>,
 }
+
+fn classify_too_long(value: &str) -> bool {
+    const MAX_CHARACTERS: usize = 32;
+    value.chars().nth(MAX_CHARACTERS).is_some()
+}
+
 pub(super) async fn link_page(
     State(state): State<AppState>,
     Query(query): Query<LinkPageQuery>,
 ) -> ApiResult<PageResult<PublicLink>> {
-    if query.classify.as_ref().is_some_and(|s| s.len() > 100) {
+    // Preserve existing short filters and accept every classification allowed on write.
+    if query
+        .classify
+        .as_deref()
+        .is_some_and(|value| value.len() > 100 && classify_too_long(value))
+    {
         return Err(invalid("资源筛选无效"));
     }
     let pagination = PageQuery {
@@ -159,10 +170,7 @@ impl LinkInput {
 fn validate_link(input: &LinkInput) -> Result<(), AppError> {
     if input.title.trim().is_empty()
         || input.title.chars().count() > 64
-        || input
-            .classify
-            .as_deref()
-            .is_some_and(|v| v.chars().count() > 32)
+        || input.classify.as_deref().is_some_and(classify_too_long)
         || input
             .introduction
             .as_deref()
