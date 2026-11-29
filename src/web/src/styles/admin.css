@@ -92,7 +92,7 @@
 @media (max-width: 48rem) {
   .xocs-admin-workspace .form-grid,.xocs-dashboard-sections,.xcss-table.xcss-statistics-table tbody { grid-template-columns: minmax(0,1fr); }
   .xocs-admin-workspace .inline-form > .xcss-form-field { flex-basis: 100%; }
-  .xocs-admin-workspace :is(.xocs-taxonomy-name,.xocs-note-author) {
+  .xocs-admin-workspace :is(.xocs-taxonomy-name,.xocs-note-author,.xocs-message-author) {
     display: block;
     inline-size: max-content;
     max-inline-size: 12rem;

@@ -10,11 +10,12 @@ const settle = page => page.evaluate(() => new Promise(resolve => requestAnimati
 const failed = route => route.fulfill({ status: 503, json: { code: 'unavailable', retryable: true } });
 const moderationPhoto = '/__test-admin-photo.svg';
 const noteAuthor = 'W'.repeat(100);
+const messageAuthor = `historical_${'w'.repeat(53)}`;
 const linkRecord = { id: 42, classify: null, cover: null, url: null, introduction: null, link_type: 'favorites', status: 1, create_time: null };
 const cases = [
   ['comments', 'comment_content', { id: 42, source: 0, comment_type: 'message', user_id: null, username: null, create_time: null }],
   ['resources', 'original_name', { id: 42, path: '/media/old.png', resource_type: 'image', size: 12, status: 1, create_time: null }],
-  ['tree-hole', 'message', { id: 42, user_id: null, username: null, avatar: null, image_path: moderationPhoto, create_time: null }],
+  ['tree-hole', 'message', { id: 42, user_id: 42, username: messageAuthor, avatar: null, image_path: moderationPhoto, create_time: null }],
   ['notes', 'content', { id: 42, user_id: 1, username: noteAuthor, image_path: null, is_public: 1, create_time: null }],
   ['links', 'title', linkRecord],
 ];
@@ -46,21 +47,21 @@ async function checkModerationLightbox(page) {
   await page.setViewportSize({ width: 1280, height: 900 });
 }
 
-async function checkNoteAuthorLayout(page) {
+async function checkAuthorLayout(page, tableName, username) {
   await page.setViewportSize({ width: 320, height: 568 });
-  const list = page.getByRole('table', { name: 'Note list', exact: true });
-  const bounds = await list.getByRole('cell', { name: noteAuthor, exact: true }).evaluate(cell => {
+  const list = page.getByRole('table', { name: tableName, exact: true });
+  const bounds = await list.getByRole('cell', { name: username, exact: true }).evaluate(cell => {
     const range = document.createRange();
     range.selectNodeContents(cell.firstElementChild ?? cell);
     const lines = [...range.getClientRects()];
     range.selectNodeContents(cell.nextElementSibling);
     return {
       lines: lines.length, authorRight: Math.max(...lines.map(line => line.right)),
-      noteLeft: range.getBoundingClientRect().left, listRight: cell.closest('.xcss-table-scroll').getBoundingClientRect().right,
+      contentLeft: range.getBoundingClientRect().left, listRight: cell.closest('.xcss-table-scroll').getBoundingClientRect().right,
     };
   });
   assert.ok(bounds.lines > 1 && bounds.authorRight <= bounds.listRight, 'The long author is readable before scrolling');
-  assert.ok(bounds.noteLeft < bounds.listRight, 'The note starts in the initial table viewport');
+  assert.ok(bounds.contentLeft < bounds.listRight, 'The content starts in the initial table viewport');
   await page.setViewportSize({ width: 1280, height: 900 });
 }
 
@@ -387,9 +388,12 @@ try {
         await page.goto(`${base}admin?lang=en#${kind}`);
         await expect(page.locator('html')).toHaveAttribute('data-blog-runtime', 'react');
         await expect(page.getByRole('table')).toContainText(`Old ${kind} row`);
-        if (kind === 'tree-hole') await checkModerationLightbox(page);
+        if (kind === 'tree-hole') {
+          await checkAuthorLayout(page, 'Message list', messageAuthor);
+          await checkModerationLightbox(page);
+        }
         if (kind === 'notes') {
-          await checkNoteAuthorLayout(page);
+          await checkAuthorLayout(page, 'Note list', noteAuthor);
           await page.getByLabel('Note content', { exact: true }).fill('Unsaved note');
         }
         const next = page.getByRole('button', { name: 'Next page', exact: true });

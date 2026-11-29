@@ -70,10 +70,12 @@ export function TreeHolePage() {
               <tr key={item.id}>
                 <td>{item.id}</td>
                 <td>
-                  {item.username ||
-                    (item.user_id
-                      ? t("用户 {0}", "User {0}", [item.user_id])
-                      : t("匿名访客", "Anonymous guest"))}
+                  <span className="xocs-message-author">
+                    {item.username ||
+                      (item.user_id
+                        ? t("用户 {0}", "User {0}", [item.user_id])
+                        : t("匿名访客", "Anonymous guest"))}
+                  </span>
                 </td>
                 <td className="comment-cell">{item.message || t("图片留言", "Image message")}</td>
                 <td>
