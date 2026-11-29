@@ -39,7 +39,7 @@ async function checkAdminNavigationFocus(page) {
   await page.setViewportSize({ width: 390, height: 844 });
 }
 
-async function checkTaxonomyNames(page) {
+async function checkTaxonomyTables(page) {
   const category = 'M'.repeat(64), tag = 'W'.repeat(32);
   const categoryPath = '**/api/v1/categories', tagsPath = '**/api/v1/content/labels';
   await page.route(categoryPath, route => route.fulfill({ json: [
@@ -68,6 +68,27 @@ async function checkTaxonomyNames(page) {
       if (index === 0) assert.ok(bounds.textRight <= bounds.viewportRight, `${tableName} shows the full primary name before horizontal scrolling`);
     }
   }
+  const tagList = page.getByRole('region', { name: 'Tag list', exact: true });
+  const edit = tagList.getByRole('button', { name: 'Edit', exact: true });
+  const name = page.getByRole('textbox', { name: 'Tag name', exact: true });
+  const cancel = page.getByRole('button', { name: 'Cancel editing', exact: true });
+  await tagList.focus();
+  await page.keyboard.press('Tab');
+  await expect(edit).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(name).toHaveValue(tag);
+  await name.fill('Discard this draft');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(cancel).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(cancel).toHaveCount(0);
+  await expect(name).toHaveValue('');
+  await expect(edit).toBeFocused();
+  await expect(edit).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Tab');
+  await expect(tagList.getByRole('button', { name: 'Delete', exact: true })).toBeFocused();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.unroute(categoryPath);
   await page.unroute(tagsPath);
@@ -171,7 +192,7 @@ try {
         await assertEnglish(page);
       }
       await checkAdminNavigationFocus(page);
-      await checkTaxonomyNames(page);
+      await checkTaxonomyTables(page);
       await page.goto(base + '/article/1?lang=en');
       await expect(page.getByRole('button', { name: 'Copy code', exact: true })).toBeVisible();
       await expect(page.locator('.article-markdown')).toContainText('中文正文');

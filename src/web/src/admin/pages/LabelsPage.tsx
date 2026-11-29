@@ -33,6 +33,7 @@ export function LabelsPage() {
   const [failure, setFailure] = useState("");
   const [version, setVersion] = useState(0);
   const [saving, setSaving] = useState(false);
+  const editOpener = useRef<HTMLButtonElement>(null);
   const savePending = useRef<AbortController | null>(null);
   const deletePending = useRef<{
       id: number;
@@ -107,8 +108,9 @@ export function LabelsPage() {
       });
     return () => controller.abort();
   }, [client, categoryVersion]);
-  function edit(item: EditorLabel) {
+  function edit(item: EditorLabel, opener: HTMLButtonElement) {
     if (savePending.current) return;
+    editOpener.current = opener;
     editingId.current = item.id;
     setEditing(item.id);
     setSortId(item.sort_id);
@@ -116,11 +118,16 @@ export function LabelsPage() {
     setDescription(item.label_description || "");
   }
   function reset() {
+    editOpener.current = null;
     editingId.current = null;
     setEditing(null);
     setSortId(0);
     setName("");
     setDescription("");
+  }
+  function cancelEditing() {
+    editOpener.current?.focus();
+    reset();
   }
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -281,7 +288,7 @@ export function LabelsPage() {
                 : t("新增标签", "Add tag")}
           </Button>
           {editing && (
-            <Button type="button" onClick={reset}>
+            <Button type="button" onClick={cancelEditing}>
               {t("取消编辑", "Cancel editing")}
             </Button>
           )}
@@ -312,7 +319,7 @@ export function LabelsPage() {
                   </td>
                   <td>
                     <div className="xcss-actions">
-                      <Button onClick={() => edit(item)}>
+                      <Button onClick={(event) => edit(item, event.currentTarget)}>
                         {t("编辑", "Edit")}
                       </Button>
                       <Button
