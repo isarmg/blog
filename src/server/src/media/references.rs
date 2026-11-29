@@ -2,6 +2,7 @@
 use linkify::{LinkFinder, LinkKind};
 use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
 use sqlx::{Row, SqliteConnection};
+use std::sync::LazyLock;
 use url::Url;
 
 use super::formats::MediaFilename;
@@ -210,8 +211,10 @@ fn text_event_references(
 }
 
 fn url_references(value: &str, path: &str) -> bool {
-    let base = Url::parse("https://media.invalid/").expect("static media reference base");
-    base.join(value.trim()).is_ok_and(|url| {
+    static BASE: LazyLock<Url> = LazyLock::new(|| {
+        Url::parse("https://media.invalid/").expect("static media reference base")
+    });
+    BASE.join(value.trim()).is_ok_and(|url| {
         matches!(url.scheme(), "http" | "https")
             && percent_encoding::percent_decode_str(url.path()).decode_utf8_lossy() == path
     })
