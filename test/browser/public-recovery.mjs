@@ -191,6 +191,9 @@ async function commentReplyRecovery(browser) {
   const retry = page.getByRole('button', { name: 'Try again', exact: true });
   try {
     await page.goto(`${base}/message?lang=en`);
+    const messageInput = page.getByRole('textbox', { name: 'Send a message', exact: true });
+    await messageInput.focus();
+    await expect(messageInput).toHaveCSS('outline-width', '3px');
     await expect(rows).toHaveCount(5);
     await floor.getByRole('button', { name: 'Show 1 more replies', exact: true }).click();
     await expect(retry).toBeVisible();

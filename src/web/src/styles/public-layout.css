@@ -302,6 +302,10 @@
 .original-public .comment-form .text-action { min-height: 44px; color: var(--public-accent); }
 .original-public .message-form-wrap .message-anonymous { font-size: .85rem; line-height: 1.6; }
 .original-public .message-form-wrap form { box-sizing: border-box; }
+.original-public .message-form-wrap input:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: -3px;
+}
 .original-public .message-hero:not([data-public-cover]) .message-form-wrap { text-shadow: none; }
 .original-public.page-message .message-hero:not([data-public-cover]) .message-form-wrap form {
   background: var(--public-surface);
