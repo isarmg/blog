@@ -1,6 +1,21 @@
 use super::*;
 use sqlx::Row;
 
+#[test]
+fn article_search_patterns_keep_literal_bindings() {
+    let (pattern, phrase) = search_patterns("");
+    assert!(pattern.is_empty() && phrase.is_empty());
+    for search in ["needle", r#"\%_""#, "铸造😀", "\0%铸造"] {
+        let (pattern, phrase) = search_patterns(search);
+        let escaped = search
+            .replace('\\', "\\\\")
+            .replace('%', "\\%")
+            .replace('_', "\\_");
+        assert_eq!(pattern, format!("%{escaped}%"));
+        assert_eq!(phrase, format!("\"{}\"", search.replace('"', "\"\"")));
+    }
+}
+
 #[tokio::test]
 async fn article_page_optimization_preserves_filters_rank_and_summaries() {
     let pool = sqlx::sqlite::SqlitePoolOptions::new()

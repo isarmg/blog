@@ -46,15 +46,8 @@ async fn list_articles(
     if search.encode_utf16().count() > 200 {
         return Err(invalid("搜索词过长"));
     }
-    let pattern = format!(
-        "%{}%",
-        search
-            .replace('\\', "\\\\")
-            .replace('%', "\\%")
-            .replace('_', "\\_")
-    );
+    let (pattern, phrase) = search_patterns(search);
     let recommended = query.recommended.map(i64::from);
-    let phrase = format!("\"{}\"", search.replace('"', "\"\""));
     let (count_sql, list_sql) = article_page_sql(&query, audience, search);
     let transaction = pool.begin().await?;
     let count = sqlx::query_scalar(sqlx::AssertSqlSafe(count_sql))
@@ -72,6 +65,30 @@ async fn list_articles(
         .bind(&phrase)
         .bind(query.label_id);
     pagination.fetch(transaction, count, rows).await
+}
+
+fn search_patterns(search: &str) -> (String, String) {
+    if search.is_empty() {
+        return (String::new(), String::new());
+    }
+    // Each escape can add one ASCII byte, plus two delimiters per pattern.
+    let capacity = search.len() * 2 + 2;
+    let mut pattern = String::with_capacity(capacity);
+    let mut phrase = String::with_capacity(capacity);
+    pattern.push('%');
+    phrase.push('"');
+    for character in search.chars() {
+        match character {
+            '\\' | '%' | '_' => pattern.push('\\'),
+            '"' => phrase.push('"'),
+            _ => {}
+        }
+        pattern.push(character);
+        phrase.push(character);
+    }
+    pattern.push('%');
+    phrase.push('"');
+    (pattern, phrase)
 }
 
 fn article_page_sql(
