@@ -254,7 +254,8 @@ pub(crate) fn generate_at(root: &Path, output: &Path, filename: &str) -> Result<
             .to_str()
             .ok_or_else(|| Error::NonUnicodePath(snapshot.clone()))?;
         let mime = content_type(path);
-        writeln!(declarations, "    blog_application::web_assets::EmbeddedAsset {{ path: {path:?}, content_type: {mime:?}, bytes: include_bytes!({snapshot:?}), sha256: {digest:?} }},").expect("writing to a String is infallible");
+        let etag = format!("\"{digest}\"");
+        writeln!(declarations, "    blog_application::web_assets::EmbeddedAsset {{ path: {path:?}, content_type: {mime:?}, bytes: include_bytes!({snapshot:?}), etag: {etag:?} }},").expect("writing to a String is infallible");
         files.push(AssetRecord {
             path: path.clone(),
             content_type: mime.to_owned(),

@@ -15,7 +15,7 @@ fn compiled_identity_is_consumed_and_rejects_changed_product_schema_or_source() 
         CoreSource,
         WebAssets,
     }
-    verify_identity().unwrap();
+    verify().unwrap();
     for field in [
         Field::Product,
         Field::Version,

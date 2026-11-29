@@ -4,7 +4,7 @@
 //! The generator snapshots each file through its opened asset directory.
 
 use bytes::Bytes;
-use http::{HeaderMap, Method, Response, StatusCode, header};
+use http::{HeaderMap, HeaderValue, Method, Response, StatusCode, header};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
@@ -25,13 +25,13 @@ const MAX_ASSET_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_TOTAL_BYTES: u64 = 256 * 1024 * 1024;
 const MAX_FILES: usize = 16_384;
 
-/// A generated resource; `sha256` binds the exact bytes, not its filename.
+/// A generated resource with a strong `ETag` derived from the exact bytes.
 #[derive(Clone, Copy, Debug)]
 pub struct EmbeddedAsset {
     pub path: &'static str,
     pub content_type: &'static str,
     pub bytes: &'static [u8],
-    pub sha256: &'static str,
+    pub etag: &'static str,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -117,8 +117,12 @@ pub fn verify_embedded(assets: &[EmbeddedAsset], manifest: &str, digest: &str) -
         if record.path != asset.path || record.content_type != asset.content_type {
             return Err(Error::EmbeddedMetadata);
         }
+        let etag_digest = asset
+            .etag
+            .strip_prefix('"')
+            .and_then(|quoted| quoted.strip_suffix('"'));
         if record.size != asset.bytes.len() as u64
-            || record.sha256 != asset.sha256
+            || etag_digest != Some(record.sha256.as_str())
             || record.sha256 != sha256(asset.bytes)
         {
             return Err(Error::EmbeddedBytes);
@@ -151,7 +155,7 @@ pub fn response(
     asset_response(
         Bytes::from_static(asset.bytes),
         asset.content_type,
-        asset.sha256,
+        asset.etag,
         method,
         headers,
     )
@@ -326,12 +330,11 @@ fn base_response(status: StatusCode, content_type: &str, size: usize) -> Respons
 fn asset_response(
     bytes: Bytes,
     content_type: &str,
-    digest: &str,
+    etag: &'static str,
     method: &Method,
     headers: &HeaderMap,
 ) -> Response<Bytes> {
     let html = content_type.starts_with("text/html");
-    let etag = format!("\"{digest}\"");
     // If-None-Match uses weak comparison for GET/HEAD, including lists and wildcard.
     let unchanged = !html
         && headers.get_all(header::IF_NONE_MATCH).iter().any(|value| {
@@ -364,7 +367,7 @@ fn asset_response(
     if !html {
         result
             .headers_mut()
-            .insert(header::ETAG, etag.parse().expect("hexadecimal ETag"));
+            .insert(header::ETAG, HeaderValue::from_static(etag));
     }
     if method != Method::HEAD && !unchanged {
         *result.body_mut() = bytes;

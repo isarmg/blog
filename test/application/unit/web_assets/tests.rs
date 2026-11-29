@@ -3,6 +3,10 @@ use http::HeaderValue;
 use std::fs;
 use tempfile::TempDir;
 
+fn quoted_etag(digest: &str) -> &'static str {
+    Box::leak(format!("\"{digest}\"").into_boxed_str())
+}
+
 fn fixture() -> (&'static [EmbeddedAsset], String, String) {
     let mut assets = Vec::new();
     let mut records = Vec::new();
@@ -10,18 +14,18 @@ fn fixture() -> (&'static [EmbeddedAsset], String, String) {
         ("assets/app.js", b"console.log('hello');".as_slice()),
         ("index.html", b"<h1>Hello</h1>".as_slice()),
     ] {
-        let digest: &'static str = Box::leak(sha256(bytes).into_boxed_str());
+        let digest = sha256(bytes);
         assets.push(EmbeddedAsset {
             path,
             bytes,
             content_type: content_type(path),
-            sha256: digest,
+            etag: quoted_etag(&digest),
         });
         records.push(AssetRecord {
             path: path.to_owned(),
             content_type: content_type(path).to_owned(),
             size: bytes.len() as u64,
-            sha256: digest.to_owned(),
+            sha256: digest,
         });
     }
     let manifest = serde_json::to_string(&AssetManifest {
@@ -67,7 +71,7 @@ fn embedded_public_video_retains_media_type_and_head_contract() {
         path: "legacy/backgroundVideo.mp4",
         bytes,
         content_type: content_type("legacy/backgroundVideo.mp4"),
-        sha256: Box::leak(sha256(bytes).into_boxed_str()),
+        etag: quoted_etag(&sha256(bytes)),
     };
     let assets = Box::leak(vec![asset].into_boxed_slice());
     let get = response(
@@ -99,6 +103,7 @@ fn conditional_requests_accept_weak_lists_and_wildcard() {
     let (assets, _, _) = fixture();
     let get = response(assets, "/assets/app.js", &Method::GET, &HeaderMap::new());
     let etag = get.headers()[header::ETAG].to_str().unwrap();
+    assert_eq!(etag, format!("\"{}\"", sha256(assets[0].bytes)));
     for validator in [
         etag.to_owned(),
         format!("W/{etag}"),
@@ -160,6 +165,17 @@ fn manifests_validate_bytes_order_and_canonical_json() {
     let verified = verify_manifest(&manifest, &digest).unwrap();
     assert_eq!(verified.files()[0].path, "assets/app.js");
     verify_embedded(assets, &manifest, &digest).unwrap();
+    let mut tampered_assets = assets.to_vec();
+    for etag in [
+        assets[0].etag.trim_matches('"'),
+        quoted_etag(&"0".repeat(64)),
+    ] {
+        tampered_assets[0].etag = etag;
+        assert!(matches!(
+            verify_embedded(&tampered_assets, &manifest, &digest),
+            Err(Error::EmbeddedBytes)
+        ));
+    }
     assert!(verify_manifest(&format!("{manifest}\n"), &digest).is_err());
     assert!(verify_manifest(&manifest, &"0".repeat(64)).is_err());
     let mut parsed: AssetManifest = serde_json::from_str(&manifest).unwrap();
@@ -329,11 +345,10 @@ fn sorted_registry_resolves_first_middle_last_and_preserves_missing_and_http_sem
                 .into_bytes()
                 .into_boxed_slice(),
         );
-        let digest = Box::leak(sha256(bytes).into_boxed_str());
         assets.push(EmbeddedAsset {
             path,
             bytes,
-            sha256: digest,
+            etag: quoted_etag(&sha256(bytes)),
             content_type: content_type(path),
         });
     }
