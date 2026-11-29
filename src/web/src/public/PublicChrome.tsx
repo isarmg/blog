@@ -72,7 +72,7 @@ export function PublicChrome({
     views: number;
     comments: number;
     likes: number;
-  };
+  } | null;
   plainHeader?: boolean;
   subtitle?: string;
   children: ReactNode;
@@ -247,6 +247,9 @@ export function PublicChrome({
     [info?.random_cover],
   );
   const heroBackground = mediaBackground(cover || pageCover || info?.background_image || fallbackCover);
+  // The article layout is available before the metadata arrives.
+  const articleHero = articleMeta !== undefined;
+  const heroVariant = home ? "home-hero" : articleHero ? "article-hero" : "compact-hero";
   return (
     <div
       onInvalidCapture={localizeValidation}
@@ -302,11 +305,11 @@ export function PublicChrome({
       </header>
       {!plainHeader && (
         <section
-          className={`hero${home ? " home-hero" : articleMeta ? " article-hero" : " compact-hero"}`}
+          className={`hero ${heroVariant}`}
           data-public-cover={heroBackground ? "" : undefined}
           style={heroBackground}
         >
-          <div className={articleMeta ? "hero-article-info" : "hero-center"}>
+          <div className={articleHero ? "hero-article-info" : "hero-center"}>
             <h1 ref={heroHeading} tabIndex={-1}>
               {home
                 ? info?.web_title ||

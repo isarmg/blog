@@ -136,10 +136,25 @@ try {
           }
         }
       }
-      await page.goto(`${base}/favorite?tab=friends&lang=en`); await waitForApplication(page);
-      await background(page, '.favorite-banner', image('toolbox_background'));
+      await page.setViewportSize({ width: 360, height: 900 });
+      const publicSiteUrl = '**/api/v1/site';
+      let pendingSite;
+      await page.route(publicSiteUrl, route => { pendingSite = route; });
+      await page.goto(`${base}/favorite?tab=friends&lang=en`);
+      const features = page.locator('.favorite-feature-links');
+      await expect(features).toBeVisible();
+      await expect.poll(() => Boolean(pendingSite)).toBe(true);
+      await page.evaluate(() => document.fonts.ready);
+      const featureTop = () => features.evaluate(node => node.offsetTop);
+      const before = await featureTop();
       const banner = page.locator('.favorite-banner video');
+      await expect(banner).toHaveCount(0);
+      await pendingSite.fulfill({ json: state.site });
+      await page.unroute(publicSiteUrl);
+      await waitForApplication(page);
       await expect(banner).toHaveAttribute('src', base + videoPath);
+      assert.equal(await featureTop(), before, 'Toolbox buttons stay in place when the video is configured');
+      await background(page, '.favorite-banner', image('toolbox_background'));
       await expect(banner).toHaveAttribute('poster', base + image('toolbox_background'));
       await expect(banner).toHaveJSProperty('autoplay', false);
       await expect(banner).toHaveJSProperty('controls', true);
@@ -149,6 +164,9 @@ try {
       await page.reload(); await waitForApplication(page);
       await expect(page.locator('.favorite-banner video')).toHaveCount(0);
       await background(page, '.favorite-banner', image('toolbox_background'));
+      await page.evaluate(() => document.fonts.ready);
+      assert.equal(await featureTop(), before);
+      await page.setViewportSize({ width: 1280, height: 900 });
 
       await page.goto(`${base}/admin?lang=en#site`);
       await expect(page.getByRole('textbox', { name: labels.logo, exact: true })).toHaveValue(image('logo'));

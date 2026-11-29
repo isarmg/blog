@@ -13,9 +13,11 @@ async function articleRecovery(browser) {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await mockApi(page, { authenticated: false });
-  let scenario = 'unavailable', detailReads = 0, accessReads = 0, unlocks = 0;
+  let scenario = 'loading', detailReads = 0, accessReads = 0, unlocks = 0;
+  let pendingDetail;
   await page.route('**/api/v1/articles/1', route => {
     detailReads++;
+    if (scenario === 'loading') { pendingDetail = route; return; }
     if (scenario === 'unavailable') return unavailable(route);
     if (scenario === 'invalid') return route.fulfill({ json: { article_title: 'Incomplete detail' } });
     if (scenario === 'malformed') return route.fulfill({ contentType: 'application/json', body: 'PRIVATE invalid JSON' });
@@ -34,6 +36,22 @@ async function articleRecovery(browser) {
     return route.fulfill({ json: { ...article, article_title: 'Protected story', password_required: 1, view_status: 0 } });
   });
   try {
+    for (const [width, height] of [[320, 640], [1280, 900]]) {
+      pendingDetail = null;
+      await page.setViewportSize({ width, height });
+      await page.goto(`${base}/article/1?lang=en`);
+      const loading = page.getByRole('status').filter({ hasText: 'Loading article…' });
+      await expect(loading).toBeVisible();
+      await expect.poll(() => Boolean(pendingDetail)).toBe(true);
+      await page.evaluate(() => document.fonts.ready);
+      const mainTop = () => page.locator('#public-content').evaluate(node => node.getBoundingClientRect().top + scrollY);
+      const before = await mainTop();
+      await pendingDetail.fulfill({ json: article });
+      await expect(page.locator('.article-markdown')).toBeVisible();
+      await expect(loading).toHaveCount(0);
+      assert.ok(Math.abs(await mainTop() - before) < 1, 'The reading area stays in place when the article arrives');
+    }
+
     for (const failure of ['unavailable', 'invalid', 'malformed']) {
       scenario = failure;
       detailReads = 0; accessReads = 0;
@@ -716,6 +734,32 @@ async function correctedPage(browser) {
   } finally { await page.close(); }
 }
 
+async function journalMetadata(browser) {
+  const page = await browser.newPage({ locale: 'en', viewport: { width: 320, height: 720 }, reducedMotion: 'reduce' });
+  const author = 'InternationalArchiveOfFieldRecordingsAndSoundDesign';
+  await mockApi(page, { authenticated: false });
+  const note = {
+    id: 1, user_id: 1, username: author, content: 'A public journal entry.', image_path: null,
+    is_public: 1, create_time: '2026-10-08T21:03:07Z', like_count: 0,
+  };
+  await page.route('**/api/v1/notes/page?*', route =>
+    route.fulfill({ json: pageOf([note], new URL(route.request().url())) }));
+  try {
+    await page.goto(`${base}/jotting?lang=en`);
+    const card = page.locator('.wall-reading-layout .wall-card');
+    await expect(card.locator('small')).toHaveText(`${author} · 2026-10-08 21:03:07 UTC`);
+    await page.evaluate(() => document.fonts.ready);
+    await expect.poll(() => card.evaluate(node => {
+      const bounds = node.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(node.querySelector('small'));
+      const text = range.getBoundingClientRect();
+      return text.left >= bounds.left && text.right <= bounds.right && text.bottom <= bounds.bottom &&
+        document.documentElement.scrollWidth === innerWidth;
+    })).toBe(true);
+  } finally { await page.close(); }
+}
+
 async function journeyMetadata(browser) {
   const page = await browser.newPage({ locale: 'en', viewport: { width: 320, height: 720 }, reducedMotion: 'reduce' });
   await mockApi(page, { authenticated: false });
@@ -887,6 +931,7 @@ try {
       await toolboxGroups(browser);
       await renderedLanguage(browser);
       await correctedPage(browser);
+      await journalMetadata(browser);
       await journeyMetadata(browser);
       await publicModals(browser);
       console.log(`${engine.name()}: article recovery and reading layout, comment recovery, photo pagination/retry, Toolbox grouping, rendered locale/new tabs, corrected page history and native public modal focus passed`);

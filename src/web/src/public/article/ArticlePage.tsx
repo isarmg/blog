@@ -98,7 +98,7 @@ export function ArticlePage({ articleId }: { articleId: string }) {
         views: article.view_count,
         comments: article.comment_count,
         likes: article.like_count,
-      } : undefined}
+      } : null}
     >
       {unlockFailure && <p role="alert">{unlockFailure}</p>}
       {view.kind === "failure" && (
@@ -112,7 +112,11 @@ export function ArticlePage({ articleId }: { articleId: string }) {
           </button>
         </p>
       )}
-      {view.kind === "loading" && <p>{t("正在加载文章…", "Loading article…")}</p>}
+      {view.kind === "loading" && (
+        <p className="public-loading" role="status">
+          {t("正在加载文章…", "Loading article…")}
+        </p>
+      )}
       {view.kind === "password" && (
         <form className="reading-card password-form" onSubmit={(event) => void unlock(event)}>
           <h2>{t("这篇文章需要访问密码", "This article requires an access password")}</h2>

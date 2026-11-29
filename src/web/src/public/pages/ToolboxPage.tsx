@@ -56,14 +56,15 @@ export function ToolboxPage() {
     for (const item of items) (groups[item.classify || fallback] ??= []).push(item);
   }
   const background = mediaBackground(site?.media.toolbox_background);
+  const video = safeMediaUrl(site?.media.toolbox_video);
   return (
     <PublicChrome site={site} plainHeader title={t("百宝箱", "Toolbox")}>
       <div className="favorite-page">
         <section className="favorite-banner" data-public-cover={background ? "" : undefined} style={background}>
-          {safeMediaUrl(site?.media.toolbox_video) && (
+          {video && (
             <video controls playsInline preload="metadata"
               poster={safeMediaUrl(site?.media.toolbox_background)}
-              src={safeMediaUrl(site?.media.toolbox_video)}
+              src={video}
             />
           )}
           <div className="favorite-banner-overlay">

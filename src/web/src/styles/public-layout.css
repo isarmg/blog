@@ -221,6 +221,7 @@
 .original-public .wall-layout.wall-reading-layout,
 .original-public.page-jotting .wall-layout.wall-reading-layout { grid-template-columns: minmax(0, 1fr); }
 .original-public .wall-list > .wall-card :is(p, small) { color: inherit; }
+.original-public .wall-reading-layout .wall-card small { overflow-wrap: anywhere; }
 .original-public .favorite-page, .original-public .friend-page { max-width: none; padding-inline: 0; background: transparent; }
 .original-public .favorite-link-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 24px; }
 .original-public .favorite-groups { overflow-wrap: anywhere; }
@@ -438,9 +439,9 @@
 .original-public .love-pair .love-heart { color: #ff9eb7; fill: currentColor; }
 .original-public .favorite-banner { background-image: linear-gradient(135deg,var(--public-banner-start),var(--public-banner-end)); }
 .original-public .favorite-banner video { position: absolute; inset: 0; }
-.original-public .favorite-banner-overlay { pointer-events: none; }
+/* Keep Toolbox tabs in place while the video controls load. */
+.original-public .favorite-banner-overlay { pointer-events: none; padding-block-end: 76px; }
 .original-public .favorite-banner-overlay button { pointer-events: auto; }
-.original-public .favorite-banner:has(video[controls]) .favorite-banner-overlay { padding-bottom: 76px; }
 
 @media (max-width: 1180px) {
   .original-public .public-header { gap: 12px; }
