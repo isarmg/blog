@@ -80,7 +80,7 @@ export function DashboardPage() {
               <h2>{group.title}</h2>
               <nav aria-label={group.title}>
                 {group.pages.map((item) => (
-                  <a key={item.id} href={`/admin#${item.id}`}>
+                  <a key={item.id} href={`#${item.id}`}>
                     {item.label}
                   </a>
                 ))}

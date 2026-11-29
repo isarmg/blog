@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { chromium, firefox, expect } from './dependencies.mjs';
 import { preview } from '../tools/assets/test-preview.mjs';
 
-import { authored, mockApi, schemaPrefixes, summary, waitForApplication } from './browser-fixtures.mjs';
+import { authored, mockApi, schemaPrefixes, session, summary, waitForApplication } from './browser-fixtures.mjs';
 
 const routes = [
   ['/', 'Believe in the power of stories'], ['/search', 'Search articles'], ['/sort', 'Article categories'],
@@ -155,6 +155,22 @@ try {
       await restrictedPage.getByRole('link', { name: '返回网站', exact: true }).click();
       await expect(restrictedPage).toHaveURL(/lang=zh-CN/);
       await expect(restrictedPage.getByRole('heading', { name: '相信记录的力量', exact: true })).toBeVisible();
+
+      await restricted.route('**/api/v1/auth/session', route => route.fulfill({ json: session }));
+      await restrictedPage.setViewportSize({ width: 320, height: 640 });
+      await restrictedPage.goto(base + '/admin?lang=zh-CN#dashboard');
+      const shortcut = restrictedPage.getByRole('navigation', { name: '内容管理', exact: true })
+        .getByRole('link', { name: '分类管理', exact: true });
+      const [shortcutTab] = await Promise.all([
+        restricted.waitForEvent('page'),
+        shortcut.click({ button: 'middle' }),
+      ]);
+      await expect(shortcutTab).toHaveURL(/\/admin\?lang=zh-CN#categories$/);
+      await waitForApplication(shortcutTab);
+      await expect(shortcutTab.getByRole('region', { name: '分类管理', exact: true })).toBeVisible();
+      await expect(shortcutTab.locator('html')).toHaveAttribute('lang', 'zh-CN');
+      await expect(restrictedPage).toHaveURL(/\/admin\?lang=zh-CN#dashboard$/);
+      await shortcutTab.close();
       await restricted.close();
       assert.deepEqual(errors, []);
       console.log(`${engine.name()}: bilingual public/admin routes, error text, authored content, and restricted storage passed`);
