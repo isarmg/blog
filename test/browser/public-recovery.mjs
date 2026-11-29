@@ -450,9 +450,18 @@ async function initialPhotoCollection(browser) {
     assert.ok(closeBox.width >= 44 && closeBox.height >= 44, 'The close button has a 44px touch target');
     assert.ok(photoBox.y >= closeBox.y + closeBox.height && photoBox.y + photoBox.height <= 320,
       'The photo fits on screen below the close button');
+    await image.hover();
+    const position = await page.evaluate(() => scrollY);
+    assert.ok(await page.evaluate(() => document.scrollingElement.scrollHeight > scrollY + innerHeight),
+      'The page behind the lightbox has room to scroll');
+    await page.mouse.wheel(0, 600);
+    await page.keyboard.press('PageDown');
+    await waitForApplication(page);
+    assert.equal(await page.evaluate(() => scrollY), position, 'Scrolling the lightbox keeps the album in place');
     await page.keyboard.press('Escape');
     await expect(lightbox).toHaveCount(0);
     await expect(opener).toBeFocused();
+    await expect(opener).toBeInViewport();
 
     await page.setViewportSize({ width: 320, height: 640 });
     await verifyPhotoThumbnail(gallery.nth(1));
@@ -584,6 +593,7 @@ async function toolboxGroups(browser) {
   page.on('pageerror', error => errors.push(error.message));
   const longTitle = 'TheInternationalIndependentSoundDesignCollective';
   const longGroup = 'TheArchiveOfIndependentSounds';
+  const longIntroduction = 'Browse the IndependentFieldRecordingAndSoundDesignArchive for notes from small libraries and local archivists.';
   await mockApi(page, { authenticated: false, site: { ...site, web_title: longTitle } });
   const classes = ['10', 'constructor', '2', '__proto__', null];
   const audioPath = '/__test-media/toolbox.wav';
@@ -596,13 +606,31 @@ async function toolboxGroups(browser) {
     reads.push([kind, Number(url.searchParams.get('page'))]);
     assert.equal(url.searchParams.get('size'), '24');
     const links = Array.from({ length: 25 }, (_, index) => ({
-      id: index + 1, title: kind === 'funny' && index === 0 ? longTitle : `${kind} ${index + 1}`,
+      id: index + 1, title: index === (kind === 'funny' ? 0 : 23) ? longTitle : `${kind} ${index + 1}`,
       classify: index === 23 ? longGroup : classes[index % classes.length],
-      cover: null, url: kind === 'funny' ? audioPath : null, introduction: null, link_type: kind, create_time: null,
+      cover: index === 23 && kind === 'favorites' ? fixtureImage : null,
+      url: kind === 'funny' ? audioPath : null, introduction: index === 23 ? longIntroduction : null,
+      link_type: kind, create_time: null,
     }));
     return route.fulfill({ json: pageOf(links, url) });
   });
   const expectViewportWidth = () => expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  async function expectCardCopyFits() {
+    const card = page.locator('.favorite-link-card').filter({ hasText: longIntroduction });
+    await expect(card.locator('strong')).toHaveText(longTitle);
+    await expect(card.locator('small')).toHaveText(longIntroduction);
+    await page.evaluate(() => document.fonts.ready);
+    await expect.poll(() => card.evaluate(node => {
+      const cardBounds = node.getBoundingClientRect();
+      return [...node.querySelectorAll('strong, small')].every(element => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const text = range.getBoundingClientRect();
+        const bounds = element.getBoundingClientRect();
+        return text.left >= bounds.left - 1 && text.right <= bounds.right + 1 && text.bottom <= cardBounds.bottom;
+      });
+    })).toBe(true);
+  }
   try {
     const toolbox = `${base}/favorite?lang=en&source=sidebar`;
     const fragment = '#retained-fragment';
@@ -612,6 +640,7 @@ async function toolboxGroups(browser) {
     await expect(groups).toHaveText(favorites);
     await expect(page.locator('.favorite-link-card')).toHaveCount(24);
     await expectViewportWidth();
+    await expectCardCopyFits();
     await page.getByRole('button', { name: 'Next page', exact: true }).click();
     await expect(page).toHaveURL(`${toolbox}&page=2${fragment}`);
     await expect(page.getByText('favorites 25', { exact: true })).toBeVisible();
@@ -626,6 +655,7 @@ async function toolboxGroups(browser) {
     await expect(page.locator('.friend-site-info')).toContainText(longTitle);
     await expect(page.locator('.favorite-link-card')).toHaveCount(24);
     await expectViewportWidth();
+    await expectCardCopyFits();
     await page.goBack();
     await expect(page).toHaveURL(`${toolbox}&page=2${fragment}`);
     await expect(groups).toHaveText(['My favorites']);
@@ -951,7 +981,7 @@ async function publicModals(browser) {
     await modalFocus(page, copyright,
       copyright.getByRole('button', { name: 'Close copyright notice', exact: true }),
       copyright.getByRole('link', { name: 'View license', exact: true }));
-    await page.keyboard.press('Escape');
+    await page.mouse.click(4, 4);
     await expect(copyright).toHaveCount(0);
     await expect(opener).toBeFocused();
 
@@ -962,6 +992,11 @@ async function publicModals(browser) {
     const closeImage = lightbox.getByRole('button', { name: 'Close image', exact: true });
     await modalFocus(page, lightbox, closeImage, closeImage);
     await page.keyboard.press('Escape');
+    await expect(lightbox).toHaveCount(0);
+    await expect(illustration).toBeFocused();
+    await illustration.press('Enter');
+    await expect(lightbox).toBeVisible();
+    await page.mouse.click(4, 4);
     await expect(lightbox).toHaveCount(0);
     await expect(illustration).toBeFocused();
 
@@ -1028,13 +1063,36 @@ async function publicModals(browser) {
     await expect.poll(() => Boolean(pendingSite)).toBe(true);
     // Release the site read after focusing a connected opener, before the
     // recommendation's owned two-second timer can create its native modal.
+    const pushTitle = 'InternationalIndependentPublicationsAndCommunityRecommendations'.repeat(2);
     await pendingSite.fulfill({ json: { ...site, notices: JSON.stringify([
-      '推送标题：Keyboard recommendation', '推送链接：https://example.test/recommendation',
+      `推送标题：${pushTitle}`, '推送封面：/__test-media/image.png',
+      '推送链接：https://example.test/recommendation',
     ]) } });
     const recommendation = page.getByRole('dialog', { name: 'Daily recommendation', exact: true });
-    await modalFocus(page, recommendation,
-      recommendation.getByRole('button', { name: 'Close daily recommendation', exact: true }),
-      recommendation.getByRole('link', { name: 'Visit now →', exact: true }));
+    const closeRecommendation = recommendation.getByRole('button', { name: 'Close daily recommendation', exact: true });
+    const visit = recommendation.getByRole('link', { name: 'Visit now →', exact: true });
+    await modalFocus(page, recommendation, closeRecommendation, visit);
+    await expect(recommendation.getByRole('heading', { level: 3 })).toHaveText(pushTitle);
+    await expect.poll(() => recommendation.evaluate(node => node.scrollWidth - node.clientWidth)).toBe(0);
+
+    await page.setViewportSize({ width: 568, height: 320 });
+    await page.keyboard.press('Shift+Tab');
+    await expect(visit).toBeFocused();
+    await expect(visit).toBeInViewport({ ratio: 1 });
+    await expect.poll(() => recommendation.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
+    await expect(closeRecommendation).toBeInViewport({ ratio: 1 });
+    await expect.poll(() => closeRecommendation.evaluate(node => {
+      const { x, y, width, height } = node.getBoundingClientRect();
+      return node.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+    })).toBe(true);
+    const padding = await recommendation.evaluate(node => {
+      const { left, top, height } = node.getBoundingClientRect();
+      const x = left + 12, y = top + height / 2;
+      return { x, y, insideDialog: document.elementFromPoint(x, y) === node };
+    });
+    assert.ok(padding.insideDialog);
+    await page.mouse.click(padding.x, padding.y);
+    await expect(recommendation).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(recommendation).toHaveCount(0);
     await expect(search).toBeFocused();

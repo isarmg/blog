@@ -13,11 +13,12 @@ export function safeImageUrl(value: string | null | undefined) {
   }
 }
 
-export function PublicDialog({ className, label, onClose, children }: {
+export function PublicDialog({ className, label, onClose, children, closeOnSurface = false }: {
   className: string;
   label: string;
   onClose: () => void;
   children: ReactNode;
+  closeOnSurface?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
@@ -40,8 +41,13 @@ export function PublicDialog({ className, label, onClose, children }: {
         event.preventDefault();
         onClose();
       }}
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
+      onClick={(event) => {
+        if (event.target !== event.currentTarget) return;
+        const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
+        const { clientX, clientY } = event;
+        if (closeOnSurface || clientX < left || clientX >= right || clientY < top || clientY >= bottom) {
+          onClose();
+        }
       }}
       onKeyDown={(event) => {
         if (event.key !== "Tab") return;
@@ -62,7 +68,7 @@ export function PublicDialog({ className, label, onClose, children }: {
 export function ImageLightbox({ src, onClose }: { src: string | null; onClose: () => void }) {
   if (!src) return null;
   return (
-    <PublicDialog className="image-lightbox" label={t("查看图片", "View image")} onClose={onClose}>
+    <PublicDialog className="image-lightbox" label={t("查看图片", "View image")} onClose={onClose} closeOnSurface>
       <button
         type="button"
         className="image-lightbox-close"

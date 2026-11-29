@@ -164,6 +164,7 @@
 .original-public .travel-photo-body small { color: var(--public-muted); font-size: .85rem; }
 .original-public .travel-more { display: block; margin: 24px auto 0; border: 0; }
 .original-public .travel-more[aria-disabled=true] { opacity: .6; cursor: default; }
+html:has(.original-public .image-lightbox[open]) { overflow: hidden; scrollbar-gutter: stable; }
 .original-public .image-lightbox[open] {
   display: grid;
   grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
@@ -275,8 +276,9 @@
   padding: clamp(24px, 4vw, 35px);
   background: var(--public-surface);
   color: var(--public-ink);
+  overflow-wrap: anywhere;
 }
-.original-public :is(.article-copyright-dialog, .push-dialog) h2 { padding-inline-end: 44px; color: var(--public-ink); }
+.original-public :is(.article-copyright-dialog, .push-dialog) h2 { color: var(--public-ink); }
 .original-public .article-copyright-dialog a { color: var(--public-accent); }
 .original-public .push-dialog > a {
   background: var(--public-accent);
@@ -284,7 +286,11 @@
   --xcss-server-corner-extent: var(--xcss-server-corner-control, 27px);
 }
 .original-public :is(.article-copyright-dialog > button, .push-close) {
-  right: 16px;
+  position: sticky;
+  inset-block-start: 0;
+  float: inline-end;
+  z-index: 1;
+  margin-inline-start: 12px;
   display: grid;
   place-items: center;
   width: 44px;
