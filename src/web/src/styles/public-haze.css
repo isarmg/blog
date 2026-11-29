@@ -260,6 +260,10 @@
   color: var(--public-ink);
 }
 
+.public-site.original-public .reading-article .article-markdown code:not(pre code) {
+  background: var(--public-soft);
+}
+
 .public-site.original-public .reading-article .article-markdown blockquote {
   background: var(--public-surface);
   border-color: var(--public-accent);

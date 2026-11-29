@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { chromium, firefox, expect } from './dependencies.mjs';
 import { preview } from '../tools/assets/test-preview.mjs';
 import { article, fixtureImage, mockApi, pageOf, site, summary, waitForApplication } from './browser-fixtures.mjs';
+import { paintedSurfaceColor } from './painted-surface.mjs';
 
 const server = await preview();
 const base = server.url.origin;
@@ -105,7 +106,8 @@ async function articleRecovery(browser) {
 async function readingLayout(browser) {
   const page = await browser.newPage({ locale: 'en', viewport: { width: 320, height: 750 }, reducedMotion: 'reduce' });
   const sections = Array.from({ length: 6 }, (_, index) =>
-    `## Section ${index + 1}\n\n${'A paragraph for the reading view. '.repeat(45)}\n\n`).join('');
+    `## Section ${index + 1}\n\n${'A paragraph for the reading view. '.repeat(45)}\n\n`).join('') +
+    'Use `build-config` when writing posts.';
   let content = sections;
   await mockApi(page, { authenticated: false });
   await page.route('**/api/v1/articles/1', route => route.fulfill({ json: { ...article, article_content: content } }));
@@ -130,6 +132,11 @@ async function readingLayout(browser) {
       await page.evaluate(() => document.fonts.ready);
       if (width === 320) {
         await page.getByRole('button', { name: 'Switch to dark mode', exact: true }).press('Enter');
+        const inlineCode = reading.locator('.article-markdown p code');
+        await expect(inlineCode).toHaveText('build-config');
+        await expect(inlineCode).toHaveCSS('color', 'rgb(237, 244, 244)');
+        await expect(inlineCode).toHaveAttribute('data-xcss-server-corner-state', 'paint');
+        await expect.poll(() => paintedSurfaceColor(inlineCode).catch(() => null)).toBe('rgb(24, 38, 48)');
       }
       const desktop = width > 900;
       const nav = toc.locator('nav');
@@ -557,7 +564,7 @@ async function lovePhotoRecovery(browser) {
 
 async function toolboxGroups(browser) {
   const page = await browser.newPage({ locale: 'en', viewport: { width: 320, height: 640 } });
-  const errors = [];
+  const errors = [], reads = [];
   page.on('pageerror', error => errors.push(error.message));
   const longTitle = 'TheInternationalIndependentSoundDesignCollective';
   const longGroup = 'TheArchiveOfIndependentSounds';
@@ -570,6 +577,7 @@ async function toolboxGroups(browser) {
   await page.route('**/api/v1/links/page?*', route => {
     const url = new URL(route.request().url());
     const kind = url.searchParams.get('kind');
+    reads.push([kind, Number(url.searchParams.get('page'))]);
     assert.equal(url.searchParams.get('size'), '24');
     const links = Array.from({ length: 25 }, (_, index) => ({
       id: index + 1, title: kind === 'funny' && index === 0 ? longTitle : `${kind} ${index + 1}`,
@@ -580,24 +588,35 @@ async function toolboxGroups(browser) {
   });
   const expectViewportWidth = () => expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   try {
-    await page.goto(`${base}/favorite?lang=en`);
+    const toolbox = `${base}/favorite?lang=en&source=sidebar`;
+    const fragment = '#retained-fragment';
+    await page.goto(toolbox + fragment);
     const groups = page.locator('.favorite-link-group h2');
     const favorites = ['2', '10', 'constructor', '__proto__', 'My favorites', longGroup];
     await expect(groups).toHaveText(favorites);
     await expect(page.locator('.favorite-link-card')).toHaveCount(24);
     await expectViewportWidth();
     await page.getByRole('button', { name: 'Next page', exact: true }).click();
+    await expect(page).toHaveURL(`${toolbox}&page=2${fragment}`);
     await expect(page.getByText('favorites 25', { exact: true })).toBeVisible();
     await expect(groups).toHaveText(['My favorites']);
+    await page.reload();
+    await expect(page.getByText('favorites 25', { exact: true })).toBeVisible();
+    assert.deepEqual(reads, [['favorites', 1], ['favorites', 2], ['favorites', 2]]);
 
     await page.getByRole('button', { name: /^Friends\b/ }).click();
+    await expect(page).toHaveURL(`${toolbox}&tab=friends${fragment}`);
     await expect(groups).toHaveText(['♥️ Inspiration', '🥇 Friend links', '2', '10', 'constructor', '__proto__', longGroup]);
     await expect(page.locator('.friend-site-info')).toContainText(longTitle);
     await expect(page.locator('.favorite-link-card')).toHaveCount(24);
     await expectViewportWidth();
     await page.goBack();
-    await expect(groups).toHaveText(favorites);
-    await expect(page.getByText('favorites 1', { exact: true })).toBeVisible();
+    await expect(page).toHaveURL(`${toolbox}&page=2${fragment}`);
+    await expect(groups).toHaveText(['My favorites']);
+    await expect(page.getByText('favorites 25', { exact: true })).toBeVisible();
+    await page.goForward();
+    await expect(page).toHaveURL(`${toolbox}&tab=friends${fragment}`);
+    await expect(page.getByText('friendUrl 1', { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: /^Music\b/ }).click();
     const nextTrack = page.getByRole('button', { name: 'funny 2 constructor', exact: true });
@@ -617,6 +636,12 @@ async function toolboxGroups(browser) {
     await expect(nextTrack).toHaveCSS('color', 'rgb(145, 221, 204)');
     await expect(nextTrack.locator('small')).toHaveCSS('color', 'rgb(182, 201, 206)');
     await expect(groups).toHaveCount(0);
+
+    reads.length = 0;
+    await page.goto(`${toolbox}&tab=friends&page=999999999${fragment}`);
+    await expect(page).toHaveURL(`${toolbox}&tab=friends&page=2${fragment}`);
+    await expect(page.getByText('friendUrl 25', { exact: true })).toBeVisible();
+    assert.deepEqual(reads, [['friendUrl', 100_000], ['friendUrl', 2]]);
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 }

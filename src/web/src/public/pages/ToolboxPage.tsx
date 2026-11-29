@@ -1,22 +1,26 @@
 import { mediaBackground, safeMediaUrl } from "../../shared/site-media";
 import { isLinkPage, type Link } from "../../api/contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { PublicChrome, useSiteInfo } from "../PublicChrome";
 import { languageHref } from "../../shared/language";
-import { useBrowseData } from "../browse";
+import {
+  browsePage,
+  pageParam,
+  useBrowseData,
+  useBrowseParams,
+  useCorrectedPage,
+} from "../browse";
 import { safeHttpUrl } from "../http-url";
 
 type ToolboxTab = "friends" | "music" | "favorites";
 
-function toolboxTab(): ToolboxTab {
-  const tab = new URLSearchParams(window.location.search).get("tab");
-  return tab === "friends" || tab === "music" ? tab : "favorites";
-}
-
 export function ToolboxPage() {
-  const [tab, setTab] = useState<ToolboxTab>(toolboxTab);
-  const [page, setPage] = useState(1);
+  const { params, navigate } = useBrowseParams();
+  const tabParam = params.get("tab");
+  const tab = tabParam === "friends" || tabParam === "music" ? tabParam : "favorites";
+  const page = browsePage(params);
+  const setPage = (value: number) => navigate({ page: pageParam(value) });
   const kind =
     tab === "favorites"
       ? "favorites"
@@ -31,22 +35,9 @@ export function ToolboxPage() {
   const result = data.value,
     items = result?.items ?? [];
   const site = useSiteInfo();
-  useEffect(() => {
-    const restore = () => {
-      setTab(toolboxTab());
-      setPage(1);
-    };
-    window.addEventListener("popstate", restore);
-    return () => window.removeEventListener("popstate", restore);
-  }, []);
+  useCorrectedPage(result, page, navigate);
   function selectTab(next: ToolboxTab) {
-    if (next === tab) return;
-    const url = new URL(window.location.href);
-    url.pathname = "/favorite";
-    url.searchParams.set("tab", next);
-    window.history.pushState(null, "", url.pathname + url.search + url.hash);
-    setTab(next);
-    setPage(1);
+    if (next !== tab) navigate({ tab: next, page: null });
   }
   const inspiration = t("♥️青出于蓝", "♥️ Inspiration");
   const friendLinks = t("🥇友情链接", "🥇 Friend links");
