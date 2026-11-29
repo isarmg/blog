@@ -9,12 +9,13 @@ const base = server.url.href;
 const settle = page => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 const failed = route => route.fulfill({ status: 503, json: { code: 'unavailable', retryable: true } });
 const moderationPhoto = '/__test-admin-photo.svg';
+const linkRecord = { id: 42, classify: null, cover: null, url: null, introduction: null, link_type: 'favorites', status: 1, create_time: null };
 const cases = [
   ['comments', 'comment_content', { id: 42, source: 0, comment_type: 'message', user_id: null, username: null, create_time: null }],
   ['resources', 'original_name', { id: 42, path: '/media/old.png', resource_type: 'image', size: 12, status: 1, create_time: null }],
   ['tree-hole', 'message', { id: 42, user_id: null, username: null, avatar: null, image_path: moderationPhoto, create_time: null }],
   ['notes', 'content', { id: 42, user_id: 1, username: 'Owner', image_path: null, is_public: 1, create_time: null }],
-  ['links', 'title', { id: 42, classify: null, cover: null, url: null, introduction: null, link_type: 'favorites', status: 1, create_time: null }],
+  ['links', 'title', linkRecord],
 ];
 
 async function checkModerationLightbox(page) {
@@ -42,6 +43,32 @@ async function checkModerationLightbox(page) {
   await expect(dialog).toHaveCount(0);
   await expect(opener).toBeFocused();
   await page.setViewportSize({ width: 1280, height: 900 });
+}
+
+async function checkResourceEditor(page) {
+  const pattern = '**/api/v1/content/links?*';
+  const links = Array.from({ length: 20 }, (_, index) => ({
+    ...linkRecord, id: index + 1, title: `Keyboard resource ${index + 1}`,
+  }));
+  await page.route(pattern, route => route.fulfill({ json: pageOf(links, new URL(route.request().url())) }));
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto(`${base}admin?lang=en#links`);
+  const table = page.getByRole('table', { name: 'Content resource list', exact: true });
+  const previousRow = table.getByRole('row').filter({ hasText: 'Keyboard resource 19' });
+  const edit = table.getByRole('row').filter({ hasText: 'Keyboard resource 20' })
+    .getByRole('button', { name: 'Edit', exact: true });
+  await previousRow.getByRole('button', { name: 'Delete', exact: true }).focus();
+  await page.keyboard.press('Tab');
+  await expect(edit).toBeFocused();
+  await page.keyboard.press('Enter');
+  const heading = page.getByRole('heading', { name: 'Edit resource', exact: true });
+  await expect(heading).toBeFocused();
+  await expect(heading).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue('Keyboard resource 20');
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.editor-form').getByRole('combobox', { name: 'Type', exact: true })).toBeFocused();
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.unroute(pattern);
 }
 
 async function articlePaginationFocus(page) {
@@ -269,6 +296,7 @@ try {
         body: '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="1344"><rect width="640" height="1344" fill="white"/></svg>',
       }));
 
+      await checkResourceEditor(page);
       for (const [kind, field, record] of cases) {
         const reads = [], pending = [];
         const pattern = `**/api/v1/content/${kind}?*`;

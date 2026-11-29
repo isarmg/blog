@@ -6,7 +6,7 @@ import {
 } from "../../api/admin-contracts";
 import { publicErrorMessage } from "../../api/client";
 import { t } from "@xcss/web/admin-ui/i18n";
-import { useRef, useState, type FormEvent } from "react";
+import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { useAdminApplication } from "@xcss/web/admin-shell";
 import {
   Button,
@@ -33,6 +33,8 @@ const emptyLink = {
 export function LinksPage() {
   const [saving, setSaving] = useState(false);
   const savePending = useRef(false);
+  const editorHeading = useRef<HTMLHeadingElement>(null);
+  const focusEditor = useRef(false);
   const { client, notify } = useAdminApplication();
   const [form, setForm] = useState(emptyLink);
   const [editing, setEditing] = useState<number | null>(null);
@@ -49,6 +51,11 @@ export function LinksPage() {
     t("资源列表加载失败", "Unable to load resources"),
     { filters: filters.toString() },
   );
+  useLayoutEffect(() => {
+    if (!focusEditor.current) return;
+    focusEditor.current = false;
+    editorHeading.current?.focus();
+  }, [form]);
   function refresh() {
     setFailure("");
     reload();
@@ -58,6 +65,7 @@ export function LinksPage() {
     setCurrentPage(page);
   }
   function edit(item: AdminLink) {
+    focusEditor.current = true;
     setEditing(item.id);
     setForm({
       title: item.title || "",
@@ -187,7 +195,7 @@ export function LinksPage() {
       </div>
       <fieldset className="xocs-fieldset" disabled={saving}>
         <form className="editor-form" onSubmit={(event) => void save(event)}>
-          <h2>
+          <h2 ref={editorHeading} tabIndex={-1}>
             {editing
               ? t("编辑资源", "Edit resource")
               : t("新增资源", "Add resource")}
