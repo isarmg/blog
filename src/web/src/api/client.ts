@@ -10,6 +10,13 @@ function invalidResponseMessage() {
 
 /** Only locally authored validation text may be shown verbatim. */
 export class DisplayError extends Error {}
+export function writeRejectionStatus(error: unknown): number | undefined {
+  if (isApiClientError(error) && error.envelope !== undefined &&
+    [400, 401, 403, 404, 409, 413, 429].includes(error.status)) {
+    return error.status;
+  }
+}
+
 export function publicErrorMessage(
   error: unknown,
   fallback = t("请求失败，请重试。", "Request failed. Please retry."),

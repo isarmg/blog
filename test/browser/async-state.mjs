@@ -15,6 +15,66 @@ const cases = [
   ['links', 'title', { id: 42, classify: null, cover: null, url: null, introduction: null, link_type: 'favorites', status: 1, create_time: null }],
 ];
 
+async function noteCreationRecovery(page) {
+  const notes = [];
+  const creations = [];
+  const path = '/api/v1/content/notes';
+  await page.route(`**${path}?*`, route => {
+    return route.fulfill({ json: pageOf(notes, new URL(route.request().url())) });
+  });
+  await page.route(`**${path}`, route => {
+    const request = route.request(), input = request.postDataJSON(), key = request.headers()['idempotency-key'];
+    assert.equal(request.method(), 'POST');
+    assert.ok(key);
+    creations.push({ key, body: request.postData() });
+    if (input.content === 'Rejected draft') {
+      return route.fulfill({ status: 400, json: {
+        code: 'invalid_input', message: 'Invalid note', retryable: false,
+      } });
+    }
+    if (!notes.length) {
+      notes.push({ id: 7, user_id: 1, username: 'Owner', ...input, is_public: Number(input.is_public), create_time: null });
+      return route.abort('failed');
+    }
+    notes[0].content = 'Original note edited in another tab';
+    return route.fulfill({ json: notes[0] });
+  });
+  await page.route(`**${path}/7`, route => {
+    const request = route.request(), input = request.postDataJSON();
+    assert.equal(request.method(), 'PUT');
+    assert.equal(request.headers()['idempotency-key'], undefined);
+    notes[0] = { ...notes[0], ...input, is_public: Number(input.is_public) };
+    return route.fulfill({ json: notes[0] });
+  });
+  await page.goto(`${base}admin?lang=en#notes`);
+  const input = page.getByLabel('Note content', { exact: true });
+  const publish = page.getByRole('button', { name: 'Publish', exact: true });
+  const confirm = page.getByRole('button', { name: 'Confirm original note', exact: true });
+  await input.fill('Rejected draft');
+  await publish.click();
+  await expect(page.getByRole('alert')).toContainText('Check the input');
+  await expect(confirm).toHaveCount(0);
+  await input.fill('Original note');
+  await publish.click();
+  await expect(confirm).toBeEnabled();
+  await expect(publish).toBeDisabled();
+  await input.fill('');
+  await confirm.click();
+  const saveChanges = page.getByRole('button', { name: 'Save changes', exact: true });
+  await expect(saveChanges).toBeEnabled();
+  await expect(input).toHaveValue('');
+  await expect(confirm).toHaveCount(0);
+  assert.equal(notes.length, 1);
+  assert.equal(creations.length, 3);
+  assert.notEqual(creations[0].key, creations[1].key);
+  assert.deepEqual(creations[2], creations[1]);
+  await input.fill('Newer note draft');
+  await saveChanges.click();
+  await expect(page.getByRole('table', { name: 'Note list', exact: true })).toContainText('Newer note draft');
+  await expect(input).toHaveValue('');
+  assert.equal(notes[0].content, 'Newer note draft');
+}
+
 try {
   for (const engine of [chromium, firefox]) {
     const browser = await engine.launch();
@@ -158,6 +218,8 @@ try {
       await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Fresh article draft');
       await expect(page.getByLabel('Cover image URL', { exact: true })).toHaveValue('');
       assert.deepEqual(await page.evaluate(() => window.asyncNotices), [], 'a cancelled upload cannot mutate or notify the new editor');
+
+      await noteCreationRecovery(page);
 
       const comments = Array.from({ length: 11 }, (_, index) => ({ id: index + 1, user_id: null, username: null, avatar: null, comment_content: `Recovery comment ${index + 1}`, create_time: null, parent_username: null, reply_count: 0 }));
       const postBodies = [], commentReads = [];

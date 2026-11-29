@@ -1,14 +1,13 @@
 import { formatUtcTime } from "../shared/utc-time";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { publicErrorMessage, request } from "../api/client";
+import { publicErrorMessage, request, writeRejectionStatus } from "../api/client";
 import {
   type Page,
   isPublicComment,
   isPublicCommentPage,
   type PublicComment,
 } from "../api/contracts";
-import { isApiClientError } from "@xcss/web/http-client";
 import {
   clearSubmission,
   loadSubmission,
@@ -293,12 +292,7 @@ export function CommentThread({
       setRefresh((value) => value + 1);
       setFeedback(t("评论已发表。", "Your comment has been posted."));
     } catch (reason) {
-      const rejected =
-        !retry &&
-        isApiClientError(reason) &&
-        reason.envelope !== undefined &&
-        [400, 401, 403, 404, 409, 413, 429].includes(reason.status);
-      if (rejected) {
+      if (!retry && writeRejectionStatus(reason) !== undefined) {
         try {
           clearSubmission(storageKey);
         } catch {

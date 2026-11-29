@@ -1,9 +1,9 @@
 import { isDeleted, isNotesPage, isUploadedImage } from "../../api/admin-contracts";
 import { formatUtcTime } from "../../shared/utc-time";
 import { isNote, type Note } from "../../api/contracts";
-import { publicErrorMessage } from "../../api/client";
+import { publicErrorMessage, writeRejectionStatus } from "../../api/client";
 import { t } from "@xcss/web/admin-ui/i18n";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAdminApplication } from "@xcss/web/admin-shell";
 import {
   Button,
@@ -19,6 +19,8 @@ import { ImageLightbox, safeImageUrl } from "../../shared/MediaPreview";
 import { uploadFilename } from "../media/upload-filename";
 import { AdminPager, useAdminPage } from "../pagination";
 import { isTextLengthValid } from "../text-length";
+
+type NoteCreation = { key: string; body: string };
 
 export function NotesPage() {
   const { client, notify } = useAdminApplication();
@@ -43,6 +45,7 @@ export function NotesPage() {
     [filename, setFilename] = useState("");
   const [saving, setSaving] = useState(false),
     [uploading, setUploading] = useState(false);
+  const [pendingCreation, setPendingCreation] = useState<NoteCreation | null>(null);
   const savePending = useRef<AbortController | null>(null),
     uploadPending = useRef<AbortController | null>(null);
   const busy = saving || uploading;
@@ -72,6 +75,7 @@ export function NotesPage() {
   function edit(item: Note) {
     if (
       busy ||
+      pendingCreation ||
       (dirty &&
         !window.confirm(
           t(
@@ -139,10 +143,9 @@ export function NotesPage() {
       }
     }
   }
-  async function save(event: FormEvent) {
-    event.preventDefault();
-    if (savePending.current || uploadPending.current) return;
-    if (!isTextLengthValid(draft, 1024)) {
+  async function save(retry?: NoteCreation) {
+    if (savePending.current || uploadPending.current || (pendingCreation && !retry)) return;
+    if (!retry && !isTextLengthValid(draft, 1024)) {
       setFailure(
         t(
           "随笔正文须为 1–1024 个字符",
@@ -151,42 +154,54 @@ export function NotesPage() {
       );
       return;
     }
-    const controller = new AbortController();
-    savePending.current = controller;
-    setSaving(true);
-    setFailure("");
     const input = {
       content: draft,
       image_path: imagePath,
       is_public: isPublic,
     };
+    const body = JSON.stringify(input);
+    const creation = editing ? null : retry ?? { key: crypto.randomUUID(), body };
+    const controller = new AbortController();
+    savePending.current = controller;
+    setSaving(true);
+    setFailure("");
     try {
-      await client.request(
+      const saved = await client.request(
         editing
           ? `/api/v1/content/notes/${editing.id}`
           : "/api/v1/content/notes",
         (value): value is Note =>
           isNote(value) &&
-          (!editing || value.id === editing.id) &&
-          value.content === input.content.trim() &&
-          value.image_path === input.image_path &&
-          value.is_public === Number(input.is_public),
+          (retry !== undefined ||
+            ((!editing || value.id === editing.id) &&
+              value.content === input.content.trim() &&
+              value.image_path === input.image_path &&
+              value.is_public === Number(input.is_public))),
         {
           method: editing ? "PUT" : "POST",
+          headers: creation ? { "Idempotency-Key": creation.key } : undefined,
           signal: controller.signal,
-          body: JSON.stringify(input),
+          body: creation?.body ?? body,
         },
       );
       if (controller.signal.aborted) return;
-      reset();
+      setPendingCreation(null);
+      if (retry && body !== retry.body) setEditing(saved);
+      else reset();
       setCurrentPage(1);
-      reload();
       notify(t("随笔已保存", "Note saved"));
     } catch (reason) {
-      if (!controller.signal.aborted)
-        setFailure(
-          publicErrorMessage(reason, t("保存随笔失败", "Unable to save note")),
-        );
+      if (controller.signal.aborted) return;
+      // A conflict on the original request means its receipt cannot yield a note.
+      const rejected = writeRejectionStatus(reason);
+      if (creation && (retry ? rejected !== 409 : rejected === undefined)) {
+        setPendingCreation(creation);
+        return;
+      }
+      setPendingCreation(null);
+      setFailure(
+        publicErrorMessage(reason, t("保存随笔失败", "Unable to save note")),
+      );
     } finally {
       if (savePending.current === controller) {
         savePending.current = null;
@@ -295,8 +310,19 @@ export function NotesPage() {
         </div>
       </PageHeader>
       {failure && <ErrorState>{failure}</ErrorState>}
+      {pendingCreation && (
+        <ErrorState
+          onRetry={busy ? undefined : () => void save(pendingCreation)}
+          retryLabel={t("确认原随笔", "Confirm original note")}
+        >
+          {t("随笔提交结果尚未确认。请确认原提交。", "Your note submission is not yet confirmed. Confirm the original submission.")}
+        </ErrorState>
+      )}
       {loadFailure && <ErrorState onRetry={reload}>{loadFailure}</ErrorState>}
-      <form className="editor-form" onSubmit={(event) => void save(event)}>
+      <form className="editor-form" onSubmit={(event) => {
+        event.preventDefault();
+        void save();
+      }}>
         <fieldset className="xocs-fieldset" disabled={saving}>
           <h2>
             {editing ? t("编辑随笔", "Edit note") : t("新增随笔", "Add note")}
@@ -354,7 +380,7 @@ export function NotesPage() {
             {t(" 公开可见", " Publicly visible")}
           </label>
           <div className="xcss-actions">
-            <Button type="submit" disabled={busy}>
+            <Button type="submit" disabled={busy || pendingCreation !== null}>
               {uploading
                 ? t("图片上传中…", "Uploading image…")
                 : saving
@@ -422,7 +448,7 @@ export function NotesPage() {
                 <td>{formatUtcTime(item.create_time) || "—"}</td>
                 <td>
                   <div className="xcss-actions">
-                    <Button disabled={busy} onClick={() => edit(item)}>
+                    <Button disabled={busy || pendingCreation !== null} onClick={() => edit(item)}>
                       {t("编辑", "Edit")}
                     </Button>
                     <Button

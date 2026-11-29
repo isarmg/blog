@@ -201,53 +201,6 @@ async function taxonomyUnicode(page) {
   }
 }
 
-async function noteRecovery(page) {
-  const notes = [], requests = [], receipts = new Map();
-  await page.route(/\/api\/v1\/content\/notes(?:\/\d+)?(?:\?.*)?$/, route => {
-    const request = route.request(), url = new URL(request.url());
-    if (request.method() === 'GET') return route.fulfill({ json: pageOf(notes, url) });
-    const input = request.postDataJSON(), key = request.headers()['idempotency-key'];
-    requests.push({ method: request.method(), path: url.pathname, input, key });
-    if (request.method() === 'PUT') {
-      assert.equal(url.pathname, '/api/v1/content/notes/7');
-      notes[0] = { ...notes[0], ...input, content: input.content.trim(), is_public: input.is_public ? 1 : 0 };
-      return route.fulfill({ json: notes[0] });
-    }
-    assert.ok(key, 'Every note creation has a receipt key');
-    if (!receipts.has(key)) {
-      notes.push({ id: 7, user_id: 1, username: 'Owner', image_path: null, ...input,
-        content: input.content.trim(), is_public: input.is_public ? 1 : 0, create_time: '2026-10-08' });
-      receipts.set(key, input);
-      return route.abort('failed'); // The write committed; its response was lost.
-    }
-    assert.deepEqual(input, receipts.get(key));
-    notes[0].content = 'Original note edited in another tab';
-    return route.fulfill({ json: notes[0] });
-  });
-  await page.goto(`${base}admin?lang=en#notes`);
-  const input = page.getByRole('textbox', { name: 'Note content', exact: true });
-  await input.fill(' ');
-  await page.getByRole('button', { name: 'Publish', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('Note content must contain');
-  assert.equal(requests.length, 0);
-  await input.fill('Original note');
-  await page.getByRole('button', { name: 'Publish', exact: true }).click();
-  const confirm = page.getByRole('button', { name: 'Confirm original note', exact: true });
-  await expect(confirm).toBeEnabled();
-  await input.fill(''); // Native required validation must not block recovery.
-  await confirm.click();
-  await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toBeEnabled();
-  await expect(input).toHaveValue('');
-  assert.equal(notes.length, 1);
-  assert.deepEqual(requests[1], requests[0]);
-  await input.fill('Newer note draft');
-  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
-  await expect(input).toHaveValue('');
-  await expect(page.getByRole('alert')).toHaveCount(0);
-  assert.equal(requests[2].method, 'PUT');
-  assert.equal(notes[0].content, 'Newer note draft');
-}
-
 async function updateRecovery(page) {
   const updates = [], requests = [], receipts = new Map();
   await page.route(/\/api\/v1\/content\/articles\/1\/news(?:\/\d+)?(?:\?.*)?$/, route => {
@@ -399,7 +352,6 @@ try {
       await priorityInput(page);
       await taxonomyUnicode(page);
       await linkMutations(page);
-      await noteRecovery(page);
       await updateRecovery(page);
       await articleRecovery(page);
       await commentInteractions(page);
