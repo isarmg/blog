@@ -20,6 +20,7 @@ import { t } from "@xcss/web/admin-ui/i18n";
 import { useEffect, useMemo, useState } from "react";
 import { SlidingTitle } from "../../shared/SlidingTitle";
 import { languageHref } from "../../shared/language";
+import { ArticleCard } from "../ArticleCard";
 import { ArticleCardCover } from "../ArticleCardCover";
 import { PublicChrome } from "../PublicChrome";
 import { PublicDialog } from "../../shared/MediaPreview";
@@ -30,7 +31,7 @@ const avatarNameSegmenter = typeof Intl.Segmenter === "function"
 
 function HomeArticleCard({ item }: { item: ArticleSummary }) {
   return (
-    <a className="article-card" href={languageHref(`/article/${item.id}`)}>
+    <ArticleCard className="article-card" id={item.id}>
       <ArticleCardCover
         className="article-card-cover"
         src={safeMediaUrl(item.article_cover)}
@@ -62,7 +63,7 @@ function HomeArticleCard({ item }: { item: ArticleSummary }) {
           )}
         </span>
       </div>
-    </a>
+    </ArticleCard>
   );
 }
 

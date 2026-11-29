@@ -6,6 +6,7 @@ import {
   type ArticleSummary,
 } from "../../api/contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
+import { ArticleCard } from "../ArticleCard";
 import { ArticleCardCover } from "../ArticleCardCover";
 import { PublicChrome } from "../PublicChrome";
 import { languageHref } from "../../shared/language";
@@ -36,7 +37,7 @@ function articleExcerpt(
 function ArticleListCard({ item }: { item: ArticleSummary }) {
   const excerpt = articleExcerpt(item.search_snippet || item.excerpt, 140);
   return (
-    <a className="original-list-card" href={languageHref(`/article/${item.id}`)}>
+    <ArticleCard className="original-list-card" id={item.id}>
       <ArticleCardCover
         className="original-list-cover"
         src={safeHttpUrl(item.article_cover)}
@@ -64,7 +65,7 @@ function ArticleListCard({ item }: { item: ArticleSummary }) {
           )}
         </span>
       </div>
-    </a>
+    </ArticleCard>
   );
 }
 

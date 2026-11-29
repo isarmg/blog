@@ -740,7 +740,7 @@ async function correctedPage(browser) {
       await expect(card).toHaveCount(2);
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
       for (const entry of await card.all()) {
-        await expect(entry).toHaveAttribute('data-xcss-server-corner-state', 'clip');
+        await expect(entry).toHaveCSS('clip-path', /^path\(/);
         await expect(entry.locator('h3')).toHaveText(longTitle);
         await expect.poll(() => entry.evaluate(node => {
           const bounds = node.getBoundingClientRect();

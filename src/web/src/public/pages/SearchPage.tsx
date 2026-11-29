@@ -1,6 +1,7 @@
 import { formatUtcTime } from "../../shared/utc-time";
 import { isArticlePage } from "../../api/contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
+import { ArticleCard } from "../ArticleCard";
 import { ArticleCardCover } from "../ArticleCardCover";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { PublicChrome } from "../PublicChrome";
@@ -117,11 +118,7 @@ export function SearchPage() {
           </div>
         )}
         {result?.items.map((item) => (
-          <a
-            className="original-list-card"
-            href={languageHref(`/article/${item.id}`)}
-            key={item.id}
-          >
+          <ArticleCard className="original-list-card" id={item.id} key={item.id}>
             <ArticleCardCover
               className="original-list-cover"
               src={safeHttpUrl(item.article_cover)}
@@ -147,7 +144,7 @@ export function SearchPage() {
                   : t("需要访问密码", "Access password required")}
               </span>
             </div>
-          </a>
+          </ArticleCard>
         ))}
         {result && (
           <div className="pager">

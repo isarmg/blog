@@ -200,20 +200,35 @@
 }
 
 .public-site.original-public :is(.article-card, .original-list-card) {
-  --xcss-server-corner-mode: clip;
-  --xcss-server-corner-foreground: 1;
-  /* Anchor the SVG border to the card as it scrolls. */
-  contain: layout;
-  /* The shared renderer clips background images to the exact SVG contour. */
-  background: linear-gradient(var(--haze-panel), var(--haze-panel));
+  --article-card-corner: var(--xcss-server-corner-notification, 48px);
+  position: relative;
+  background: var(--haze-panel);
   border: 2px solid var(--haze-edge);
-  border-radius: var(--xcss-server-corner-extent);
+  border-radius: var(--article-card-corner);
   box-shadow: none;
 }
 
-.public-site.original-public :is(.article-card, .original-list-card)[data-xcss-server-corner-state="clip"] {
-  /* The SVG mask clips the cover and leaves room for the border and focus outline. */
-  overflow: visible;
+@media (forced-colors: none) {
+  .public-site.original-public [data-article-card-contour] {
+    border-color: transparent;
+    border-radius: 0;
+    overflow: visible;
+    clip-path: var(--article-card-clip);
+  }
+
+  .public-site.original-public [data-article-card-contour]::after {
+    content: "";
+    position: absolute;
+    inset: var(--article-card-outline-inset);
+    z-index: 1;
+    pointer-events: none;
+    background: var(--haze-edge);
+    clip-path: var(--article-card-outline);
+  }
+
+  .public-site.original-public [data-article-card-contour]:focus-visible::after {
+    background: var(--public-accent);
+  }
 }
 
 .public-site.original-public :is(.article-card-cover, .original-list-cover):not(:has(img)) {

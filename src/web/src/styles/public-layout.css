@@ -540,10 +540,7 @@
 
 /* Public surface extents for the shared G3 renderer. */
 .original-public .public-menu-toggle { --xcss-server-corner-extent: var(--xcss-server-corner-control, 27px); }
-.original-public .article-card,
-.original-public .article-card:nth-child(even) { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
 .original-public .original-tag-panel { --xcss-server-corner-extent: var(--xcss-server-corner-panel, 42px); }
-.original-public .original-list-card { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
 .original-public :is(.search-form button, .pager button, .travel-more, .comment-form > button[type=submit]) { --xcss-server-corner-extent: var(--xcss-server-corner-control, 27px); }
 .original-public .travel-banner { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
 .original-public .travel-grid .travel-photo-card { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }

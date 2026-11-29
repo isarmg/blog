@@ -38,7 +38,7 @@ html:lang(en) .original-public .public-header nav {gap:.55rem;font-size:.8rem;}
 @media(prefers-reduced-motion:reduce){.reading-progress span{transition:none}}
 
 /* Public surfaces use the shared G3 SVG corner renderer. */
-.article-card,.reading-card:not(.reading-article) { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
+.reading-card:not(.reading-article) { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
 .article-markdown pre { --xcss-server-corner-extent: var(--xcss-server-corner-panel, 42px); }
 .article-markdown code { --xcss-server-corner-extent: 8px; }
 .password-form input { --xcss-server-corner-extent: var(--xcss-server-corner-control, 27px); }

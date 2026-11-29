@@ -7,30 +7,24 @@ const server = await preview();
 const base = server.url.origin;
 
 async function verifyArticleCardCorners(card) {
-  await expect(card).toHaveAttribute('data-xcss-server-corner-state', 'clip');
-  const fill = card.locator(':scope > [data-xcss-server-corner-decoration=""]');
-  await expect(fill).toHaveCSS('clip-path', /^path\(/);
-  const outline = card.locator(':scope > svg[data-xcss-server-corner-decoration="foreground"] > path');
-  await expect(outline).toHaveAttribute('d', /^M.+Z.*M.+Z$/s);
-  await expect(outline).toHaveCSS('fill-rule', 'evenodd');
-  await expect(card).toHaveCSS('border-right-width', '2px');
-  assert.ok(await card.evaluate(async element => {
-    const url = getComputedStyle(element).borderImageSource.match(/^url\("(blob:.*)"\)$/)?.[1];
-    if (!url) return false;
-    const source = await (await fetch(url)).text();
-    return !new DOMParser().parseFromString(source, 'image/svg+xml').querySelector('parsererror, svg > g > path');
-  }), 'The card background SVG must be transparent to avoid rectangular seams');
-  const alignment = await card.evaluate(element => {
-    const svg = element.querySelector(':scope > svg[data-xcss-server-corner-decoration="foreground"]');
-    const start = window.scrollY;
-    const before = element.getBoundingClientRect().top;
-    window.scrollTo({ top: start + 64, behavior: 'instant' });
-    const frame = element.getBoundingClientRect();
-    const border = svg.getBoundingClientRect();
-    window.scrollTo({ top: start, behavior: 'instant' });
-    return { scrolled: before - frame.top, gap: Math.max(...['left', 'top', 'right', 'bottom'].map(edge => Math.abs(frame[edge] - border[edge]))) };
+  await expect(card).toHaveCSS('clip-path', /^path\("M.+Z"\)$/i);
+  const paint = await card.evaluate(element => {
+    const contour = getComputedStyle(element);
+    const outline = getComputedStyle(element, '::after');
+    return { mask: contour.maskImage, border: contour.borderImageSource, outline: outline.clipPath, color: outline.backgroundColor };
   });
-  assert.ok(alignment.scrolled >= 30 && alignment.gap < 1, `The SVG border must stay attached during scrolling: ${JSON.stringify(alignment)}`);
+  assert.equal(paint.mask, 'none');
+  assert.equal(paint.border, 'none');
+  assert.match(paint.outline, /^path\(evenodd, "M.+Z\s*M.+Z"\)$/i);
+  assert.notEqual(paint.color, 'rgba(0, 0, 0, 0)');
+
+  await card.scrollIntoViewIfNeeded();
+  const hit = await card.evaluate(element => {
+    const { right, top, bottom } = element.getBoundingClientRect();
+    const contains = (x, y) => element.contains(document.elementFromPoint(x, y));
+    return [contains(right - 2, top + 2), contains(right - 2, bottom - 2), contains(right - 15, (top + bottom) / 2)];
+  });
+  assert.deepEqual(hit, [false, false, true], 'The right corners and the card use the same clipping path');
 }
 
 async function verifyArticleCardText(card, coverLineLimit) {
@@ -303,6 +297,7 @@ try {
       await verifyArticleCardText(page.locator('.original-list-card').first(), 1);
       await page.goto(`${base}/search?q=story&lang=en`);
       await verifyArticleCardText(page.locator('.original-list-card').first(), 2);
+      await verifyArticleCardCorners(page.locator('.original-list-card').first());
 
       await page.setViewportSize({ width: 1024, height: 800 });
       await page.goto(`${base}/sort?lang=en`);
