@@ -296,6 +296,38 @@ export function HomePage() {
   useEffect(() => {
     const controller = new AbortController();
     const options = { signal: controller.signal };
+    const recommendationFilter = "&recommended=true";
+    const recommendations = request(`/api/v1/articles?size=6${recommendationFilter}`, isArticlePage, options);
+
+    async function loadSections() {
+      const loaded = await request("/api/v1/home-sections", isHomeSections, options).catch(() => {
+        if (!options.signal.aborted)
+          setFailure(t("首页栏目加载失败", "Unable to load home sections"));
+        return null;
+      });
+      if (!loaded || options.signal.aborted) return;
+      setSections(loaded);
+
+      // Sidebar and sections can select the same article source.
+      const pages = new Map([[recommendationFilter, recommendations]]);
+      try {
+        const results = await Promise.all(loaded.map(async (section) => {
+          const filter = section.kind === "recommended"
+            ? recommendationFilter
+            : section.kind === "category"
+              ? `&sort_id=${section.sort_id}`
+              : "";
+          const page = pages.get(filter) ?? request(`/api/v1/articles?size=6${filter}`, isArticlePage, options);
+          pages.set(filter, page);
+          return [section.id, await page] as const;
+        }));
+        if (!options.signal.aborted) setSectionItems(Object.fromEntries(results));
+      } catch {
+        if (!options.signal.aborted)
+          setFailure(t("首页文章加载失败", "Unable to load home articles"));
+      }
+    }
+
     void request("/api/v1/site", isSiteInfo, options)
       .then(setSite)
       .catch(() => {
@@ -305,49 +337,16 @@ export function HomePage() {
     // Sidebar sections fall back to their initial values when optional data is unavailable.
     void request("/api/v1/site/stats", isSiteStats, options).then(setStats).catch(() => {});
     void request("/api/v1/categories", isCategories, options).then(setCategories).catch(() => {});
-    void request("/api/v1/articles?size=5&recommended=true", isArticlePage, options)
-      .then((result) => setRecommendedArticles(result.items))
+    void recommendations
+      .then((result) => {
+        if (!options.signal.aborted) setRecommendedArticles(result.items.slice(0, 5));
+      })
       .catch(() => {});
     void request("/api/v1/labels", isPublicLabels, options).then(setLabels).catch(() => {});
     void request("/api/v1/tree-hole?size=9", isWallPosts, options).then(setMessages).catch(() => {});
-    void request("/api/v1/home-sections", isHomeSections, options)
-      .then(setSections)
-      .catch(() => {
-        if (!options.signal.aborted)
-          setFailure(t("首页栏目加载失败", "Unable to load home sections"));
-      });
+    void loadSections();
     return () => controller.abort();
   }, []);
-
-  useEffect(() => {
-    if (!sections.length) return;
-    const controller = new AbortController();
-    void Promise.all(
-      sections.map(async (section) => {
-        const filter =
-          section.kind === "recommended"
-            ? "&recommended=true"
-            : section.kind === "category"
-              ? `&sort_id=${section.sort_id}`
-              : "";
-        const result = await request(
-          `/api/v1/articles?size=6${filter}`,
-          isArticlePage,
-          { signal: controller.signal },
-        );
-        return [section.id, result] as const;
-      }),
-    )
-      .then((results) => {
-        if (!controller.signal.aborted)
-          setSectionItems(Object.fromEntries(results));
-      })
-      .catch(() => {
-        if (!controller.signal.aborted)
-          setFailure(t("首页文章加载失败", "Unable to load home articles"));
-      });
-    return () => controller.abort();
-  }, [sections]);
   const latest = sections.find((section) => section.kind === "latest");
   return (
     <PublicChrome site={site} home>

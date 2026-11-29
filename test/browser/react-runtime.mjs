@@ -1,10 +1,51 @@
 import assert from 'node:assert/strict';
 import { chromium, firefox, expect } from './dependencies.mjs';
 import { preview } from '../tools/assets/test-preview.mjs';
-import { article, mockApi, summary, waitForApplication } from './browser-fixtures.mjs';
+import { article, mockApi, pageOf, summary, waitForApplication } from './browser-fixtures.mjs';
 
 const server = await preview();
 const base = server.url.origin;
+
+async function verifyHomeSections(page) {
+  const sources = [
+    { title: 'Latest stories', kind: 'latest', sort_id: null },
+    { title: 'Editor recommendations', kind: 'recommended', sort_id: null },
+    { title: 'Travel stories', kind: 'category', sort_id: 1 },
+    { title: 'Travel highlights', kind: 'category', sort_id: 1 },
+  ].map((section, index) => ({ ...section, id: index + 1, priority: index, enabled: true }));
+  const articles = Array.from({ length: 7 }, (_, index) => ({ ...summary, id: index + 1 }));
+  const requests = [];
+  let failure = null;
+  const unavailable = route => route.fulfill({ status: 503, json: { code: 'service_unavailable', retryable: true } });
+  await page.route('**/api/v1/home-sections', route => failure === 'sections'
+    ? unavailable(route) : route.fulfill({ json: sources }));
+  await page.route('**/api/v1/articles?*', route => {
+    const url = new URL(route.request().url());
+    requests.push(url.search);
+    return failure === 'articles' && url.searchParams.has('sort_id')
+      ? unavailable(route) : route.fulfill({ json: pageOf(articles, url) });
+  });
+
+  await page.goto(`${base}/?lang=en`);
+  await waitForApplication(page);
+  for (const { title } of sources) {
+    await expect(page.getByRole('region', { name: title }).locator('.article-card')).toHaveCount(6);
+  }
+  const sidebar = page.locator('.aside-recommended a');
+  await expect(sidebar).toHaveCount(5);
+  assert.deepEqual(requests.sort(), ['?size=6', '?size=6&recommended=true', '?size=6&sort_id=1']);
+
+  for (const [problem, message] of [
+    ['sections', 'Unable to load home sections'],
+    ['articles', 'Unable to load home articles'],
+  ]) {
+    failure = problem;
+    await page.reload();
+    await expect(page.getByRole('alert')).toHaveText(message);
+    await expect(sidebar).toHaveCount(5);
+  }
+}
+
 try {
   const response = await fetch(`${base}/assets/blog-assets.json`);
   assert.equal(response.status, 200);
@@ -22,8 +63,7 @@ try {
       });
       await mockApi(page, { authenticated: true });
 
-      await page.goto(`${base}/?lang=en`);
-      await waitForApplication(page);
+      await verifyHomeSections(page);
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Believe in the power of stories');
       await expect(page.getByRole('link', { name: /articles/i }).first()).toBeVisible();
       assert.ok(modules.some(response => /\/assets\/PublicApp-/.test(response.url())));
