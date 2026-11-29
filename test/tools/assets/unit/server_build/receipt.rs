@@ -61,14 +61,25 @@ fn self_consistent_receipt_cannot_replace_the_identity_embedded_in_binary() -> R
     let binary = temp.path().join("blog");
     let receipt_path = temp.path().join("blog.blog-assets.json");
     fs::write(&binary, &binary_bytes)?;
-    let mut receipt = Receipt {
-        format: "blog-assets-receipt-v1".into(),
-        binary_sha256: digest(&binary_bytes),
-        inventory_sha256: digest(&inventory_bytes),
-        identity_sha256: digest(&identity_bytes),
-        inventory,
-        identity,
+    fs::write(temp.path().join("blog-web-assets.json"), &inventory_bytes)?;
+    fs::write(
+        temp.path().join("blog-build-identity.json"),
+        &identity_bytes,
+    )?;
+    let stamp = SourceStamp {
+        source_revision: identity.source_revision.clone(),
+        source_dirty: identity.source_dirty,
+        source_tree_sha256: identity.source_tree_sha256.clone(),
     };
+    let mut receipt = read_compiled(
+        temp.path(),
+        &binary,
+        &dist,
+        "blog",
+        &stamp.source_revision,
+        &stamp,
+        NativeMode::Candidate,
+    )?;
     fs::write(&receipt_path, serde_json::to_vec(&receipt)?)?;
     verify(&binary, &dist, &receipt_path)?;
     receipt.identity.source_tree_sha256 = "c".repeat(64);

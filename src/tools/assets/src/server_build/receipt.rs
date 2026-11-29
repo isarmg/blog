@@ -227,7 +227,7 @@ pub(super) fn read_compiled(
     Ok(Receipt {
         format: "blog-assets-receipt-v1".into(),
         binary_sha256: digest(&binary_bytes),
-        inventory_sha256: digest(&inventory_bytes),
+        inventory_sha256: identity.web_assets_sha256.clone(),
         identity_sha256,
         inventory,
         identity,
