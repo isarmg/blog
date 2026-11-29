@@ -62,7 +62,11 @@ impl TryFrom<String> for ShortContent {
         if content.is_empty() || content.chars().count() > 1024 {
             return Err(ShortContentError);
         }
-        Ok(Self(content.to_owned()))
+        Ok(Self(if content.len() == raw.len() {
+            raw
+        } else {
+            content.to_owned()
+        }))
     }
 }
 
