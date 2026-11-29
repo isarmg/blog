@@ -116,6 +116,19 @@ impl CommentSubmission {
     }
 }
 
+macro_rules! comment_query {
+    ($suffix:literal) => {
+        concat!(
+            "SELECT c.id,c.user_id,u.username,u.avatar,c.comment_content,c.create_time,
+    c.parent_comment_id,pu.username AS parent_username,c.floor_comment_id,
+    (SELECT COUNT(*) FROM comment child WHERE child.floor_comment_id=c.id AND child.type=c.type) AS reply_count
+    FROM comment c LEFT JOIN user u ON u.id=c.user_id LEFT JOIN user pu ON pu.id=c.parent_user_id",
+            " ",
+            $suffix
+        )
+    };
+}
+
 async fn create_anonymous_comment(
     state: &AppState,
     target: CommentTarget,
@@ -193,12 +206,10 @@ async fn create_anonymous_comment(
         .await?;
         id
     };
-    let comment = sqlx::query_as::<_, PublicComment>(sqlx::AssertSqlSafe(format!(
-        "{COMMENT_SQL} WHERE c.id=?"
-    )))
-    .bind(id)
-    .fetch_one(&mut *transaction)
-    .await?;
+    let comment = sqlx::query_as::<_, PublicComment>(comment_query!("WHERE c.id=?"))
+        .bind(id)
+        .fetch_one(&mut *transaction)
+        .await?;
     transaction.commit().await?;
     Ok(Json(comment))
 }
@@ -223,10 +234,6 @@ pub(super) struct PublicComment {
     floor_comment_id: Option<i64>,
     reply_count: i64,
 }
-const COMMENT_SQL: &str = "SELECT c.id,c.user_id,u.username,u.avatar,c.comment_content,c.create_time,
-    c.parent_comment_id,pu.username AS parent_username,c.floor_comment_id,
-    (SELECT COUNT(*) FROM comment child WHERE child.floor_comment_id=c.id AND child.type=c.type) AS reply_count
-    FROM comment c LEFT JOIN user u ON u.id=c.user_id LEFT JOIN user pu ON pu.id=c.parent_user_id";
 async fn comment_page(
     transaction: sqlx::Transaction<'_, sqlx::Sqlite>,
     target: CommentTarget,
@@ -236,24 +243,28 @@ async fn comment_page(
     let (count_sql, items_sql, default_size) = if floor.is_some() {
         (
             "SELECT COUNT(*) FROM comment WHERE floor_comment_id=? AND source=? AND type=?",
-            "WHERE c.floor_comment_id=? AND c.source=? AND c.type=?
-            ORDER BY c.create_time,c.id LIMIT ? OFFSET ?",
+            comment_query!(
+                "WHERE c.floor_comment_id=? AND c.source=? AND c.type=?
+            ORDER BY c.create_time,c.id LIMIT ? OFFSET ?"
+            ),
             5,
         )
     } else {
         (
             "SELECT COUNT(*) FROM comment WHERE source=? AND type=?
             AND (parent_comment_id IS NULL OR parent_comment_id=0)",
-            "WHERE c.source=? AND c.type=?
+            comment_query!(
+                "WHERE c.source=? AND c.type=?
             AND (c.parent_comment_id IS NULL OR c.parent_comment_id=0)
-            ORDER BY c.create_time DESC,c.id DESC LIMIT ? OFFSET ?",
+            ORDER BY c.create_time DESC,c.id DESC LIMIT ? OFFSET ?"
+            ),
             10,
         )
     };
     let pagination = query.bounds(default_size, 50);
     let (source, kind) = target.database_fields();
     let mut count = sqlx::query_scalar(count_sql);
-    let mut rows = sqlx::query_as(sqlx::AssertSqlSafe(format!("{COMMENT_SQL} {items_sql}")));
+    let mut rows = sqlx::query_as(items_sql);
     if let Some(id) = floor {
         count = count.bind(id);
         rows = rows.bind(id);
