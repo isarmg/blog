@@ -109,8 +109,8 @@ where
 {
     type Rejection = Response;
 
-    async fn from_request(request: Request, state: &S) -> Result<Self, Self::Rejection> {
-        let request_id = request.extensions().get::<RequestId>().cloned();
+    async fn from_request(mut request: Request, state: &S) -> Result<Self, Self::Rejection> {
+        let request_id = request.extensions_mut().remove::<RequestId>();
         // Bound only extraction. Once a handler starts, its transaction is not
         // interrupted by this deadline, avoiding uncertain write outcomes.
         tokio::time::timeout(JSON_BODY_TIMEOUT, Json::<T>::from_request(request, state))
