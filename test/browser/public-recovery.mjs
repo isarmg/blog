@@ -675,6 +675,71 @@ async function lovePhotoRecovery(browser) {
   } finally { await page.close(); }
 }
 
+async function photoContinuationFocus(browser) {
+  const photos = Array.from({ length: 25 }, (_, index) => ({
+    id: index + 1, title: `Photo ${index + 1}`, classify: 'Scenes', cover: fixtureImage,
+    url: null, introduction: null, link_type: 'lovePhoto', create_time: '2026-10-08',
+  }));
+  for (const [path, label, finished] of [
+    ['/travel', 'Next page', '~~You have reached the end~~'],
+    ['/love', 'Load more photos', 'End of this photo collection'],
+  ]) {
+    const page = await browser.newPage({ locale: 'en', viewport: { width: 320, height: 640 }, reducedMotion: 'reduce' });
+    try {
+      const reads = [];
+      let respond;
+      await mockApi(page, { authenticated: false });
+      await page.route('**/api/v1/links/classes?*', route => route.fulfill({ json: [{ classify: 'Scenes', count: 25 }] }));
+      await page.route('**/api/v1/links/page?*', route => {
+        const result = pageOf(photos, new URL(route.request().url()));
+        reads.push(result.page);
+        if (result.page === 1) return route.fulfill({ json: result });
+        respond = fail => fail ? unavailable(route) : route.fulfill({ json: result });
+      });
+      await page.goto(`${base}${path}?lang=en`);
+      const action = page.locator('.travel-more');
+      const cards = page.locator('.travel-photo-card');
+      const retry = page.getByRole('button', { name: 'Try again', exact: true });
+      await expect(action).toHaveText(label);
+      await expect(action).toBeEnabled();
+      await page.getByRole('button', { name: 'View photo: Photo 12', exact: true }).focus();
+      await page.keyboard.press('Tab');
+      await expect(action).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect.poll(() => Boolean(respond)).toBe(true);
+      await expect(action).toBeFocused();
+      await expect(action).toBeDisabled();
+      await expect(action).toBeInViewport({ ratio: 1 });
+      await page.keyboard.press('Enter');
+      await respond(true);
+      respond = null;
+
+      await expect(cards).toHaveCount(12);
+      await expect(retry).toBeFocused();
+      await expect(retry).toBeInViewport({ ratio: 1 });
+      await page.keyboard.press('Enter');
+      await expect.poll(() => Boolean(respond)).toBe(true);
+      await expect(action).toBeFocused();
+      await respond(false);
+      respond = null;
+      await expect(cards).toHaveCount(24);
+      await expect(action).toHaveText(label);
+      await expect(action).toBeEnabled();
+      await expect(action).toBeFocused();
+      await expect(action).toBeInViewport({ ratio: 1 });
+
+      await page.keyboard.press('Enter');
+      await expect.poll(() => Boolean(respond)).toBe(true);
+      await respond(false);
+      await expect(cards).toHaveCount(25);
+      const end = page.getByText(finished, { exact: true });
+      await expect(end).toBeFocused();
+      await expect(end).toBeInViewport({ ratio: 1 });
+      assert.deepEqual(reads, [1, 2, 2, 3]);
+    } finally { await page.close(); }
+  }
+}
+
 async function loveNotesRecovery(browser) {
   const page = await browser.newPage({ locale: 'en', viewport: { width: 320, height: 640 }, reducedMotion: 'reduce' });
   const entries = Array.from({ length: 11 }, (_, index) => ({
@@ -1325,6 +1390,7 @@ try {
       await photoRecovery(browser);
       await initialPhotoCollection(browser);
       await lovePhotoRecovery(browser);
+      await photoContinuationFocus(browser);
       await loveNotesRecovery(browser);
       await toolboxGroups(browser);
       await toolboxPager(browser);

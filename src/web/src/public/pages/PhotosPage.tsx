@@ -7,10 +7,10 @@ import {
 } from "../../api/contracts";
 import { request } from "../../api/client";
 import { t } from "@xcss/web/admin-ui/i18n";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ImageLightbox } from "../../shared/MediaPreview";
 import { PublicChrome } from "../PublicChrome";
-import { PhotoGrid } from "../PhotoGallery";
+import { PhotoGrid, usePhotoPageFocus } from "../PhotoGallery";
 
 export function PhotosPage() {
   const [classes, setClasses] = useState<LinkClass[]>([]);
@@ -127,9 +127,7 @@ function PhotoCollection({
     [attempt, setAttempt] = useState(0);
   const loading = useRef(false),
     loadedPage = useRef(0);
-  const pageAction = useRef<HTMLButtonElement>(null);
-  const endMessage = useRef<HTMLParagraphElement>(null);
-  const focusedAction = useRef(false);
+  const { pageAction, endMessage, recordPageActionFocus } = usePhotoPageFocus(result);
   useEffect(() => {
     if (classify === null) return;
     const controller = new AbortController();
@@ -144,7 +142,7 @@ function PhotoCollection({
       .then((value) => {
         if (!controller.signal.aborted) {
           loadedPage.current = page;
-          focusedAction.current = document.activeElement === pageAction.current;
+          recordPageActionFocus();
           setResult(value);
           setError("");
           setItems((current) =>
@@ -171,13 +169,7 @@ function PhotoCollection({
         }
       });
     return () => controller.abort();
-  }, [classify, page, attempt]);
-  useLayoutEffect(() => {
-    if (focusedAction.current && document.activeElement === document.body) {
-      endMessage.current?.focus();
-    }
-    focusedAction.current = false;
-  }, [result]);
+  }, [classify, page, attempt, recordPageActionFocus]);
   function loadMore() {
     if (busy || loading.current) return;
     loading.current = true;

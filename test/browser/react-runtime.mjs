@@ -53,12 +53,17 @@ async function verifyHomeSections(page) {
     ...summary, id: index + 1, article_cover: index === 1 ? fixtureImage : null,
     view_count: 1384, comment_count: 2, like_count: 9,
   }));
+  const longTitle = 'TheInternationalFieldRecordingAndSoundDesignArchive';
+  const recommendations = articles.map((item, index) => index < 2
+    ? { ...item, article_title: `${longTitle}${index + 1}` } : item);
   const requests = [];
   let failure = null;
   let heldCategory;
   let holdCategory = true;
   const unavailable = route => route.fulfill({ status: 503, json: { code: 'service_unavailable', retryable: true } });
-  const sendPage = (route, url = new URL(route.request().url())) => route.fulfill({ json: pageOf(articles, url) });
+  const sendPage = (route, url = new URL(route.request().url())) => route.fulfill({
+    json: pageOf(url.searchParams.get('recommended') === 'true' ? recommendations : articles, url),
+  });
   const cardsIn = ({ title }) => page.getByRole('region', { name: title }).locator('.article-card');
   const avatarInitial = '👩🏽‍💻';
   const siteUrl = '**/api/v1/site';
@@ -100,6 +105,21 @@ async function verifyHomeSections(page) {
   const sidebar = page.locator('.aside-recommended a');
   await expect(sidebar).toHaveCount(5);
   assert.deepEqual(requests.sort(), ['?size=6', '?size=6&recommended=true', '?size=6&sort_id=1']);
+  const viewport = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 640 });
+  const longLinks = page.locator(':is(.aside-featured, .aside-recommended) a').filter({ hasText: longTitle });
+  await expect(longLinks).toHaveCount(4);
+  await page.evaluate(() => document.fonts.ready);
+  await expect.poll(() => longLinks.evaluateAll(links => links.every(link => {
+    const range = document.createRange();
+    range.selectNodeContents(link.lastElementChild);
+    const row = link.getBoundingClientRect();
+    return [range, ...link.querySelectorAll('img')].every(part => {
+      const box = part.getBoundingClientRect();
+      return box.left >= row.left && box.right <= row.right + 1 && box.bottom <= row.bottom + 1;
+    });
+  }))).toBe(true);
+  await page.setViewportSize(viewport);
 
   for (const [problem, message] of [
     ['sections', 'Unable to load home sections'],
@@ -226,6 +246,7 @@ async function verifyReturnToTop(page, destination) {
   const back = page.getByRole('button', { name: 'Back to top', exact: true });
   await expect(back).toBeVisible();
   await back.evaluate(button => {
+    window.returnToTopPosition = null;
     button.addEventListener('click', () => {
       requestAnimationFrame(() => requestAnimationFrame(() => {
         window.returnToTopPosition = window.scrollY;
@@ -315,6 +336,9 @@ try {
       await expect(homeHeading).toHaveText('Believe in the power of stories');
       await expect(page.getByRole('link', { name: /articles/i }).first()).toBeVisible();
       await verifyReturnToTop(page, homeHeading);
+      await page.setViewportSize({ width: 800, height: 150 });
+      await expect(homeHeading).not.toBeInViewport();
+      await verifyReturnToTop(page, page.locator('.public-header .brand'));
       await verifyNavigationCorners(page);
       assert.ok(modules.some(response => /\/assets\/PublicApp-/.test(response.url())));
       assert.ok(modules.every(response => !/\/assets\/AdminApp-/.test(response.url())));

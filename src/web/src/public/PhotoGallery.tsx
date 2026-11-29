@@ -1,4 +1,5 @@
 import { t } from "@xcss/web/admin-ui/i18n";
+import { useCallback, useLayoutEffect, useRef } from "react";
 import { safeImageUrl } from "../shared/MediaPreview";
 
 export type PhotoItem = {
@@ -8,6 +9,28 @@ export type PhotoItem = {
   cover: string | null;
   create_time: string | null;
 };
+
+export function usePhotoPageFocus(result: object | null) {
+  const pageAction = useRef<HTMLButtonElement>(null);
+  const endMessage = useRef<HTMLParagraphElement>(null);
+  const actionHadFocus = useRef(false);
+  const recordPageActionFocus = useCallback(() => {
+    actionHadFocus.current = pageAction.current !== null && document.activeElement === pageAction.current;
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!actionHadFocus.current) return;
+    actionHadFocus.current = false;
+    const focused = document.activeElement;
+    if (focused === document.body) {
+      endMessage.current?.focus();
+    } else if (focused === pageAction.current && focused?.matches(":focus-visible")) {
+      focused.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+    }
+  }, [result]);
+
+  return { pageAction, endMessage, recordPageActionFocus };
+}
 
 export function PhotoGrid({
   items,

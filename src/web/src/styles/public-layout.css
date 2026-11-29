@@ -162,7 +162,7 @@
   font-size: 1rem; line-height: 1.6; white-space: normal; overflow-wrap: anywhere; overflow: hidden;
 }
 .original-public .travel-photo-body small { color: var(--public-muted); font-size: .85rem; }
-.original-public .travel-more { display: block; margin: 24px auto 0; border: 0; }
+.original-public .travel-more { display: block; margin: 24px auto 0; border: 0; scroll-margin-block: 8px; }
 .original-public .travel-more[aria-disabled=true] { opacity: .6; cursor: default; }
 html:has(.original-public .image-lightbox[open]) { overflow: hidden; scrollbar-gutter: stable; }
 .original-public .image-lightbox[open] {

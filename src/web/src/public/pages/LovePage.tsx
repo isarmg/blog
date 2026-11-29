@@ -10,12 +10,12 @@ import {
   type LinkClass,
 } from "../../api/contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
-import { useEffect, useRef, useState, type MouseEventHandler, type Ref } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEventHandler, type Ref } from "react";
 import { publicErrorMessage, request } from "../../api/client";
 import { ImageLightbox, safeImageUrl } from "../../shared/MediaPreview";
 import { BrowsePager, useBrowseFocus } from "../BrowsePager";
 import { useBrowseData } from "../browse";
-import { PhotoGrid, type PhotoItem } from "../PhotoGallery";
+import { PhotoGrid, usePhotoPageFocus, type PhotoItem } from "../PhotoGallery";
 import { PublicChrome, useSiteInfo } from "../PublicChrome";
 import { PublicComments } from "../PublicComments";
 import { ReferencePetals } from "../ReferencePetals";
@@ -97,6 +97,9 @@ export function LovePage() {
   const [photoAttempt, setPhotoAttempt] = useState(0);
   const photoLoading = useRef(false),
     loadedPhotoPage = useRef(0);
+  const { pageAction, endMessage, recordPageActionFocus } = usePhotoPageFocus(photoResult);
+  const photoHeading = useRef<HTMLHeadingElement>(null);
+  const photoRetry = useRef<HTMLButtonElement>(null);
   const [lightbox, setLightbox] = useState<string | null>(null);
   const content = useRef<HTMLDivElement>(null);
 
@@ -160,6 +163,7 @@ export function LovePage() {
       .then((value) => {
         if (controller.signal.aborted) return;
         loadedPhotoPage.current = photoPage;
+        recordPageActionFocus();
         setPhotoResult({
           total: value.total,
           hasMore:
@@ -194,7 +198,16 @@ export function LovePage() {
         }
       });
     return () => controller.abort();
-  }, [tab, classify, photoPage, photoAttempt]);
+  }, [tab, classify, photoPage, photoAttempt, recordPageActionFocus]);
+  useLayoutEffect(() => {
+    const focused = document.activeElement;
+    if (!focused?.matches(":focus-visible")) return;
+    const failedPageAction = photoFailure && focused === pageAction.current;
+    const failedCollection = (photoFailure || classFailure) && focused === photoHeading.current;
+    if (failedPageAction || failedCollection) {
+      photoRetry.current?.focus();
+    }
+  }, [classFailure, photoFailure, pageAction]);
 
   const hisName = love?.man_name || t("他", "Him"),
     herName = love?.woman_name || t("她", "Her");
@@ -288,10 +301,18 @@ export function LovePage() {
     setPhotoPage(loadedPhotoPage.current + 1);
     setPhotoAttempt((value) => value + 1);
   }
-  function retryPhotoFailures() {
+  const retryPhotoFailures: MouseEventHandler<HTMLButtonElement> = (event) => {
+    if (event.currentTarget.matches(":focus-visible")) {
+      const destination = (photoFailure ? pageAction.current : null) ?? photoHeading.current;
+      destination?.focus();
+    }
     if (classFailure) setClassAttempt((value) => value + 1);
-    if (photoFailure) setPhotoAttempt((value) => value + 1);
-  }
+    if (photoFailure && !photoLoading.current) {
+      photoLoading.current = true;
+      setPhotoBusy(true);
+      setPhotoAttempt((value) => value + 1);
+    }
+  };
   function showTab(value: Tab) {
     if (value === "notes" && tab !== value) noteData.retry();
     setTab(value);
@@ -512,7 +533,7 @@ export function LovePage() {
                   </div>
                   <div className="love-section-heading">
                     <div>
-                      <h2>{classify || t("时光相册", "Photo album")}</h2>
+                      <h2 ref={photoHeading} tabIndex={-1}>{classify || t("时光相册", "Photo album")}</h2>
                       <p>
                         {t(
                           "收藏一起看过的风景。",
@@ -534,6 +555,7 @@ export function LovePage() {
                     <Feedback
                       message={photoFailure || classFailure}
                       onRetry={retryPhotoFailures}
+                      buttonRef={photoRetry}
                     />
                   )}
                   {photoBusy && !photos.length ? (
@@ -545,17 +567,23 @@ export function LovePage() {
                       <PhotoGrid items={photos} onPreview={setLightbox} />
                     )
                   )}
-                  {photoResult?.hasMore && (
+                  {photoResult?.hasMore ? (
                     <button
+                      ref={pageAction}
                       type="button"
                       className="travel-more"
-                      disabled={photoBusy}
+                      aria-disabled={photoBusy}
+                      tabIndex={photoBusy ? -1 : undefined}
                       onClick={loadMorePhotos}
                     >
                       {photoBusy
                         ? t("加载中…", "Loading…")
                         : t("加载更多照片", "Load more photos")}
                     </button>
+                  ) : photoResult && photoPage > 1 && (
+                    <p ref={endMessage} className="travel-end" tabIndex={-1}>
+                      {t("已到相册末尾", "End of this photo collection")}
+                    </p>
                   )}
                 </>
               )}

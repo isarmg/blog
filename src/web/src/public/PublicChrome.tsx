@@ -84,6 +84,7 @@ export function PublicChrome({
   const menuId = useId();
   const menu = useRef<HTMLElement>(null);
   const menuToggle = useRef<HTMLButtonElement>(null);
+  const brand = useRef<HTMLAnchorElement>(null);
   const heroHeading = useRef<HTMLHeadingElement>(null);
   const main = useRef<HTMLElement>(null);
   const [dark, setDark] = useState(() => {
@@ -191,7 +192,12 @@ export function PublicChrome({
     });
   }
   function backToTop() {
-    (heroHeading.current ?? main.current)?.focus({ preventScroll: true });
+    const preferred = heroHeading.current ?? main.current;
+    const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
+    const destination = preferred && preferred.getBoundingClientRect().top + window.scrollY < viewportHeight
+      ? preferred
+      : brand.current;
+    destination?.focus({ preventScroll: true });
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     window.scrollTo({ top: 0, behavior: reduceMotion ? "instant" : "smooth" });
   }
@@ -266,7 +272,7 @@ export function PublicChrome({
           }
         }}
       >
-        <a className="brand" href={languageHref("/")} aria-label={t("{0} 首页", "{0} home", [siteName])}>
+        <a ref={brand} className="brand" href={languageHref("/")} aria-label={t("{0} 首页", "{0} home", [siteName])}>
           {logo ? <img src={logo} alt={siteName} /> : siteName}
         </a>
         <div className={menuOpen ? "public-nav-frame open" : "public-nav-frame"}>
