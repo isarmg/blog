@@ -544,11 +544,22 @@ async function correctedPage(browser) {
     ...summary, article_title: 'İstanbul Blog+(News)',
     search_snippet: 'İlk: BLOG+(NEWS), also Blog+(News).',
   };
+  const longTitle = 'W'.repeat(120);
+  const longQuery = 'Q'.repeat(200);
+  const longCategory = 'C'.repeat(64);
+  const longArticles = [1, 2].map(id => ({
+    ...summary, id, sort_id: 2, sort_name: longCategory, article_title: longTitle,
+    excerpt: 'E'.repeat(78), search_snippet: 'Q'.repeat(78),
+  }));
+  await page.route('**/api/v1/categories', route => route.fulfill({
+    json: [{ id: 2, sort_name: longCategory, sort_description: null, priority: 0, article_count: 2 }],
+  }));
   await page.route('**/api/v1/articles?*', route => {
     const url = new URL(route.request().url());
     reads.push(Number(url.searchParams.get('page')));
     const search = url.searchParams.get('search');
-    const matches = search === 'missing' ? [] : search === literalQuery ? [highlighted] : articles;
+    const matches = search === 'missing' ? [] : search === literalQuery ? [highlighted]
+      : search === longQuery || url.searchParams.get('sort_id') === '2' ? longArticles : articles;
     return route.fulfill({ json: pageOf(matches, url) });
   });
   try {
@@ -580,6 +591,28 @@ async function correctedPage(browser) {
     await expect(card.locator('h3 mark')).toHaveText('Blog+(News)');
     await expect(card.locator('.search-snippet')).toHaveText(highlighted.search_snippet);
     await expect(card.locator('.search-snippet mark')).toHaveText(['BLOG+(NEWS)', 'Blog+(News)']);
+
+    await page.setViewportSize({ width: 320, height: 720 });
+    for (const path of ['/sort?lang=en&sort_id=2', `/search?lang=en&q=${longQuery}`]) {
+      await page.goto(`${base}${path}`);
+      await expect(card).toHaveCount(2);
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+      for (const entry of await card.all()) {
+        await expect(entry).toHaveAttribute('data-xcss-server-corner-state', 'clip');
+        await expect(entry.locator('h3')).toHaveText(longTitle);
+        await expect.poll(() => entry.evaluate(node => {
+          const bounds = node.getBoundingClientRect();
+          return [...node.querySelectorAll('h3, .original-list-tags span')].every(text => {
+            const range = document.createRange();
+            range.selectNodeContents(text);
+            const lines = range.getBoundingClientRect();
+            return lines.left >= bounds.left && lines.right <= bounds.right && lines.bottom <= bounds.bottom;
+          });
+        })).toBe(true);
+      }
+    }
+    await page.setViewportSize({ width: 640, height: 720 });
+    for (const entry of await card.all()) await expect(entry).toHaveCSS('display', 'grid');
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 }

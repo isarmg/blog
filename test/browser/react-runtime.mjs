@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { chromium, firefox, expect } from './dependencies.mjs';
 import { preview } from '../tools/assets/test-preview.mjs';
-import { article, fixtureImage, mockApi, pageOf, summary, waitForApplication } from './browser-fixtures.mjs';
+import { article, fixtureImage, mockApi, pageOf, site, summary, waitForApplication } from './browser-fixtures.mjs';
 
 const server = await preview();
 const base = server.url.origin;
@@ -36,6 +36,10 @@ async function verifyHomeSections(page) {
   const unavailable = route => route.fulfill({ status: 503, json: { code: 'service_unavailable', retryable: true } });
   const sendPage = (route, url = new URL(route.request().url())) => route.fulfill({ json: pageOf(articles, url) });
   const cardsIn = ({ title }) => page.getByRole('region', { name: title }).locator('.article-card');
+  const avatarInitial = '👩🏽‍💻';
+  const siteUrl = '**/api/v1/site';
+  const avatarSite = route => route.fulfill({ json: { ...site, web_name: `${avatarInitial} Archive` } });
+  await page.route(siteUrl, avatarSite);
   await page.route('**/api/v1/home-sections', route => failure === 'sections'
     ? unavailable(route) : route.fulfill({ json: sources }));
   await page.route('**/api/v1/articles?*', route => {
@@ -52,6 +56,8 @@ async function verifyHomeSections(page) {
   });
 
   await page.goto(`${base}/?lang=en`);
+  await expect(page.locator('.aside-avatar > span')).toHaveText(avatarInitial);
+  await page.unroute(siteUrl, avatarSite);
   await expect.poll(() => Boolean(heldCategory)).toBe(true);
   await expect(cardsIn(sources[0])).toHaveCount(6);
   await expect(cardsIn(sources[1])).toHaveCount(6);

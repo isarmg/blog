@@ -23,6 +23,10 @@ import { languageHref } from "../../shared/language";
 import { PublicChrome } from "../PublicChrome";
 import { PublicDialog } from "../../shared/MediaPreview";
 
+const avatarNameSegmenter = typeof Intl.Segmenter === "function"
+  ? new Intl.Segmenter(undefined, { granularity: "grapheme" })
+  : undefined;
+
 function HomeArticleCard({ item }: { item: ArticleSummary }) {
   return (
     <a className="article-card" href={languageHref(`/article/${item.id}`)}>
@@ -121,15 +125,21 @@ function HomeAside({
   const searchLanguage = new URLSearchParams(window.location.search).get(
     "lang",
   );
+  const siteName = site?.web_name || "blog";
+  const avatar = safeMediaUrl(site?.avatar);
+  const avatarName = siteName.trim();
+  const initial =
+    avatarNameSegmenter?.segment(avatarName).containing(0)?.segment ??
+    Array.from(avatarName)[0];
   return (
     <aside className="home-aside" aria-label={t("网站侧栏", "Site sidebar")}>
       <section className="aside-profile">
         <div className="aside-avatar">
-          {safeMediaUrl(site?.avatar)
-            ? <img src={safeMediaUrl(site?.avatar)} alt={t("站长头像", "Site owner avatar")} />
-            : <span aria-hidden="true">{(site?.web_name || "blog").trim()[0]}</span>}
+          {avatar
+            ? <img src={avatar} alt={t("站长头像", "Site owner avatar")} />
+            : <span aria-hidden="true">{initial}</span>}
         </div>
-        <h2>{site?.web_name || "blog"}</h2>
+        <h2>{siteName}</h2>
         <div className="aside-stats">
           <span>
             {t("📖 文章", "📖 Articles")}
