@@ -90,6 +90,61 @@ async function checkResourceEditor(page) {
   await page.unroute(pattern);
 }
 
+async function checkHomeSectionSaveFocus(page) {
+  const pattern = '**/api/v1/content/home-sections';
+  const section = { id: 1, title: 'Original section', kind: 'latest', sort_id: null, priority: 0, enabled: true };
+  const draft = 'Unsaved section title';
+  const writes = [];
+  let reads = 0, pending;
+  await page.route(pattern, route => {
+    const request = route.request();
+    if (request.method() === 'GET') {
+      reads++;
+      return route.fulfill({ json: [section] });
+    }
+    assert.equal(request.method(), 'PUT');
+    writes.push(request.postDataJSON());
+    pending = route;
+  });
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(`${base}admin?lang=en#home`);
+  const title = page.getByLabel('Section 1 title', { exact: true });
+  const save = page.getByRole('button', { name: 'Save sections', exact: true });
+  const saving = page.getByRole('button', { name: 'Saving…', exact: true });
+  await title.fill(draft);
+  await save.focus();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => writes.length).toBe(1);
+  await expect(saving).toBeFocused();
+  await expect(saving).toBeDisabled();
+  await expect(saving).toBeInViewport({ ratio: 1 });
+  await expect(title).toBeDisabled();
+  await page.keyboard.press('Enter');
+  await settle(page);
+  assert.equal(writes.length, 1, 'a pending save ignores another keyboard activation');
+  await failed(pending);
+  const error = page.getByRole('alert');
+  const retry = error.getByRole('button', { name: 'Try again', exact: true });
+  await expect(error).toContainText('The service is temporarily unavailable.');
+  await expect(save).toBeFocused();
+  await expect(title).toHaveValue(draft);
+  await page.keyboard.press('Tab');
+  await expect(retry).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => writes.length).toBe(2);
+  await expect(saving).toBeFocused();
+  await expect(saving).toBeInViewport({ ratio: 1 });
+  assert.deepEqual(writes[1], writes[0]);
+  await pending.fulfill({ json: [{ ...section, title: draft }] });
+  await expect(page.getByText('Home sections saved', { exact: true })).toBeVisible();
+  await expect(save).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Add category section', exact: true })).toBeFocused();
+  assert.equal(reads, 1);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.unroute(pattern);
+}
+
 async function articlePaginationFocus(page) {
   const pattern = '**/api/v1/content/articles?*';
   const articles = Array.from({ length: 31 }, (_, index) => ({
@@ -316,6 +371,7 @@ try {
       }));
 
       await checkResourceEditor(page);
+      await checkHomeSectionSaveFocus(page);
       for (const [kind, field, record] of cases) {
         const reads = [], pending = [];
         const pattern = `**/api/v1/content/${kind}?*`;
@@ -510,7 +566,7 @@ try {
       await expect(page.getByRole('status').filter({ hasText: 'Your comment has been posted.' })).toBeVisible();
       assert.equal(postBodies.length, 2); assert.deepEqual(postBodies[1], postBodies[0]);
       assert.ok(modules.length >= 1); assert.deepEqual(errors, []);
-      console.log(`${engine.name()}: page retry, retained taxonomy, DELETE serialization/clamping/cancellation, upload cancellation and unknown-write recovery passed`);
+      console.log(`${engine.name()}: page retry, home section save focus, retained taxonomy, DELETE serialization/clamping/cancellation, upload cancellation and unknown-write recovery passed`);
       await page.close();
     } finally { await browser.close(); }
   }

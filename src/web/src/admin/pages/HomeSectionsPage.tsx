@@ -6,7 +6,7 @@ import {
 } from "../../api/contracts";
 import { DisplayError, publicErrorMessage, request } from "../../api/client";
 import { t } from "@xcss/web/admin-ui/i18n";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useAdminApplication } from "@xcss/web/admin-shell";
 import {
   Button,
@@ -31,6 +31,7 @@ export function HomeSectionsPage() {
     [categoryFailure, setCategoryFailure] = useState("");
   const [saving, setSaving] = useState(false);
   const savePending = useRef<AbortController | null>(null);
+  const saveButtonId = useId();
   const movedButton = useRef<HTMLButtonElement | null>(null);
   const [version, setVersion] = useState(0),
     [categoryVersion, setCategoryVersion] = useState(0);
@@ -157,7 +158,13 @@ export function HomeSectionsPage() {
             )}
           </p>
         </div>
-        <Button disabled={saving || !rows} onClick={() => void save()}>
+        <Button
+          id={saveButtonId}
+          disabled={!rows}
+          aria-disabled={saving}
+          tabIndex={saving ? -1 : undefined}
+          onClick={() => void save()}
+        >
           {saving ? t("保存中…", "Saving…") : t("保存栏目", "Save sections")}
         </Button>
       </PageHeader>
@@ -172,7 +179,16 @@ export function HomeSectionsPage() {
         </ErrorState>
       )}
       {failure && (
-        <ErrorState onRetry={() => void save()}>{failure}</ErrorState>
+        <div
+          style={{ display: "contents" }}
+          onClickCapture={(event) => {
+            if (event.detail === 0 && event.currentTarget.contains(document.activeElement)) {
+              document.getElementById(saveButtonId)?.focus();
+            }
+          }}
+        >
+          <ErrorState onRetry={() => void save()}>{failure}</ErrorState>
+        </div>
       )}
       {rows ? (
         <fieldset className="xocs-fieldset" disabled={saving}>
