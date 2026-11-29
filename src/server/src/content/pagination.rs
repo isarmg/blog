@@ -41,7 +41,8 @@ pub(super) struct PageBounds {
 }
 
 impl PageBounds {
-    // Count and rows share the caller’s snapshot. Rows takes LIMIT and OFFSET last.
+    // Count matches the unpaginated rows in the caller’s snapshot.
+    // The row query takes LIMIT and OFFSET last.
     pub(super) async fn fetch<T>(
         self,
         mut transaction: SqliteTransaction<'_>,
@@ -52,11 +53,15 @@ impl PageBounds {
         T: for<'row> FromRow<'row, SqliteRow> + Send + Unpin,
     {
         let total = count.fetch_one(&mut *transaction).await?;
-        let items = rows
-            .bind(self.size)
-            .bind((self.page - 1) * self.size)
-            .fetch_all(&mut *transaction)
-            .await?;
+        let offset = (self.page - 1) * self.size;
+        let items = if offset < total {
+            rows.bind(self.size)
+                .bind(offset)
+                .fetch_all(&mut *transaction)
+                .await?
+        } else {
+            Vec::new()
+        };
         transaction.commit().await?;
         Ok(PageResult {
             items,

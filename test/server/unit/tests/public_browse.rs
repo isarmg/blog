@@ -50,8 +50,15 @@ async fn public_browse_filters_count_and_page_in_the_same_stable_order() {
         .collect();
     assert_eq!(ids, (1..=13).rev().map(|n| n * 2).collect::<Vec<_>>());
     assert_eq!(articles(&app, "sort_id=1&label_id=2").await["total"], 1);
-    assert_eq!(articles(&app, "sort_id=2&label_id=1").await["total"], 0);
+    assert_eq!(
+        articles(&app, "sort_id=2&label_id=1").await,
+        serde_json::json!({"items": [], "total": 0, "page": 1, "size": 12})
+    );
     assert_eq!(articles(&app, "sort_id=2").await["items"][0]["id"], 29);
+    assert_eq!(
+        articles(&app, "sort_id=2&page=2&size=1").await,
+        serde_json::json!({"items": [], "total": 1, "page": 2, "size": 1})
+    );
     assert_eq!(
         articles(&app, &format!("{filter}&page=3")).await["items"],
         serde_json::json!([])
