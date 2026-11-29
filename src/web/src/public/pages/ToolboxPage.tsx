@@ -1,14 +1,8 @@
 import { mediaBackground, safeMediaUrl } from "../../shared/site-media";
-import {
-  isLinkPage,
-  isSiteInfo,
-  type Link,
-  type SiteInfo,
-} from "../../api/contracts";
-import { request } from "../../api/client";
+import { isLinkPage, type Link } from "../../api/contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useEffect, useState } from "react";
-import { PublicChrome } from "../PublicChrome";
+import { PublicChrome, useSiteInfo } from "../PublicChrome";
 import { languageHref } from "../../shared/language";
 import { useBrowseData } from "../browse";
 import { safeHttpUrl } from "../http-url";
@@ -36,7 +30,7 @@ export function ToolboxPage() {
   );
   const result = data.value,
     items = result?.items ?? [];
-  const [site, setSite] = useState<SiteInfo | null>(null);
+  const site = useSiteInfo();
   useEffect(() => {
     const restore = () => {
       setTab(toolboxTab());
@@ -54,25 +48,13 @@ export function ToolboxPage() {
     setTab(next);
     setPage(1);
   }
-  useEffect(() => {
-    const controller = new AbortController();
-    void request("/api/v1/site", isSiteInfo, { signal: controller.signal })
-      .then((value) => {
-        if (!controller.signal.aborted) setSite(value);
-      })
-      .catch(() => {});
-    return () => controller.abort();
-  }, []);
-  const groups = items.reduce<Record<string, Link[]>>((result, item) => {
-    const name = item.classify || t("我的收藏", "My favorites");
-    (result[name] ??= []).push(item);
-    return result;
-  }, {});
-  const friendGroups = items.reduce<Record<string, Link[]>>((result, item) => {
-    const name = item.classify || t("🥇友情链接", "🥇 Friend links");
-    (result[name] ??= []).push(item);
-    return result;
-  }, {});
+  const inspiration = t("♥️青出于蓝", "♥️ Inspiration");
+  const friendLinks = t("🥇友情链接", "🥇 Friend links");
+  const groups: Record<string, Link[]> = Object.create(null);
+  if (tab !== "music") {
+    const fallback = tab === "friends" ? friendLinks : t("我的收藏", "My favorites");
+    for (const item of items) (groups[item.classify || fallback] ??= []).push(item);
+  }
   return (
     <PublicChrome site={site} plainHeader title={t("百宝箱", "Toolbox")}>
       <div className="favorite-page">
@@ -173,20 +155,14 @@ export function ToolboxPage() {
                 </div>
               </section>
               {[
-                t("♥️青出于蓝", "♥️ Inspiration"),
-                t("🥇友情链接", "🥇 Friend links"),
-                ...Object.keys(friendGroups).filter(
-                  (name) =>
-                    ![
-                      t("♥️青出于蓝", "♥️ Inspiration"),
-                      t("🥇友情链接", "🥇 Friend links"),
-                    ].includes(name),
-                ),
+                inspiration,
+                friendLinks,
+                ...Object.keys(groups).filter((name) => name !== inspiration && name !== friendLinks),
               ].map((name) => (
                 <FavoriteGroup
                   key={name}
                   name={name}
-                  items={friendGroups[name] || []}
+                  items={groups[name] ?? []}
                 />
               ))}
             </div>

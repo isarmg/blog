@@ -127,6 +127,51 @@ async function photoRecovery(browser) {
   } finally { await page.close(); }
 }
 
+async function toolboxGroups(browser) {
+  const page = await browser.newPage({ locale: 'en', viewport: { width: 1280, height: 900 } });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await mockApi(page, { authenticated: false });
+  const classes = ['10', 'constructor', '2', '__proto__', null];
+  const audioPath = '/__test-media/toolbox.wav';
+  // A short PCM WAV lets the audio element resolve its metadata locally.
+  const audio = Buffer.from('UklGRjQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YRAAAAAAAAAAAAAAAAAAAAAAAAAA', 'base64');
+  await page.route(`**${audioPath}`, route => route.fulfill({ contentType: 'audio/wav', body: audio }));
+  await page.route('**/api/v1/links/page?*', route => {
+    const url = new URL(route.request().url());
+    const kind = url.searchParams.get('kind');
+    assert.equal(url.searchParams.get('size'), '24');
+    const links = Array.from({ length: 25 }, (_, index) => ({
+      id: index + 1, title: `${kind} ${index + 1}`, classify: classes[index % classes.length],
+      cover: null, url: kind === 'funny' ? audioPath : null, introduction: null, link_type: kind, create_time: null,
+    }));
+    return route.fulfill({ json: pageOf(links, url) });
+  });
+  try {
+    await page.goto(`${base}/favorite?lang=en`);
+    const groups = page.locator('.favorite-link-group h2');
+    const favorites = ['2', '10', 'constructor', '__proto__', 'My favorites'];
+    await expect(groups).toHaveText(favorites);
+    await expect(page.locator('.favorite-link-card')).toHaveCount(24);
+    await page.getByRole('button', { name: 'Next page', exact: true }).click();
+    await expect(page.getByText('favorites 25', { exact: true })).toBeVisible();
+    await expect(groups).toHaveText(['My favorites']);
+
+    await page.getByRole('button', { name: /^Friends\b/ }).click();
+    await expect(groups).toHaveText(['♥️ Inspiration', '🥇 Friend links', '2', '10', 'constructor', '__proto__']);
+    await expect(page.locator('.favorite-link-card')).toHaveCount(24);
+    await page.goBack();
+    await expect(groups).toHaveText(favorites);
+    await expect(page.getByText('favorites 1', { exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: /^Music\b/ }).click();
+    await expect(page.getByRole('button', { name: 'funny 2 constructor', exact: true })).toBeVisible();
+    await expect(page.locator('audio')).toHaveAttribute('src', `${base}${audioPath}`);
+    await expect(groups).toHaveCount(0);
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+}
+
 async function renderedLanguage(browser) {
   const context = await browser.newContext({ locale: 'en', viewport: { width: 1280, height: 900 } });
   const errors = [];
@@ -267,10 +312,11 @@ try {
     try {
       await articleRecovery(browser);
       await photoRecovery(browser);
+      await toolboxGroups(browser);
       await renderedLanguage(browser);
       await correctedPage(browser);
       await publicModals(browser);
-      console.log(`${engine.name()}: article errors/access/retry, overlapping photos, rendered locale/new tabs, corrected page history and native public modal focus passed`);
+      console.log(`${engine.name()}: article errors/access/retry, overlapping photos, Toolbox grouping, rendered locale/new tabs, corrected page history and native public modal focus passed`);
     } finally { await browser.close(); }
   }
 } finally { await server.close(); }
