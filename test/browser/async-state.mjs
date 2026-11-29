@@ -358,6 +358,7 @@ try {
       const remainingCategory = { id: 1, sort_name: 'Retained category', sort_description: null, priority: 0, article_count: 0 };
       let deletedCategory = false;
       let failCategoryRefresh = true;
+      let heldCategoryDelete;
       await page.route(categoryPath, route => {
         if (!deletedCategory) {
           return route.fulfill({ json: [remainingCategory, { ...remainingCategory, id: 42, sort_name: 'Deleted category' }] });
@@ -366,19 +367,33 @@ try {
       });
       await page.route(categoryDelete, route => {
         assert.equal(route.request().method(), 'DELETE');
-        deletedCategory = true;
-        return route.fulfill({ json: { deleted: true } });
+        assert.equal(heldCategoryDelete, undefined);
+        heldCategoryDelete = route;
       });
+      await page.setViewportSize({ width: 320, height: 568 });
       await page.goto(`${base}admin?lang=en#categories`);
-      const categoryTable = page.getByRole('table');
-      await categoryTable.getByRole('row', { name: /Deleted category/ }).getByRole('button', { name: 'Delete', exact: true }).click();
+      const categoryTable = page.getByRole('table', { name: 'Category list', exact: true });
+      const removedRow = categoryTable.getByRole('row', { name: /Deleted category/ });
+      const removeCategory = removedRow.getByRole('button', { name: 'Delete', exact: true });
+      await removedRow.getByRole('button', { name: 'Edit', exact: true }).focus();
+      await page.keyboard.press('Tab');
+      await expect(removeCategory).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect.poll(() => Boolean(heldCategoryDelete)).toBe(true);
+      await expect(removeCategory).toBeFocused();
+      await expect(removeCategory).toBeDisabled();
+      await page.keyboard.press('Enter');
+      deletedCategory = true;
+      await heldCategoryDelete.fulfill({ json: { deleted: true } });
       await expect(page.getByRole('alert')).toBeVisible();
       await expect(categoryTable).toContainText('Retained category');
       await expect(categoryTable).not.toContainText('Deleted category');
+      await expect(categoryTable.getByRole('button', { name: 'Edit', exact: true })).toBeFocused();
       failCategoryRefresh = false;
       await page.getByRole('button', { name: 'Try again', exact: true }).click();
       await expect(page.getByRole('alert')).toHaveCount(0);
       await expect(categoryTable).toContainText('Retained category');
+      await page.setViewportSize({ width: 1280, height: 900 });
       await page.unroute(categoryPath);
       await page.unroute(categoryDelete);
 

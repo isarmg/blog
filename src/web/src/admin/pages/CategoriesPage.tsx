@@ -2,7 +2,7 @@ import { isDeleted } from "../../api/admin-contracts";
 import { isCategories, isCategory, type Category } from "../../api/contracts";
 import { publicErrorMessage } from "../../api/client";
 import { t } from "@xcss/web/admin-ui/i18n";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useAdminApplication } from "@xcss/web/admin-shell";
 import {
   Button,
@@ -26,6 +26,8 @@ export function CategoriesPage() {
   const [refresh, setRefresh] = useState(0);
   const [busy, setBusy] = useState(true);
   const [saving, setSaving] = useState(false);
+  const categoryForm = useRef<HTMLFormElement>(null);
+  const deleteFocus = useRef<HTMLElement | null>(null);
   const savePending = useRef<AbortController | null>(null);
   const deletePending = useRef<{
       id: number;
@@ -33,6 +35,11 @@ export function CategoriesPage() {
     } | null>(null),
     editingId = useRef<number | null>(null);
   const [deleting, setDeleting] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const target = deleteFocus.current;
+    deleteFocus.current = null;
+    if (target?.isConnected && document.activeElement === document.body) target.focus();
+  }, [categories]);
   useEffect(() => {
     setSaving(false);
     setDeleting(null);
@@ -124,7 +131,7 @@ export function CategoriesPage() {
       }
     }
   }
-  async function remove(id: number) {
+  async function remove(id: number, opener: HTMLButtonElement) {
     if (
       savePending.current ||
       deletePending.current ||
@@ -141,6 +148,13 @@ export function CategoriesPage() {
         signal: controller.signal,
       });
       if (controller.signal.aborted) return;
+      if (document.activeElement === opener) {
+        const row = opener.closest("tr");
+        const neighbor = row?.nextElementSibling ?? row?.previousElementSibling;
+        deleteFocus.current = neighbor?.querySelector("button")
+          ?? categoryForm.current?.querySelector("input")
+          ?? null;
+      }
       setCategories((current) => current.filter((item) => item.id !== id));
       if (editingId.current === id) reset();
       setRefresh((value) => value + 1);
@@ -182,7 +196,7 @@ export function CategoriesPage() {
         </ErrorState>
       )}
       <fieldset className="xocs-fieldset" disabled={saving}>
-        <form className="inline-form" onSubmit={(event) => void save(event)}>
+        <form ref={categoryForm} className="inline-form" onSubmit={(event) => void save(event)}>
           <FormField label={t("分类名称", "Category name")}>
             <TextField
               required
@@ -222,7 +236,7 @@ export function CategoriesPage() {
           )}
         </form>
         {categories.length ? (
-          <Table aria-label={t("分类列表", "Category list")}>
+          <Table className="xocs-category-table" aria-label={t("分类列表", "Category list")}>
             <thead>
               <tr>
                 <th>{t("名称", "Name")}</th>
@@ -244,8 +258,9 @@ export function CategoriesPage() {
                       </Button>
                       <Button
                         className="xcss-danger"
-                        disabled={deleting !== null}
-                        onClick={() => void remove(item.id)}
+                        aria-disabled={deleting !== null}
+                        tabIndex={deleting !== null ? -1 : undefined}
+                        onClick={(event) => void remove(item.id, event.currentTarget)}
                       >
                         {t("删除", "Delete")}
                       </Button>

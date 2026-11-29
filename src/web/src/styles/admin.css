@@ -36,9 +36,9 @@
 .xocs-admin-workspace .pager .xcss-button,
 .xocs-admin-workspace .xocs-letter-form .xcss-button[type=submit] { scroll-margin-block: var(--xcss-space-2); }
 .xocs-admin-workspace .xocs-home-sections .xcss-button[aria-disabled] { scroll-margin: var(--xcss-space-2); }
-.xocs-admin-workspace :is(.pager,.xocs-settings-form,.xocs-home-sections,.xocs-letter-form) .xcss-button[aria-disabled=true] { opacity: .6; cursor: not-allowed; }
+.xocs-admin-workspace :is(.pager,.xocs-settings-form,.xocs-home-sections,.xocs-letter-form,.xocs-category-table) .xcss-button[aria-disabled=true] { opacity: .6; cursor: not-allowed; }
 @media (forced-colors: active) {
-  .xocs-admin-workspace :is(.pager,.xocs-settings-form,.xocs-home-sections,.xocs-letter-form) .xcss-button[aria-disabled=true] { color: GrayText; opacity: 1; }
+  .xocs-admin-workspace :is(.pager,.xocs-settings-form,.xocs-home-sections,.xocs-letter-form,.xocs-category-table) .xcss-button[aria-disabled=true] { color: GrayText; opacity: 1; }
 }
 .xocs-dashboard-sections { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--xcss-content-spacing); }
 .xocs-dashboard-sections nav { display: flex; flex-wrap: wrap; gap: var(--xcss-space-2) var(--xcss-space-3); }
