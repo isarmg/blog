@@ -27,8 +27,13 @@ pub(super) async fn note_page(
         "SELECT COUNT(*) FROM wei_yan WHERE type='friend' AND user_id=? AND is_public=1",
     )
     .bind(author);
-    let rows = sqlx::query_as("SELECT w.id,w.user_id,u.username,w.content,w.image_path,w.like_count,w.is_public,w.create_time FROM wei_yan w LEFT JOIN user u ON u.id=w.user_id WHERE w.type='friend' AND w.user_id=? AND w.is_public=1 ORDER BY w.id DESC LIMIT ? OFFSET ?")
-        .bind(author);
+    let rows = sqlx::query_as(
+        "SELECT w.id,w.user_id,(SELECT username FROM user WHERE id=?1) AS username,
+                w.content,w.image_path,w.like_count,w.is_public,w.create_time
+         FROM wei_yan w WHERE w.type='friend' AND w.user_id=?1 AND w.is_public=1
+         ORDER BY w.id DESC LIMIT ?2 OFFSET ?3",
+    )
+    .bind(author);
     pagination.fetch(transaction, count, rows).await.map(Json)
 }
 

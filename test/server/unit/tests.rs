@@ -600,24 +600,32 @@ async fn public_journal_pagination_keeps_author_entries_and_hides_private_entrie
         .unwrap();
     sqlx::query("INSERT INTO wei_yan(id,user_id,content,type,is_public) VALUES(1,1,'First public entry','friend',1),(2,1,'Second public entry','friend',1),(3,1,'Private entry','friend',0),(4,2,'Another author','friend',1)")
         .execute(&pool).await.unwrap();
-    for (page, content) in [(1, "Second public entry"), (2, "First public entry")] {
-        let response = app
-            .clone()
-            .oneshot(
-                Request::builder()
-                    .uri(format!("/api/v1/notes/page?page={page}&size=1"))
-                    .body(Body::empty())
-                    .unwrap(),
-            )
+    for username in [Some("site-author"), None] {
+        sqlx::query("UPDATE user SET username=? WHERE id=1")
+            .bind(username)
+            .execute(&pool)
             .await
             .unwrap();
-        assert_eq!(response.status(), StatusCode::OK);
-        let body = body_json(response).await;
-        assert_eq!(body["total"], 2);
-        assert_eq!(body["items"].as_array().unwrap().len(), 1);
-        assert_eq!(body["items"][0]["content"], content);
-        assert!(!body.to_string().contains("Private entry"));
-        assert!(!body.to_string().contains("Another author"));
+        for (page, content) in [(1, "Second public entry"), (2, "First public entry")] {
+            let response = app
+                .clone()
+                .oneshot(
+                    Request::builder()
+                        .uri(format!("/api/v1/notes/page?page={page}&size=1"))
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(response.status(), StatusCode::OK);
+            let body = body_json(response).await;
+            assert_eq!(body["total"], 2);
+            assert_eq!(body["items"].as_array().unwrap().len(), 1);
+            assert_eq!(body["items"][0]["content"], content);
+            assert_eq!(body["items"][0]["username"], serde_json::json!(username));
+            assert!(!body.to_string().contains("Private entry"));
+            assert!(!body.to_string().contains("Another author"));
+        }
     }
 }
 
