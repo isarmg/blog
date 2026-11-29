@@ -1,7 +1,6 @@
 import {
   isResourcePage,
   isDeleted,
-  isUploadedImage,
   type Resource,
 } from "../../api/admin-contracts";
 import { publicErrorMessage } from "../../api/client";
@@ -17,7 +16,7 @@ import {
   Table,
 } from "@xcss/web/admin-ui";
 import { FilePicker } from "../media/FilePicker";
-import { uploadFilename } from "../media/upload-filename";
+import { imageTypes, requestMediaUpload } from "../media/upload-media";
 import { AdminPager, useAdminPage } from "../pagination";
 
 export function ResourcesPage() {
@@ -54,18 +53,7 @@ export function ResourcesPage() {
     setSaving(true);
     setFailure("");
     try {
-      const result = await client.request(
-        "/api/v1/content/upload",
-        isUploadedImage,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": file.type || "application/octet-stream",
-            "X-File-Name": uploadFilename(file.name),
-          },
-          body: file,
-        },
-      );
+      const result = await requestMediaUpload(client, "image", file);
       setUploaded(result.path);
       setFile(null);
       if (fileInput.current) fileInput.current.value = "";
@@ -163,7 +151,7 @@ export function ResourcesPage() {
             )}
             inputRef={fileInput}
             filename={file?.name}
-            accept="image/png,image/jpeg,image/gif,image/webp"
+            accept={imageTypes}
             onChange={(event) => setFile(event.target.files?.[0] || null)}
           />
           <Button type="submit" disabled={!file || saving}>

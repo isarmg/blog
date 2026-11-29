@@ -10,7 +10,8 @@ type MediaClient = {
 
 export type MediaKind = 'image' | 'video';
 
-export const imageTypes = 'image/png,image/jpeg,image/gif,image/webp';
+export const imageMimeTypes: readonly string[] = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
+export const imageTypes = imageMimeTypes.join(',');
 export const videoTypes = 'video/mp4,video/webm';
 
 export function isUploadedVideo(value: unknown): value is { id: number; path: string; mime_type: string; size: number } {
@@ -21,7 +22,7 @@ export function isUploadedVideo(value: unknown): value is { id: number; path: st
 }
 
 export async function uploadMedia(client: MediaClient, kind: MediaKind, file: File, signal: AbortSignal) {
-  const types = (kind === 'video' ? videoTypes : imageTypes).split(',');
+  const types = kind === 'video' ? videoTypes.split(',') : imageMimeTypes;
   const limit = kind === 'video' ? 50 : 10;
   if (!types.includes(file.type) || file.size === 0 || file.size > limit * 1024 * 1024) {
     throw new DisplayError(t(
@@ -30,9 +31,13 @@ export async function uploadMedia(client: MediaClient, kind: MediaKind, file: Fi
       [limit],
     ));
   }
+  return requestMediaUpload(client, kind, file, signal);
+}
+
+export function requestMediaUpload(client: MediaClient, kind: MediaKind, file: File, signal?: AbortSignal) {
   const options: RequestInit = {
     method: 'POST',
-    headers: { 'Content-Type': file.type, 'X-File-Name': uploadFilename(file.name) },
+    headers: { 'Content-Type': file.type || 'application/octet-stream', 'X-File-Name': uploadFilename(file.name) },
     body: file,
     signal,
   };

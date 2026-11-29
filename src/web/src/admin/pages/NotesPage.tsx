@@ -1,4 +1,4 @@
-import { isDeleted, isNotesPage, isUploadedImage } from "../../api/admin-contracts";
+import { isDeleted, isNotesPage } from "../../api/admin-contracts";
 import { formatUtcTime } from "../../shared/utc-time";
 import { isNote, type Note } from "../../api/contracts";
 import { publicErrorMessage } from "../../api/client";
@@ -16,7 +16,7 @@ import {
 } from "@xcss/web/admin-ui";
 import { FilePicker } from "../media/FilePicker";
 import { ImageLightbox, safeImageUrl } from "../../shared/MediaPreview";
-import { uploadFilename } from "../media/upload-filename";
+import { imageMimeTypes, imageTypes, requestMediaUpload } from "../media/upload-media";
 import { AdminPager, useAdminPage } from "../pagination";
 import { shouldConfirmCreation, type CreationRequest } from "../creation-request";
 import { isTextLengthValid } from "../text-length";
@@ -99,9 +99,7 @@ export function NotesPage() {
     if (!file || savePending.current || uploadPending.current) return;
     if (
       file.size > 10 * 1024 * 1024 ||
-      !["image/png", "image/jpeg", "image/gif", "image/webp"].includes(
-        file.type,
-      )
+      !imageMimeTypes.includes(file.type)
     ) {
       setFailure(
         t(
@@ -116,19 +114,7 @@ export function NotesPage() {
     setUploading(true);
     setFailure("");
     try {
-      const result = await client.request(
-        "/api/v1/content/upload",
-        isUploadedImage,
-        {
-          method: "POST",
-          signal: controller.signal,
-          headers: {
-            "Content-Type": file.type,
-            "X-File-Name": uploadFilename(file.name),
-          },
-          body: file,
-        },
-      );
+      const result = await requestMediaUpload(client, "image", file, controller.signal);
       if (controller.signal.aborted || uploadPending.current !== controller)
         return;
       setImagePath(result.path);
@@ -351,7 +337,7 @@ export function NotesPage() {
             label={t("随笔图片", "Note image")}
             filename={filename}
             disabled={busy}
-            accept="image/png,image/jpeg,image/gif,image/webp"
+            accept={imageTypes}
             onChange={(event) => {
               const file = event.target.files?.[0];
               event.target.value = "";

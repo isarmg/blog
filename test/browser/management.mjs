@@ -6,6 +6,7 @@ import { article, mockApi, pageOf, site, session, summary } from './browser-fixt
 const server = await preview();
 const base = server.url.origin;
 const image = { name: 'note.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64') };
+const fileName = '新文件.png';
 try {
   for (const engine of [chromium, firefox]) {
     const browser = await engine.launch();
@@ -38,8 +39,13 @@ try {
         }
         if (pathname === '/api/v1/content/labels') return json([{ id: 1, sort_id: 1, label_name: 'Tag', label_description: null }]);
         if (pathname === '/api/v1/content/upload') {
-          assert.equal(request.headers()['content-type'], image.mimeType); assert.deepEqual(request.postDataBuffer(), image.buffer);
-          const resource = { id: 1, original_name: image.name, path: `/media/${'a'.repeat(64)}.png`, resource_type: 'image', size: image.buffer.length, status: 1, create_time: null };
+          const filename = decodeURIComponent(request.headers()['x-file-name']);
+          const noteImage = filename === image.name;
+          assert.ok(noteImage || filename === fileName);
+          assert.equal(request.headers()['x-file-name'], encodeURIComponent(filename));
+          assert.equal(request.headers()['content-type'], noteImage ? image.mimeType : 'application/octet-stream');
+          assert.deepEqual(request.postDataBuffer(), image.buffer);
+          const resource = { id: noteImage ? 1 : 2, original_name: filename, path: `/media/${'a'.repeat(64)}.png`, resource_type: 'image', size: image.buffer.length, status: 1, create_time: null };
           media = [resource]; return json({ id: resource.id, path: resource.path, mime_type: image.mimeType, size: resource.size });
         }
         if (pathname === '/api/v1/content/notes') return json(pageOf(notes.map(note => ({ ...note, username: author })), url));
@@ -149,6 +155,16 @@ try {
       await page.goto(`${base}/admin?lang=en#notes`); noteRow = page.getByRole('row').filter({ hasText: 'Edited note' }); await noteRow.getByRole('button', { name: 'Edit', exact: true }).click();
       await page.getByRole('button', { name: 'Remove image', exact: true }).click(); await page.getByRole('button', { name: 'Save changes', exact: true }).click(); await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toHaveCount(0); assert.equal(notes[0].image_path, null);
       await page.goto(`${base}/admin?lang=en#resources`); await fileRow.getByRole('button', { name: 'Delete', exact: true }).click(); await expect(fileRow).toHaveCount(0); assert.deepEqual(media, []);
+      // Create the File in the browser because the chooser fixture fills in a MIME type.
+      await page.locator('input[type=file]').evaluate((input, fixture) => {
+        const selection = new DataTransfer();
+        selection.items.add(new File([Uint8Array.from(fixture.bytes)], fixture.name));
+        input.files = selection.files;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      }, { name: fileName, bytes: [...image.buffer] });
+      await page.getByRole('button', { name: 'Upload', exact: true }).click();
+      await expect(page.getByRole('table', { name: 'File list', exact: true })).toContainText(fileName);
+      await expect(page.getByText(media[0].path, { exact: true })).toBeVisible();
 
       await page.goto(`${base}/admin?lang=en#edit/1`); await page.getByRole('textbox', { name: /^Password hint\b/ }).fill('A useful hint');
       await page.getByRole('button', { name: 'Save article', exact: true }).click(); await expect(page.getByRole('region', { name: 'Articles', exact: true })).toBeVisible(); assert.equal(adminArticle.tips, 'A useful hint');
