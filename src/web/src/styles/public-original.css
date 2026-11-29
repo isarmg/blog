@@ -221,11 +221,6 @@
 .original-public .travel-banner p{margin-top:auto}
 .original-public .travel-content>.original-tag-panel{max-width:none;justify-content:flex-start;margin-bottom:35px}
 .original-public .travel-content>h2{font-size:1.5rem;font-weight:500;margin:0 0 25px}
-.original-public .travel-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
-.original-public .travel-grid button{position:relative;height:300px;border:0;background:#d9e5e7;color:#fff;cursor:pointer;text-align:left}
-.original-public .travel-grid button img{width:100%;height:100%;object-fit:cover;transition:transform .5s}
-.original-public .travel-grid button:hover img{transform:scale(1.08)}
-.original-public .travel-grid button strong{position:absolute;left:0;right:0;bottom:0;padding:40px 18px 18px;background:linear-gradient(transparent,#0009)}
 .original-public .travel-more{display:block;margin:35px auto;border:0;padding:10px 35px;background:var(--blog-green);color:#fff;cursor:pointer}
 .original-public .travel-end{text-align:center;color:#777;padding:30px}
 
@@ -293,7 +288,7 @@
 .original-public .love-timer{text-align:center;padding:15px 10px 35px}.original-public .love-timer h1{font-size:1.25rem;font-weight:400}.original-public .love-timer p{font-size:1.35rem}.original-public .love-timer strong{color:#ee798f;font-size:1.7rem}.original-public .love-timer small{color:#8c6c79}
 .original-public .love-tabs button{border:0;padding:20px 10px;background:#fff;box-shadow:0 1px 20px -6px #0005;cursor:pointer;font:inherit;color:#57616b}
 .original-public .love-tabs button.active,.original-public .love-tabs button:hover{background:#fff1f4;color:#d6627b}
-.original-public .love-wishes{background:#fff;padding:24px}.original-public .love-content .travel-grid{margin-top:20px}
+.original-public .love-wishes{background:#fff;padding:24px}
 .original-public .push-dialog{position:fixed;inset:0;margin:auto;width:min(650px,calc(100% - 40px));height:fit-content;max-height:90vh;overflow:auto;padding:26px 30px 32px;border:0;background:#fff;color:#555;text-align:center;box-shadow:0 15px 45px #0004}
 .original-public .push-dialog h2{margin:0 0 15px;font-size:1.25rem;color:#777}.original-public .push-dialog h3{font-size:1.6rem;margin:10px 0 18px}.original-public .push-dialog img{display:block;width:100%;max-height:340px;object-fit:cover}
 .original-public .push-dialog>a{display:inline-block;margin-top:22px;padding:10px 32px;border-radius:30px;background:var(--blog-green);color:#fff;text-decoration:none}.original-public .push-close{position:absolute;top:10px;right:13px;border:0;background:none;font-size:1.8rem;cursor:pointer;color:#777}
@@ -302,7 +297,6 @@
 
 @media(max-width:900px){
   .original-public .favorite-link-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .original-public .travel-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
 @media(max-width:650px){
@@ -320,7 +314,6 @@
   .original-public .travel-banner{height:380px}
   .original-public .travel-banner>div{padding:25px}
   .original-public .travel-banner h2{font-size:1.6rem}
-  .original-public .travel-grid{grid-template-columns:1fr}
 }
 
 /* Keep the original pages' content density: excerpts, counts and taxonomy belong to each card. */
@@ -360,12 +353,6 @@
 .original-public .wall-list>.wall-card small{font-size:.78rem;color:#6c8390}
 .original-public .wall-list>.wall-card p{margin:9px 0 0;color:#2f3d43}
 .original-public .wall-list>.pager{position:relative;display:flex;justify-content:center;gap:14px;clear:both;padding-top:24px}
-/* Photo cards put the image, title and date in separate regions, as on the original album. */
-.original-public .travel-grid .travel-photo-card{display:block;height:500px;box-sizing:border-box;padding:20px 20px 15px;border:0;background:#fff;color:#333;box-shadow:0 1px 20px -6px #0004;text-align:left}
-.original-public .travel-photo-image{display:grid;place-items:center;height:400px;overflow:hidden;background:#d8e5e5;color:#819a9a}
-.original-public .travel-photo-image img{width:100%;height:100%;object-fit:cover;transition:transform .7s}
-.original-public .travel-photo-card:hover .travel-photo-image img{transform:scale(1.12)}
-.original-public .travel-photo-body strong{position:static;padding:0;background:none;color:#333;font-size:1.05rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .original-public .travel-photo-empty{grid-column:1/-1;padding:42px 20px;border:1px dashed #cddedc;background:#fff;color:#859b9b;text-align:center}
 /* The message form sits over the same full-height background as its moving notes. */
 .original-public .message-hero{position:relative;min-height:100vh;box-sizing:border-box;padding:90px 20px 50px;background:linear-gradient(135deg,var(--public-banner-start,#1f5965),var(--public-banner-end,#233c4b))}
@@ -382,8 +369,7 @@
 .original-public .message-form-wrap input::placeholder{color:#fff}
 .original-public .message-form-wrap button{background:#fff2;border:1px solid #fff;padding:8px 18px}
 .original-public .message-comment-wrap{margin-top:45px}
-@media(max-width:900px){.original-public .travel-grid .travel-photo-card{height:430px}.original-public .travel-photo-image{height:330px}}
-@media(max-width:650px){.original-public .wall-list::before{left:16px}.original-public .wall-list>.wall-card,.original-public .wall-list>.wall-card:nth-of-type(even){width:calc(100% - 45px);margin-left:45px}.original-public .wall-list>.wall-card::before,.original-public .wall-list>.wall-card:nth-of-type(even)::before{left:-39px;right:auto}.original-public .travel-grid .travel-photo-card{height:390px;padding:14px}.original-public .travel-photo-image{height:285px}.original-public .message-hero{min-height:80vh}.original-public .message-form-wrap{padding:5px}}
+@media(max-width:650px){.original-public .wall-list::before{left:16px}.original-public .wall-list>.wall-card,.original-public .wall-list>.wall-card:nth-of-type(even){width:calc(100% - 45px);margin-left:45px}.original-public .wall-list>.wall-card::before,.original-public .wall-list>.wall-card:nth-of-type(even)::before{left:-39px;right:auto}.original-public .message-hero{min-height:80vh}.original-public .message-form-wrap{padding:5px}}
 
 /* Keep the visitor navigation and tools in the public visual language. */
 .original-public .public-mobile-title{display:none}
@@ -500,7 +486,6 @@
 .original-public .favorite-banner { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
 .original-public .favorite-feature-links button { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
 .original-public .favorite-link-card { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
-.original-public .travel-grid button { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
 .original-public .message-hero form { --xcss-server-corner-extent: var(--xcss-server-corner-panel, 42px); }
 .original-public .message-comment-wrap .article-comments { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
 .original-public .article-news { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }

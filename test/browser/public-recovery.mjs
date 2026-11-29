@@ -301,14 +301,29 @@ async function photoRecovery(browser) {
   } finally { await page.close(); }
 }
 
+async function verifyPhotoThumbnail(card) {
+  const image = card.locator('.travel-photo-image > img');
+  await card.page().mouse.move(0, 0);
+  await image.scrollIntoViewIfNeeded();
+  await image.evaluate(node => node.decode());
+  await expect(image).toHaveCSS('object-fit', 'cover');
+  await expect(image).toHaveCSS('object-position', '50% 50%');
+  await expect.poll(() => image.evaluate(node => {
+    const photo = node.getBoundingClientRect();
+    const frame = node.parentElement.getBoundingClientRect();
+    return Math.max(...['top', 'right', 'bottom', 'left'].map(edge => Math.abs(photo[edge] - frame[edge])));
+  }), { message: 'The photo fills the thumbnail frame to crop from the center' }).toBeLessThan(1);
+}
+
 async function initialPhotoCollection(browser) {
   const page = await browser.newPage({ locale: 'en', viewport: { width: 1280, height: 900 } });
   const firstClass = 'Beach & sea';
   const longClass = 'TheArchiveOfIndependentSounds';
   const widePhoto = '/__test-media/album-landscape.svg';
+  const tallPhoto = '/__test-media/album-portrait.svg';
   const photos = Array.from({ length: 14 }, (_, index) => ({
     id: index + 1, title: `Photo ${index + 1}`, classify: index < 2 ? firstClass : longClass,
-    cover: index === 0 ? widePhoto : null, url: null, introduction: null, link_type: 'lovePhoto', create_time: null,
+    cover: [widePhoto, tallPhoto][index] ?? null, url: null, introduction: null, link_type: 'lovePhoto', create_time: null,
   }));
   const classes = [{ classify: firstClass, count: 2 }, { classify: longClass, count: 12 }];
   const classUrl = '**/api/v1/links/classes?kind=lovePhoto';
@@ -318,6 +333,8 @@ async function initialPhotoCollection(browser) {
   await mockApi(page, { authenticated: false });
   await page.route(`**${widePhoto}`, route => route.fulfill({ contentType: 'image/svg+xml',
     body: '<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="570"><rect width="100%" height="100%" fill="#aacff1"/></svg>' }));
+  await page.route(`**${tallPhoto}`, route => route.fulfill({ contentType: 'image/svg+xml',
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="570" height="1100"><rect width="100%" height="100%" fill="#e0bfc9"/></svg>' }));
   await page.route(classUrl, async route => {
     await initialClasses;
     return failClasses ? unavailable(route) : route.fulfill({ json: classes });
@@ -367,6 +384,8 @@ async function initialPhotoCollection(browser) {
     await expect(alert).toHaveCount(0);
     await waitForApplication(page);
     assert.deepEqual(photoReads, [[null, 1], [null, 2], [firstClass, 1]]);
+    await verifyPhotoThumbnail(gallery.first());
+    await verifyPhotoThumbnail(gallery.nth(1));
 
     await page.setViewportSize({ width: 568, height: 320 });
     const opener = page.getByRole('button', { name: 'View photo: Photo 1', exact: true });
@@ -388,6 +407,7 @@ async function initialPhotoCollection(browser) {
     await expect(opener).toBeFocused();
 
     await page.setViewportSize({ width: 320, height: 640 });
+    await verifyPhotoThumbnail(gallery.nth(1));
     await page.getByRole('button', { name: `${longClass} 12`, exact: true }).press('Enter');
     await expect(heading).toHaveText(longClass);
     await expect(gallery).toHaveCount(12);
@@ -501,6 +521,7 @@ async function lovePhotoRecovery(browser) {
       await page.keyboard.press('Tab');
       await expect(image).toHaveAttribute('data-xcss-server-corner-state', 'paint');
       await expect(image.locator('.travel-photo-image')).toHaveAttribute('data-xcss-server-corner-state', 'clip');
+      await verifyPhotoThumbnail(image);
       await page.keyboard.press('Enter');
       await expect(page.getByRole('button', { name: 'Close image', exact: true })).toBeFocused();
       await page.keyboard.press('Escape');
@@ -688,6 +709,31 @@ async function correctedPage(browser) {
   } finally { await page.close(); }
 }
 
+async function journeyMetadata(browser) {
+  const page = await browser.newPage({ locale: 'en', viewport: { width: 320, height: 720 }, reducedMotion: 'reduce' });
+  await mockApi(page, { authenticated: false });
+  try {
+    await page.goto(`${base}/menory?lang=en`);
+    const item = page.locator('.journey-item').first();
+    await expect(item.locator('time')).toHaveText('2026-10-08 00:00:00 UTC');
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [320, 1001]) {
+      await page.setViewportSize({ width, height: 720 });
+      await expect.poll(() => item.evaluate(node => {
+        const card = node.getBoundingClientRect();
+        const photo = node.querySelector('.journey-picture').getBoundingClientRect();
+        const photoFits = photo.left >= card.left && photo.right <= card.right;
+        return photoFits && [...node.querySelectorAll('small > *')].every(part => {
+          const range = document.createRange();
+          range.selectNodeContents(part);
+          const text = range.getBoundingClientRect();
+          return text.left >= card.left && text.right <= card.right && text.bottom <= card.bottom;
+        });
+      })).toBe(true);
+    }
+  } finally { await page.close(); }
+}
+
 async function modalFocus(page, dialog, first, last) {
   await expect(dialog).toBeVisible();
   await expect.poll(() => dialog.evaluate(node => node.matches(':modal'))).toBe(true);
@@ -834,6 +880,7 @@ try {
       await toolboxGroups(browser);
       await renderedLanguage(browser);
       await correctedPage(browser);
+      await journeyMetadata(browser);
       await publicModals(browser);
       console.log(`${engine.name()}: article recovery and reading layout, comment recovery, photo pagination/retry, Toolbox grouping, rendered locale/new tabs, corrected page history and native public modal focus passed`);
     } finally { await browser.close(); }

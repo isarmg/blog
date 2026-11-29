@@ -139,20 +139,25 @@
 .original-public .travel-banner h1 { font-size: clamp(1.6rem, 2.6vw, 2.4rem); }
 .original-public .travel-banner h2 { font-size: 1.1rem; line-height: 1.7; }
 .original-public .travel-content { padding: 32px 0 0; overflow-wrap: anywhere; }
-.original-public .travel-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 24px; padding: 0; }
+.original-public .travel-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 24px; padding: 0; }
 .original-public .travel-grid .travel-photo-card {
+  position: relative; display: block; box-sizing: border-box; text-align: left; cursor: pointer;
   width: 100%; height: auto; min-width: 0; margin: 0; padding: 12px;
   transform: none; border: 1px solid var(--public-border);
   background: var(--public-surface); color: var(--public-ink); box-shadow: 0 3px 12px #142d3f0a;
 }
 .original-public .travel-grid .travel-photo-card:hover { transform: translateY(-3px); }
 .original-public .travel-grid .travel-photo-card:disabled { opacity: 1; transform: none; }
-.original-public .travel-photo-image { height: auto; aspect-ratio: 4/3; background: var(--public-soft); }
-.original-public .travel-photo-image img { width: 100%; height: 100%; object-fit: cover; }
+.original-public .travel-photo-image {
+  display: grid; grid-template-rows: minmax(0, 1fr); place-items: center;
+  aspect-ratio: 4/3; overflow: hidden; background: var(--public-soft); color: var(--public-muted);
+}
+.original-public .travel-photo-image img { width: 100%; height: 100%; object-fit: cover; transition: transform .5s; }
+.original-public .travel-photo-card:hover .travel-photo-image img { transform: scale(1.12); }
 .original-public .travel-photo-body { display: grid; gap: 6px; padding: 16px 8px 8px; text-align: left; }
 .original-public .travel-grid .travel-photo-body strong {
   position: static; padding: 0; background: none; color: var(--public-ink);
-  font-size: 1rem; line-height: 1.6; white-space: normal; overflow-wrap: anywhere;
+  font-size: 1rem; line-height: 1.6; white-space: normal; overflow-wrap: anywhere; overflow: hidden;
 }
 .original-public .travel-photo-body small { color: var(--public-muted); font-size: .85rem; }
 .original-public .travel-more { display: block; margin: 24px auto 0; border: 0; }
@@ -185,8 +190,8 @@
 .original-public .journey-picture { display: grid; place-items: center; width: 100%; height: 100%; overflow: hidden; background: var(--public-border); }
 .original-public .journey-picture img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; }
 .original-public .journey-item > strong { min-width: 0; font-size: 1rem; line-height: 24px; white-space: nowrap; overflow: hidden; text-overflow: clip; }
-.original-public .journey-item small { display: flex; gap: 8px; justify-content: space-between; font-size: .8rem; line-height: 20px; color: var(--public-muted); white-space: nowrap; }
-.original-public .journey-item time { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.original-public .journey-item small { display: flex; min-width: 0; gap: 8px; justify-content: space-between; font-size: .8rem; line-height: 20px; color: var(--public-muted); white-space: nowrap; }
+.original-public .journey-item time { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .original-public .journey-connector { position: absolute; top: 50%; left: 100%; width: var(--journey-gap); border-top: 1px dashed var(--public-muted); pointer-events: none; opacity: .65; }
 .original-public .journey-connector::after { content: ''; position: absolute; right: 2px; top: -4px; width: 7px; height: 7px; border-top: 1px solid var(--public-muted); border-right: 1px solid var(--public-muted); transform: rotate(45deg); }
 .original-public .journey-reverse .journey-connector { left: auto; right: 100%; }
@@ -564,7 +569,6 @@
 @media (max-width: 600px) {
   .original-public .love-pair-card { --xcss-server-corner-extent: 31.5px; }
 }
-.original-public .love-panel .travel-photo-image { --xcss-server-corner-extent: var(--xcss-server-corner-photo, 31.0568993271%); --xcss-server-corner-mode: clip; }
 
 .original-public .love-avatar,.original-public .love-avatar img,
 .original-public .love-tab-icon,.original-public .love-heart,
