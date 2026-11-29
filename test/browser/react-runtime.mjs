@@ -8,15 +8,29 @@ const base = server.url.origin;
 
 async function verifyArticleCardCorners(card) {
   await expect(card).toHaveAttribute('data-xcss-server-corner-state', 'clip');
+  const fill = card.locator(':scope > [data-xcss-server-corner-decoration=""]');
+  await expect(fill).toHaveCSS('clip-path', /^path\(/);
   const outline = card.locator(':scope > svg[data-xcss-server-corner-decoration="foreground"] > path');
   await expect(outline).toHaveAttribute('d', /^M.+Z.*M.+Z$/s);
   await expect(outline).toHaveCSS('fill-rule', 'evenodd');
+  await expect(card).toHaveCSS('border-right-width', '2px');
   assert.ok(await card.evaluate(async element => {
     const url = getComputedStyle(element).borderImageSource.match(/^url\("(blob:.*)"\)$/)?.[1];
     if (!url) return false;
     const source = await (await fetch(url)).text();
-    return !new DOMParser().parseFromString(source, 'image/svg+xml').querySelector('parsererror, filter');
-  }), 'The clipped card surface contains no shadow that can leave a square corner seam');
+    return !new DOMParser().parseFromString(source, 'image/svg+xml').querySelector('parsererror, svg > g > path');
+  }), 'The card background SVG must be transparent to avoid rectangular seams');
+  const alignment = await card.evaluate(element => {
+    const svg = element.querySelector(':scope > svg[data-xcss-server-corner-decoration="foreground"]');
+    const start = window.scrollY;
+    const before = element.getBoundingClientRect().top;
+    window.scrollTo({ top: start + 64, behavior: 'instant' });
+    const frame = element.getBoundingClientRect();
+    const border = svg.getBoundingClientRect();
+    window.scrollTo({ top: start, behavior: 'instant' });
+    return { scrolled: before - frame.top, gap: Math.max(...['left', 'top', 'right', 'bottom'].map(edge => Math.abs(frame[edge] - border[edge]))) };
+  });
+  assert.ok(alignment.scrolled >= 30 && alignment.gap < 1, `The SVG border must stay attached during scrolling: ${JSON.stringify(alignment)}`);
 }
 
 async function verifyHomeSections(page) {

@@ -195,11 +195,20 @@
 }
 
 .public-site.original-public :is(.article-card, .original-list-card) {
+  --xcss-server-corner-mode: clip;
   --xcss-server-corner-foreground: 1;
-  background: var(--haze-panel);
-  border-color: var(--haze-edge);
-  /* A shadow on the masked card leaves a square seam outside each curve. */
+  /* Anchor the SVG border to the card as it scrolls. */
+  contain: layout;
+  /* The shared renderer clips background images to the exact SVG contour. */
+  background: linear-gradient(var(--haze-panel), var(--haze-panel));
+  border: 2px solid var(--haze-edge);
+  border-radius: var(--xcss-server-corner-extent);
   box-shadow: none;
+}
+
+.public-site.original-public :is(.article-card, .original-list-card)[data-xcss-server-corner-state="clip"] {
+  /* The SVG mask clips the cover and leaves room for the border and focus outline. */
+  overflow: visible;
 }
 
 .public-site.original-public :is(.article-card-cover, .original-list-cover):not(:has(img)) {
