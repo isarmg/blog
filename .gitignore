@@ -18,14 +18,7 @@ blog/media/
 /export/
 __pycache__/
 
-# Generated Blog browser assets
-/src/web/pkg/
-/src/browser/target/
-
 /src/tools/assets/target/
-
-# Legacy package-local Cargo output.
-/test/browser-domain/target/
 
 # Atomic Vite staging directories.
 /src/web/.blog-vite-stage-*/

@@ -151,11 +151,7 @@ fn generated_web_entry(name: &std::ffi::OsStr, at_web_root: bool) -> bool {
     let name = name.to_str();
     name == Some("node_modules")
         || at_web_root
-            && name.is_some_and(|name| {
-                matches!(name, "pkg" | "dist")
-                    || name.starts_with(".blog-vite-stage-")
-                    || name.starts_with(".previous-")
-            })
+            && name.is_some_and(|name| name == "dist" || name.starts_with(layout::WEB_STAGE_PREFIX))
 }
 
 fn append_paths(

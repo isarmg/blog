@@ -33,7 +33,6 @@ class LayoutTests(unittest.TestCase):
         self.write('test/component/integration/contract.rs', '#[test] fn contract() {}\n')
         self.manifest('[[test]]\nname="contract"\npath="../../test/component/integration/contract.rs"\n')
         self.write('src/web/node_modules/dependency/tests/spec.test.mjs', 'generated dependency')
-        self.write('src/web/pkg/generated.test.mjs', 'generated bindings')
         self.write('src/web/dist/test-bundle.js', 'generated bundle')
         self.write('src/component/src/lib.rs',
                    '#[cfg(test)]\n#[path="../../../test/component/unit.rs"]\nmod tests;\n'

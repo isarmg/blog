@@ -90,6 +90,11 @@ fn source_stamp_covers_untracked_authored_bytes_and_ignores_generated_outputs() 
     let temp = tempfile::tempdir()?;
     fs::write(temp.path().join(".gitignore"), "/target/\n")?;
     fs::write(temp.path().join("source.rs"), "original source")?;
+    fs::create_dir_all(temp.path().join("src/example"))?;
+    fs::write(
+        temp.path().join("src/example/Cargo.toml"),
+        "[package]\nname='example'\nversion='1.0.0'\n",
+    )?;
     fs::create_dir(temp.path().join("target"))?;
     fs::write(
         temp.path().join("target/tracked-output"),
@@ -141,14 +146,15 @@ fn source_stamp_covers_untracked_authored_bytes_and_ignores_generated_outputs() 
     );
     fs::remove_dir_all(temp.path().join("vendor"))?;
     assert_eq!(source_stamp(temp.path())?, original);
-    fs::create_dir_all(temp.path().join("test/browser-domain/target/debug"))?;
-    fs::write(
-        temp.path()
-            .join("test/browser-domain/target/debug/generated"),
-        "nested generated output",
-    )?;
-    // The source tree digest excludes generated target components even if
-    // a new local workspace has not yet acquired its own ignore rule.
+    for directory in [
+        "src/example/target/debug",
+        "src/web/.blog-vite-stage-test/dist",
+    ] {
+        let path = temp.path().join(directory);
+        fs::create_dir_all(&path)?;
+        fs::write(path.join("generated"), "nested generated output")?;
+    }
+    // Package output and Vite staging are excluded even without a Git ignore rule.
     assert_eq!(
         source_stamp(temp.path())?.source_tree_sha256,
         original.source_tree_sha256

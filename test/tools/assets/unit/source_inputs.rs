@@ -94,14 +94,13 @@ fn authored_web_inputs_cover_custom_directories_and_exclude_generated_material()
         "custom/target/source.js",
         "custom/widgets/entry.js",
         "index.html",
+        "pkg/entry.js",
     ];
     for name in authored.into_iter().chain([
-        "pkg/bridge.js",
         "dist/old.js",
         "node_modules/package/entry.js",
         "custom/node_modules/package/entry.js",
-        ".blog-vite-stage-example/pkg/bridge.js",
-        ".previous-example/assets/old.js",
+        ".blog-vite-stage-example/dist/assets/entry.js",
         "custom/__pycache__/old",
     ]) {
         let path = web.join(name);

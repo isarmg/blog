@@ -29,8 +29,7 @@ def check(root: Path) -> list[str]:
         parent = Path(current)
         children[:] = sorted(child for child in children
                              if child not in GENERATED and
-                             (parent / child).relative_to(root).as_posix() not in
-                             {'src/web/pkg', 'src/web/dist'})
+                             (parent / child).relative_to(root).as_posix() != 'src/web/dist')
         for child in children:
             path = parent / child
             if path.is_symlink():

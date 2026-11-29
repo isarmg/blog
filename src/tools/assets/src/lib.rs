@@ -481,7 +481,7 @@ pub(crate) fn build_locked(options: &Options, owner: &BuildLock) -> Result<Value
         .parent()
         .expect("invariant: distribution path has a parent");
     let stage = tempfile::Builder::new()
-        .prefix(".blog-vite-stage-")
+        .prefix(layout::WEB_STAGE_PREFIX)
         .tempdir_in(parent)
         .map_err(BuildError::Staging)?;
     let staged = stage.path().join("dist");

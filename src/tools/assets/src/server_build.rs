@@ -396,11 +396,9 @@ pub fn source_stamp(root: &Path) -> Result<SourceStamp> {
         "target/".to_owned(),
         "dist/".into(),
         format!("{}/dist/", layout::WEB),
-        format!("{}/pkg/", layout::WEB),
         format!("{}/node_modules/", layout::WEB),
-        format!("{}/.previous-", layout::WEB),
+        format!("{}/{}", layout::WEB, layout::WEB_STAGE_PREFIX),
         format!("{}/target/", layout::BUILDER),
-        "test/browser-domain/target/".into(),
         ".local-run/".into(),
     ];
     let mut names = BTreeSet::new();
