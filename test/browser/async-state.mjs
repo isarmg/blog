@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { chromium, firefox, expect } from './dependencies.mjs';
 import { preview } from '../tools/assets/test-preview.mjs';
-import { mockApi, pageOf, summary } from './browser-fixtures.mjs';
+import { article, mockApi, pageOf, summary } from './browser-fixtures.mjs';
 
 const server = await preview();
 const base = server.url.href;
@@ -73,6 +73,57 @@ async function noteCreationRecovery(page) {
   await expect(page.getByRole('table', { name: 'Note list', exact: true })).toContainText('Newer note draft');
   await expect(input).toHaveValue('');
   assert.equal(notes[0].content, 'Newer note draft');
+}
+
+async function updateCreationRecovery(page) {
+  const updates = [];
+  const requests = [];
+  await page.route('**/api/v1/content/articles/1', route => route.fulfill({ json: article }));
+  await page.route(/\/api\/v1\/content\/articles\/1\/news(?:\/9)?(?:\?.*)?$/, route => {
+    const request = route.request(), url = new URL(request.url()), method = request.method();
+    if (method === 'GET') return route.fulfill({ json: pageOf(updates, url) });
+    const input = request.postDataJSON(), key = request.headers()['idempotency-key'];
+    requests.push({ method, path: url.pathname, body: request.postData(), key });
+    if (method === 'PUT') {
+      assert.equal(url.pathname, '/api/v1/content/articles/1/news/9');
+      assert.equal(key, undefined);
+      updates[0] = { ...updates[0], content: input.content, create_time: input.create_time };
+      return route.fulfill({ json: updates[0] });
+    }
+    assert.equal(method, 'POST');
+    assert.ok(key);
+    if (!updates.length) {
+      updates.push({ id: 9, content: input.content, create_time: input.create_time });
+      return route.abort('failed');
+    }
+    updates[0].content = 'Original update edited in another tab';
+    return route.fulfill({ json: updates[0] });
+  });
+  await page.goto(`${base}admin?lang=en#edit/1`);
+  const input = page.getByLabel('Update content', { exact: true });
+  const date = page.getByLabel('Update time (UTC)', { exact: true });
+  const publish = page.getByRole('button', { name: 'Publish update', exact: true });
+  await input.fill('Original update');
+  await date.fill('2026-10-08T12:00');
+  await publish.click();
+  const confirm = page.getByRole('button', { name: 'Confirm original update', exact: true });
+  await expect(confirm).toBeEnabled();
+  await input.fill('Revised update');
+  await date.fill('2026-10-09T14:00');
+  await expect(publish).toBeDisabled();
+  await confirm.click();
+  await expect(confirm).toHaveCount(0);
+  const saveChanges = page.getByRole('button', { name: 'Save changes', exact: true });
+  await expect(saveChanges).toBeEnabled();
+  assert.deepEqual(requests[1], requests[0]);
+  assert.deepEqual(JSON.parse(requests[0].body), { content: 'Original update', create_time: '2026-10-08T12:00:00.000Z' });
+  await expect(input).toHaveValue('Revised update');
+  await expect(date).toHaveValue(/^2026-10-09T14:00/);
+  await saveChanges.click();
+  await expect(page.getByRole('table', { name: 'Article updates', exact: true })).toContainText('Revised update');
+  await expect(input).toHaveValue('');
+  assert.equal(updates.length, 1);
+  assert.equal(updates[0].create_time, '2026-10-09T14:00:00.000Z');
 }
 
 try {
@@ -220,6 +271,7 @@ try {
       assert.deepEqual(await page.evaluate(() => window.asyncNotices), [], 'a cancelled upload cannot mutate or notify the new editor');
 
       await noteCreationRecovery(page);
+      await updateCreationRecovery(page);
 
       const comments = Array.from({ length: 11 }, (_, index) => ({ id: index + 1, user_id: null, username: null, avatar: null, comment_content: `Recovery comment ${index + 1}`, create_time: null, parent_username: null, reply_count: 0 }));
       const postBodies = [], commentReads = [];

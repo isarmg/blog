@@ -16,7 +16,10 @@ import {
   TextField,
 } from "@xcss/web/admin-ui";
 import { useAdminPage } from "../pagination";
+import { shouldConfirmCreation, type CreationRequest } from "../creation-request";
 import { isTextLengthValid } from "../text-length";
+
+type UpdateCreation = CreationRequest & Readonly<{ content: string; date: string }>;
 
 export function ArticleNewsEditor({ id }: { id: number }) {
   const { client, notify } = useAdminApplication();
@@ -32,8 +35,8 @@ export function ArticleNewsEditor({ id }: { id: number }) {
     [editing, setEditing] = useState<NewsEntry | null>(null),
     [failure, setFailure] = useState("");
   const [saving, setSaving] = useState(false);
+  const [pendingCreation, setPendingCreation] = useState<UpdateCreation | null>(null);
   const savePending = useRef<AbortController | null>(null);
-  const creation = useRef<{ key: string; body: string } | null>(null);
   const ready = data !== null;
   function fieldDate(value: string | null) {
     const timestamp = parseUtcDate(value);
@@ -45,7 +48,6 @@ export function ArticleNewsEditor({ id }: { id: number }) {
     content !== (editing?.content ?? "") ||
     date !== (editing ? fieldDate(editing.create_time) : "");
   function reset() {
-    creation.current = null;
     setContent("");
     setDate("");
     setEditing(null);
@@ -54,6 +56,7 @@ export function ArticleNewsEditor({ id }: { id: number }) {
   useEffect(() => {
     reset();
     setSaving(false);
+    setPendingCreation(null);
     return () => {
       savePending.current?.abort();
       savePending.current = null;
@@ -62,6 +65,7 @@ export function ArticleNewsEditor({ id }: { id: number }) {
   function edit(item: NewsEntry) {
     if (
       savePending.current ||
+      pendingCreation ||
       (dirty &&
         !window.confirm(
           t(
@@ -76,10 +80,9 @@ export function ArticleNewsEditor({ id }: { id: number }) {
     setDate(fieldDate(item.create_time));
     setFailure("");
   }
-  async function publish(event: React.FormEvent) {
-    event.preventDefault();
-    if (!ready || savePending.current) return;
-    if (!isTextLengthValid(content, 1024)) {
+  async function publish(retry?: UpdateCreation) {
+    if (savePending.current || (!retry && (!ready || pendingCreation))) return;
+    if (!retry && !isTextLengthValid(content, 1024)) {
       setFailure(
         t(
           "进展正文须为 1–1024 个字符",
@@ -92,31 +95,31 @@ export function ArticleNewsEditor({ id }: { id: number }) {
     savePending.current = controller;
     setSaving(true);
     setFailure("");
+    let creation: UpdateCreation | undefined;
     try {
-      const body = JSON.stringify({
+      const body = retry?.body ?? JSON.stringify({
         content,
         create_time: utcDateTimeInput(date),
       });
-      if (!editing && creation.current?.body !== body)
-        creation.current = { key: crypto.randomUUID(), body };
-      await client.request(
+      if (!editing) creation = retry ?? { key: crypto.randomUUID(), body, content, date };
+      const saved = await client.request(
         `${path}${editing ? `/${editing.id}` : ""}`,
         (value): value is NewsEntry =>
           isNewsEntry(value) &&
-          (!editing || value.id === editing.id) &&
-          value.content === content.trim(),
+          (retry !== undefined ||
+            ((!editing || value.id === editing.id) && value.content === content.trim())),
         {
           method: editing ? "PUT" : "POST",
-          headers: editing
-            ? undefined
-            : { "Idempotency-Key": creation.current!.key },
+          headers: creation ? { "Idempotency-Key": creation.key } : undefined,
           signal: controller.signal,
           body,
         },
       );
       if (controller.signal.aborted || savePending.current !== controller)
         return;
-      reset();
+      setPendingCreation(null);
+      if (retry && (content !== retry.content || date !== retry.date)) setEditing(saved);
+      else reset();
       setCurrentPage(1);
       notify(
         editing
@@ -124,13 +127,13 @@ export function ArticleNewsEditor({ id }: { id: number }) {
           : t("文章进展已发布", "Article update published"),
       );
     } catch (reason) {
-      if (!controller.signal.aborted)
-        setFailure(
-          publicErrorMessage(
-            reason,
-            t("保存进展失败", "Unable to save update"),
-          ),
-        );
+      if (controller.signal.aborted) return;
+      if (creation && shouldConfirmCreation(reason, retry !== undefined)) {
+        setPendingCreation(creation);
+        return;
+      }
+      setPendingCreation(null);
+      setFailure(publicErrorMessage(reason, t("保存进展失败", "Unable to save update")));
     } finally {
       if (savePending.current === controller) {
         savePending.current = null;
@@ -180,7 +183,18 @@ export function ArticleNewsEditor({ id }: { id: number }) {
       )}
       {busy && <LoadingState />}
       {failure && <ErrorState>{failure}</ErrorState>}
-      <form className="editor-form" onSubmit={(event) => void publish(event)}>
+      {pendingCreation && (
+        <ErrorState
+          onRetry={saving ? undefined : () => void publish(pendingCreation)}
+          retryLabel={t("确认原进展", "Confirm original update")}
+        >
+          {t("进展提交结果尚未确认。请确认原提交。", "Your update submission is not yet confirmed. Confirm the original submission.")}
+        </ErrorState>
+      )}
+      <form className="editor-form" onSubmit={(event) => {
+        event.preventDefault();
+        void publish();
+      }}>
         <fieldset className="xocs-fieldset" disabled={saving || !ready}>
           <h3>
             {editing
@@ -212,7 +226,7 @@ export function ArticleNewsEditor({ id }: { id: number }) {
             )}
           </p>
           <div className="xcss-actions">
-            <Button type="submit" disabled={saving || !ready}>
+            <Button type="submit" disabled={saving || !ready || pendingCreation !== null}>
               {saving
                 ? t("保存中…", "Saving…")
                 : editing
@@ -256,7 +270,7 @@ export function ArticleNewsEditor({ id }: { id: number }) {
                 <td className="comment-cell">{item.content}</td>
                 <td>
                   <div className="xcss-actions">
-                    <Button disabled={saving} onClick={() => edit(item)}>
+                    <Button disabled={saving || pendingCreation !== null} onClick={() => edit(item)}>
                       {t("编辑", "Edit")}
                     </Button>
                     <Button

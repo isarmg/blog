@@ -1,7 +1,7 @@
 import { isDeleted, isNotesPage, isUploadedImage } from "../../api/admin-contracts";
 import { formatUtcTime } from "../../shared/utc-time";
 import { isNote, type Note } from "../../api/contracts";
-import { publicErrorMessage, writeRejectionStatus } from "../../api/client";
+import { publicErrorMessage } from "../../api/client";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useEffect, useRef, useState } from "react";
 import { useAdminApplication } from "@xcss/web/admin-shell";
@@ -18,9 +18,8 @@ import { FilePicker } from "../media/FilePicker";
 import { ImageLightbox, safeImageUrl } from "../../shared/MediaPreview";
 import { uploadFilename } from "../media/upload-filename";
 import { AdminPager, useAdminPage } from "../pagination";
+import { shouldConfirmCreation, type CreationRequest } from "../creation-request";
 import { isTextLengthValid } from "../text-length";
-
-type NoteCreation = { key: string; body: string };
 
 export function NotesPage() {
   const { client, notify } = useAdminApplication();
@@ -45,7 +44,7 @@ export function NotesPage() {
     [filename, setFilename] = useState("");
   const [saving, setSaving] = useState(false),
     [uploading, setUploading] = useState(false);
-  const [pendingCreation, setPendingCreation] = useState<NoteCreation | null>(null);
+  const [pendingCreation, setPendingCreation] = useState<CreationRequest | null>(null);
   const savePending = useRef<AbortController | null>(null),
     uploadPending = useRef<AbortController | null>(null);
   const busy = saving || uploading;
@@ -143,7 +142,7 @@ export function NotesPage() {
       }
     }
   }
-  async function save(retry?: NoteCreation) {
+  async function save(retry?: CreationRequest) {
     if (savePending.current || uploadPending.current || (pendingCreation && !retry)) return;
     if (!retry && !isTextLengthValid(draft, 1024)) {
       setFailure(
@@ -192,9 +191,7 @@ export function NotesPage() {
       notify(t("随笔已保存", "Note saved"));
     } catch (reason) {
       if (controller.signal.aborted) return;
-      // A conflict on the original request means its receipt cannot yield a note.
-      const rejected = writeRejectionStatus(reason);
-      if (creation && (retry ? rejected !== 409 : rejected === undefined)) {
+      if (creation && shouldConfirmCreation(reason, retry !== undefined)) {
         setPendingCreation(creation);
         return;
       }

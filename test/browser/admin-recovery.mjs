@@ -201,46 +201,6 @@ async function taxonomyUnicode(page) {
   }
 }
 
-async function updateRecovery(page) {
-  const updates = [], requests = [], receipts = new Map();
-  await page.route(/\/api\/v1\/content\/articles\/1\/news(?:\/\d+)?(?:\?.*)?$/, route => {
-    const request = route.request(), url = new URL(request.url());
-    if (request.method() === 'GET') return route.fulfill({ json: pageOf(updates, url) });
-    const input = request.postDataJSON(), key = request.headers()['idempotency-key'];
-    requests.push({ method: request.method(), path: url.pathname, input, key });
-    if (request.method() === 'PUT') {
-      assert.equal(url.pathname, '/api/v1/content/articles/1/news/9');
-      updates[0] = { ...updates[0], content: input.content.trim() };
-      return route.fulfill({ json: updates[0] });
-    }
-    assert.ok(key);
-    if (!receipts.has(key)) {
-      receipts.set(key, input);
-      updates.push({ id: 9, content: input.content.trim(), create_time: '2026-10-08' });
-      return route.abort('failed');
-    }
-    assert.deepEqual(input, receipts.get(key));
-    updates[0].content = 'Original update edited in another tab';
-    return route.fulfill({ json: updates[0] });
-  });
-  await page.goto(`${base}admin?lang=en#edit/1`);
-  const input = page.getByRole('textbox', { name: 'Update content', exact: true });
-  await input.fill('One update');
-  await page.getByRole('button', { name: 'Publish update', exact: true }).click();
-  const confirm = page.getByRole('button', { name: 'Confirm original update', exact: true });
-  await expect(confirm).toBeEnabled();
-  await input.fill('One update ');
-  await confirm.click();
-  await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toBeEnabled();
-  await expect(input).toHaveValue('One update ');
-  assert.equal(updates.length, 1);
-  assert.deepEqual(requests[1], requests[0]);
-  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
-  await expect(input).toHaveValue('');
-  assert.equal(requests[2].method, 'PUT');
-  assert.equal(updates[0].content, 'One update');
-}
-
 async function articleRecovery(page) {
   const requests = [], receipts = new Map();
   const response = input => {
@@ -352,7 +312,6 @@ try {
       await priorityInput(page);
       await taxonomyUnicode(page);
       await linkMutations(page);
-      await updateRecovery(page);
       await articleRecovery(page);
       await commentInteractions(page);
       assert.deepEqual(errors, []);
