@@ -84,6 +84,61 @@ async function articleRecovery(browser) {
   } finally { await page.close(); }
 }
 
+async function readingLayout(browser) {
+  const page = await browser.newPage({ locale: 'en', viewport: { width: 320, height: 750 }, reducedMotion: 'reduce' });
+  const sections = Array.from({ length: 6 }, (_, index) =>
+    `## Section ${index + 1}\n\n${'A paragraph for the reading view. '.repeat(45)}\n\n`).join('');
+  let content = sections;
+  await mockApi(page, { authenticated: false });
+  await page.route('**/api/v1/articles/1', route => route.fulfill({ json: { ...article, article_content: content } }));
+  const reading = page.locator('.reading-article');
+  const toc = page.getByRole('complementary', { name: 'Article contents', exact: true });
+  const articleUrl = `${base}/article/1?lang=en`;
+  try {
+    for (const width of [320, 950, 1280]) {
+      await page.setViewportSize({ width, height: 750 });
+      await page.goto(articleUrl);
+      await waitForApplication(page);
+      await page.evaluate(() => document.fonts.ready);
+      const desktop = width > 900;
+      const nav = toc.locator('nav');
+      const details = toc.locator('details');
+      await expect(desktop ? nav : details).toBeVisible();
+      await expect(desktop ? details : nav).toBeHidden();
+      const bodyBox = await reading.boundingBox();
+      const tocBox = await toc.boundingBox();
+      if (desktop) {
+        assert.ok(bodyBox.width > tocBox.width && bodyBox.x + bodyBox.width < tocBox.x);
+      } else {
+        assert.ok(tocBox.y + tocBox.height < bodyBox.y);
+        await details.locator('summary').press('Enter');
+        await page.keyboard.press('Tab');
+        await expect(details.getByRole('link', { name: 'Section 1', exact: true })).toBeFocused();
+      }
+      await (desktop ? nav : details).getByRole('link', { name: 'Section 4', exact: true }).click();
+      await expect(page).toHaveURL(/#section-4$/);
+      const heading = page.getByRole('heading', { name: 'Section 4', exact: true });
+      const headerBottom = await page.locator('.public-header').evaluate(
+        element => parseFloat(getComputedStyle(element).top) + element.offsetHeight,
+      );
+      for (const locator of desktop ? [heading, nav] : [heading]) {
+        await expect.poll(async () => {
+          const { y } = await locator.boundingBox();
+          return y >= headerBottom && y < headerBottom + 32;
+        }).toBe(true);
+      }
+    }
+
+    content = 'An article without section headings.';
+    await page.goto(articleUrl);
+    await expect(reading).toContainText(content);
+    await expect(toc).toHaveCount(0);
+    const panel = await reading.boundingBox();
+    const layout = await page.locator('.reading-layout').boundingBox();
+    assert.equal(panel.width, layout.width);
+  } finally { await page.close(); }
+}
+
 async function commentReplyRecovery(browser) {
   const page = await browser.newPage({ locale: 'en', viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
   const comment = (id, comment_content, reply_count = 0) => ({
@@ -493,6 +548,7 @@ async function publicModals(browser) {
     const search = page.locator('#home-search');
     await expect(search).toBeVisible();
     await search.focus();
+    await expect(search).toHaveCSS('outline-style', 'solid');
     await expect.poll(() => Boolean(pendingSite)).toBe(true);
     // Release the site read after focusing a connected opener, before the
     // recommendation's owned two-second timer can create its native modal.
@@ -516,6 +572,7 @@ try {
     const browser = await engine.launch();
     try {
       await articleRecovery(browser);
+      await readingLayout(browser);
       await commentReplyRecovery(browser);
       await photoRecovery(browser);
       await initialPhotoCollection(browser);
@@ -524,7 +581,7 @@ try {
       await renderedLanguage(browser);
       await correctedPage(browser);
       await publicModals(browser);
-      console.log(`${engine.name()}: article and comment recovery, photo pagination/retry, Toolbox grouping, rendered locale/new tabs, corrected page history and native public modal focus passed`);
+      console.log(`${engine.name()}: article recovery and reading layout, comment recovery, photo pagination/retry, Toolbox grouping, rendered locale/new tabs, corrected page history and native public modal focus passed`);
     } finally { await browser.close(); }
   }
 } finally { await server.close(); }

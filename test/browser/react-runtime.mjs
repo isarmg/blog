@@ -66,6 +66,7 @@ async function verifyHomeSections(page) {
 }
 
 async function verifyNavigationCorners(page) {
+  await page.setViewportSize({ width: 320, height: 480 });
   const header = page.locator('.public-header');
   const decoration = header.locator(':scope > [data-xcss-server-corner-decoration]');
   await expect(header).toHaveAttribute('data-xcss-server-corner-state', 'paint');
@@ -81,9 +82,21 @@ async function verifyNavigationCorners(page) {
     return Boolean(new DOMParser().parseFromString(svg, 'image/svg+xml').querySelector('svg path[d]'));
   }), 'The navigation contour is drawn by the shared SVG renderer');
 
-  const toggle = page.getByRole('button', { name: 'Open navigation', exact: true });
-  await toggle.click();
+  const toggle = page.getByRole('button', { name: /^(Open|Close) navigation$/ });
   const menu = page.getByRole('navigation', { name: 'Main navigation' });
+  await toggle.focus();
+  await page.keyboard.press('Enter');
+  const home = menu.getByRole('link', { name: 'Home', exact: true });
+  await expect(home).toBeFocused();
+  await expect(home).toHaveCSS('outline-style', 'solid');
+  await page.keyboard.press('Tab');
+  await expect(menu.getByRole('link', { name: 'Home and love', exact: true })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(toggle).toBeFocused();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+  await toggle.click();
   await expect(menu).toHaveAttribute('data-xcss-server-corner-state', 'clip');
   await expect(menu).toHaveCSS('--xcss-server-corner-extent', cardExtent);
   await menu.getByRole('link', { name: 'Toolbox', exact: true }).click();
@@ -93,6 +106,7 @@ async function verifyNavigationCorners(page) {
   const bannerBox = await banner.boundingBox();
   const headerBox = await header.boundingBox();
   assert.ok(bannerBox.y >= headerBox.y + headerBox.height + 8, 'The Toolbox banner clears the taller navigation bar');
+  await page.setViewportSize({ width: 1024, height: 800 });
 }
 
 try {

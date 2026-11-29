@@ -2,7 +2,7 @@ import { mediaBackground, safeMediaUrl } from "../shared/site-media";
 import { formatUtcTime } from "../shared/utc-time";
 import { isSiteInfo, type SiteInfo } from "../api/contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { request } from "../api/client";
 import {
   LanguageControl,
@@ -80,6 +80,9 @@ export function PublicChrome({
   const [scrolled, setScrolled] = useState(false);
   const [headerHidden, setHeaderHidden] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuId = useId();
+  const menu = useRef<HTMLElement>(null);
+  const menuToggle = useRef<HTMLButtonElement>(null);
   const [dark, setDark] = useState(() => {
     try {
       return window.localStorage.getItem("xocs-theme") === "dark";
@@ -138,14 +141,19 @@ export function PublicChrome({
     };
   }, [menuOpen]);
   useEffect(() => {
+    if (!menuOpen) return;
+    const navigation = menu.current;
+    navigation?.querySelector("a")?.focus();
     const close = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setMenuOpen(false);
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (navigation?.contains(document.activeElement)) {
+        menuToggle.current?.focus({ preventScroll: true });
       }
+      setMenuOpen(false);
     };
     window.addEventListener("keydown", close);
     return () => window.removeEventListener("keydown", close);
-  }, []);
+  }, [menuOpen]);
   function toggleDark() {
     setDark((value) => {
       const next = !value;
@@ -223,6 +231,8 @@ export function PublicChrome({
           {logo ? <img src={logo} alt={siteName} /> : siteName}
         </a>
         <nav
+          id={menuId}
+          ref={menu}
           className={menuOpen ? "open" : ""}
           aria-label={t("主导航", "Main navigation")}
         >
@@ -243,6 +253,7 @@ export function PublicChrome({
         </nav>
         {displayControls}
         <button
+          ref={menuToggle}
           className="public-menu-toggle"
           type="button"
           aria-label={
@@ -251,6 +262,7 @@ export function PublicChrome({
               : t("打开导航", "Open navigation")
           }
           aria-expanded={menuOpen}
+          aria-controls={menuId}
           onClick={() => setMenuOpen((value) => !value)}
         >
           {menuOpen ? "✕" : "☰"}

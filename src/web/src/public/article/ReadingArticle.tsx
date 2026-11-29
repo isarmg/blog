@@ -147,6 +147,24 @@ export function ReadingArticle({ article }: { article: Article }) {
         <span style={{ width: `${progress}%` }} />
       </div>
       <div className="reading-layout">
+        {rendered.headings.length > 0 && (
+          <aside
+            className="reading-toc"
+            aria-label={t("文章目录", "Article contents")}
+          >
+            <nav>
+              <h3>{t("目录", "Contents")}</h3>
+              {outline}
+            </nav>
+            <details>
+              <summary>
+                {t("文章目录 · ", "Contents · ")}
+                {progress}%
+              </summary>
+              {outline}
+            </details>
+          </aside>
+        )}
         <article className="reading-card reading-article" ref={readingRef}>
           <a href={languageHref("/")}>{t("← 返回文章", "← Back to articles")}</a>
           {article.video_url && <ArticleVideo url={article.video_url} poster={article.article_cover} /> }
@@ -201,24 +219,6 @@ export function ReadingArticle({ article }: { article: Article }) {
             <PublicComments articleId={article.id} />
           )}
         </article>
-        {rendered.headings.length > 0 && (
-          <aside
-            className="reading-toc"
-            aria-label={t("文章目录", "Article contents")}
-          >
-            <nav>
-              <h3>{t("目录", "Contents")}</h3>
-              {outline}
-            </nav>
-            <details>
-              <summary>
-                {t("文章目录 · ", "Contents · ")}
-                {progress}%
-              </summary>
-              {outline}
-            </details>
-          </aside>
-        )}
       </div>
       {copyrightOpen && (
         <PublicDialog className="article-copyright-dialog" label={t("版权声明", "Copyright notice")}
