@@ -262,11 +262,21 @@ function HomeAside({
   );
 }
 
+const recommendationFilter = "&recommended=true";
+
+function articleFilter(section: HomeSection) {
+  switch (section.kind) {
+    case "latest": return "";
+    case "recommended": return recommendationFilter;
+    case "category": return `&sort_id=${section.sort_id}`;
+  }
+}
+
 export function HomePage() {
   const [site, setSite] = useState<SiteInfo | null>(null);
   const [stats, setStats] = useState<{ article_count: number; view_count: number } | null>(null);
   const [sections, setSections] = useState<HomeSection[]>([]);
-  const [sectionItems, setSectionItems] = useState<Record<number, Page<ArticleSummary>>>({});
+  const [articlePages, setArticlePages] = useState<Partial<Record<string, Page<ArticleSummary>>>>({});
   const [categories, setCategories] = useState<Category[]>([]);
   const [recommendedArticles, setRecommendedArticles] = useState<ArticleSummary[]>([]);
   const [labels, setLabels] = useState<PublicLabel[]>([]);
@@ -296,7 +306,6 @@ export function HomePage() {
   useEffect(() => {
     const controller = new AbortController();
     const options = { signal: controller.signal };
-    const recommendationFilter = "&recommended=true";
     const recommendations = request(`/api/v1/articles?size=6${recommendationFilter}`, isArticlePage, options);
 
     async function loadSections() {
@@ -308,23 +317,18 @@ export function HomePage() {
       if (!loaded || options.signal.aborted) return;
       setSections(loaded);
 
-      // Sidebar and sections can select the same article source.
-      const pages = new Map([[recommendationFilter, recommendations]]);
-      try {
-        const results = await Promise.all(loaded.map(async (section) => {
-          const filter = section.kind === "recommended"
-            ? recommendationFilter
-            : section.kind === "category"
-              ? `&sort_id=${section.sort_id}`
-              : "";
-          const page = pages.get(filter) ?? request(`/api/v1/articles?size=6${filter}`, isArticlePage, options);
-          pages.set(filter, page);
-          return [section.id, await page] as const;
-        }));
-        if (!options.signal.aborted) setSectionItems(Object.fromEntries(results));
-      } catch {
-        if (!options.signal.aborted)
-          setFailure(t("首页文章加载失败", "Unable to load home articles"));
+      // Publish each source as it arrives, including the sidebar's shared recommendations.
+      for (const filter of new Set(loaded.map(articleFilter))) {
+        const page = filter === recommendationFilter
+          ? recommendations
+          : request(`/api/v1/articles?size=6${filter}`, isArticlePage, options);
+        void page.then((result) => {
+          if (!options.signal.aborted)
+            setArticlePages((pages) => ({ ...pages, [filter]: result }));
+        }).catch(() => {
+          if (!options.signal.aborted)
+            setFailure(t("首页文章加载失败", "Unable to load home articles"));
+        });
       }
     }
 
@@ -347,7 +351,6 @@ export function HomePage() {
     void loadSections();
     return () => controller.abort();
   }, []);
-  const latest = sections.find((section) => section.kind === "latest");
   return (
     <PublicChrome site={site} home>
       {failure && <p role="alert">{failure}</p>}
@@ -358,10 +361,7 @@ export function HomePage() {
           recommendedArticles={recommendedArticles}
           labels={labels}
           messages={messages}
-          articleTotal={
-            stats?.article_count ??
-            (latest ? sectionItems[latest.id]?.total || 0 : 0)
-          }
+          articleTotal={stats?.article_count ?? articlePages[""]?.total ?? 0}
           viewTotal={stats?.view_count || 0}
         />
         <div className="home-content">
@@ -370,7 +370,7 @@ export function HomePage() {
             <p>{noticeText(site?.notices)}</p>
           </div>
           {sections.map((section) => {
-            const page = sectionItems[section.id];
+            const page = articlePages[articleFilter(section)];
             const more =
               section.kind === "category"
                 ? `/sort?sort_id=${section.sort_id}`

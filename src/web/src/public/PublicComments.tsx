@@ -181,6 +181,7 @@ export function CommentThread({
   const [storageFailure, setStorageFailure] = useState(saved.unreadable);
   const submitting = useRef(false);
   const pendingRef = useRef(saved.submission);
+  const editor = useRef<HTMLTextAreaElement>(null);
   const [loadedComments, setLoadedComments] = useState<{
     data: Page<PublicComment>;
     refresh: number;
@@ -323,8 +324,10 @@ export function CommentThread({
     setFailure("");
     setStorageFailure(false);
   }
-  const chooseReply = (item: PublicComment) => {
-    if (!busy && !pending && !storageFailure) setReplyTo(item);
+  const chooseReply = (item: PublicComment | null) => {
+    if (busy || pending || (item && storageFailure)) return;
+    setReplyTo(item);
+    editor.current?.focus();
   };
   const comments = loadedComments?.data ?? null;
   const visibleComments = loadedComments?.data.page === page ? loadedComments : null;
@@ -410,7 +413,7 @@ export function CommentThread({
             type="button"
             className="text-action"
             disabled={busy || !!pending}
-            onClick={() => setReplyTo(null)}
+            onClick={() => chooseReply(null)}
           >
             {t("回复 {0} · 取消", "Reply to {0} · Cancel", [
               commenter(replyTo),
@@ -418,6 +421,7 @@ export function CommentThread({
           </button>
         )}
         <textarea
+          ref={editor}
           disabled={busy || !!pending || storageFailure}
           aria-label={t("写下你的想法", "Write your thoughts")}
           required

@@ -31,22 +31,39 @@ async function verifyHomeSections(page) {
   }));
   const requests = [];
   let failure = null;
+  let heldCategory;
+  let holdCategory = true;
   const unavailable = route => route.fulfill({ status: 503, json: { code: 'service_unavailable', retryable: true } });
+  const sendPage = (route, url = new URL(route.request().url())) => route.fulfill({ json: pageOf(articles, url) });
+  const cardsIn = ({ title }) => page.getByRole('region', { name: title }).locator('.article-card');
   await page.route('**/api/v1/home-sections', route => failure === 'sections'
     ? unavailable(route) : route.fulfill({ json: sources }));
   await page.route('**/api/v1/articles?*', route => {
     const url = new URL(route.request().url());
     requests.push(url.search);
-    return failure === 'articles' && url.searchParams.has('sort_id')
-      ? unavailable(route) : route.fulfill({ json: pageOf(articles, url) });
+    if (url.searchParams.has('sort_id')) {
+      if (failure === 'articles') return unavailable(route);
+      if (holdCategory) {
+        heldCategory = route;
+        return;
+      }
+    }
+    return sendPage(route, url);
   });
 
   await page.goto(`${base}/?lang=en`);
+  await expect.poll(() => Boolean(heldCategory)).toBe(true);
+  await expect(cardsIn(sources[0])).toHaveCount(6);
+  await expect(cardsIn(sources[1])).toHaveCount(6);
+  await expect(cardsIn(sources[2])).toHaveCount(0);
+  await expect(cardsIn(sources[3])).toHaveCount(0);
+  holdCategory = false;
+  await sendPage(heldCategory);
   await waitForApplication(page);
-  for (const { title } of sources) {
-    await expect(page.getByRole('region', { name: title }).locator('.article-card')).toHaveCount(6);
+  for (const source of sources) {
+    await expect(cardsIn(source)).toHaveCount(6);
   }
-  const cards = page.getByRole('region', { name: sources[0].title }).locator('.article-card');
+  const cards = cardsIn(sources[0]);
   await expect(cards.nth(1).locator('img')).toHaveAttribute('src', `${base}${fixtureImage}`);
   await verifyArticleCardCorners(cards.first());
   await verifyArticleCardCorners(cards.nth(1));
@@ -63,6 +80,10 @@ async function verifyHomeSections(page) {
     await expect(page.getByRole('alert')).toHaveText(message);
     await expect(sidebar).toHaveCount(5);
   }
+  await expect(cardsIn(sources[0])).toHaveCount(6);
+  await expect(cardsIn(sources[1])).toHaveCount(6);
+  await expect(cardsIn(sources[2])).toHaveCount(0);
+  await expect(cardsIn(sources[3])).toHaveCount(0);
 }
 
 async function verifyNavigationCorners(page) {
@@ -109,6 +130,39 @@ async function verifyNavigationCorners(page) {
   await page.setViewportSize({ width: 1024, height: 800 });
 }
 
+async function verifyGuestbookReply(page) {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const comments = Array.from({ length: 8 }, (_, index) => ({
+    id: index + 1, user_id: null, username: `Guest ${index + 1}`, avatar: null,
+    comment_content: `Public comment ${index + 1}`, create_time: null, parent_username: null, reply_count: 0,
+  }));
+  await page.route('**/api/v1/message-comments?*', route =>
+    route.fulfill({ json: pageOf(comments, new URL(route.request().url())) }));
+  let writes = 0;
+  await page.route('**/api/v1/message-comments', route => {
+    if (route.request().method() === 'POST') writes++;
+    return route.fallback();
+  });
+  await page.goto(`${base}/message?lang=en`);
+  const editor = page.getByRole('textbox', { name: 'Write your thoughts', exact: true });
+  const reply = page.locator('.public-comment').first().getByRole('button', { name: 'Reply', exact: true });
+  await editor.fill('A draft to keep');
+  await reply.scrollIntoViewIfNeeded();
+  await reply.focus();
+  await expect(editor).not.toBeInViewport();
+  await reply.press('Enter');
+  await expect(editor).toBeFocused();
+  await expect(editor).toBeInViewport();
+  const cancel = page.getByRole('button', { name: 'Reply to Guest 1 · Cancel', exact: true });
+  await cancel.press('Enter');
+  await expect(cancel).toHaveCount(0);
+  await expect(editor).toBeFocused();
+  await expect(editor).toHaveValue('A draft to keep');
+  await waitForApplication(page);
+  assert.equal(writes, 0);
+  await page.setViewportSize({ width: 1024, height: 800 });
+}
+
 try {
   const response = await fetch(`${base}/assets/blog-assets.json`);
   assert.equal(response.status, 200);
@@ -141,6 +195,7 @@ try {
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(article.article_title);
       await expect(page.locator('.article-markdown')).toContainText('中文正文');
       await expect(page.getByRole('button', { name: 'Copy code', exact: true })).toBeVisible();
+      await verifyGuestbookReply(page);
 
       modules.length = 0;
       await page.goto(`${base}/admin?lang=en#articles`);
