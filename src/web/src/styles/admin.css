@@ -31,7 +31,8 @@
 .xocs-admin-workspace .badge { color: var(--xcss-text-primary); }
 .xocs-admin-workspace .pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 0; margin: 0; padding: 0; color: var(--xcss-block-muted); }
 .xocs-dashboard-sections { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--xcss-content-spacing); }
-.xocs-dashboard-sections nav { display: flex; flex-wrap: wrap; gap: 0; }
+.xocs-dashboard-sections nav { display: flex; flex-wrap: wrap; gap: var(--xcss-space-2) var(--xcss-space-3); }
+.xocs-dashboard-sections nav a { color: var(--xcss-text-link); }
 .xcss-table.xcss-statistics-table { display: block; }
 .xcss-table.xcss-statistics-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .xcss-table.xcss-statistics-table tbody { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 0; }
@@ -42,9 +43,11 @@
 /* Authored Markdown belongs to the editor; public article typography never
    participates in its layout or colors. Shared frame/row roles provide geometry. */
 .xocs-admin-workspace .editor-markdown-preview { min-height: 6.75rem; inline-size: 100%; min-inline-size: 0; contain: inline-size; overflow: auto; }
+.xocs-admin-workspace .editor-markdown-preview > .article-markdown { min-inline-size: 0; margin-block-start: 0; }
 .xocs-admin-workspace .editor-markdown-preview :is(h1,h2,h3,h4,h5,h6) { font: inherit; font-weight: 600; }
 .xocs-admin-workspace .editor-markdown-preview :is(ul,ol) { margin: 0; padding-inline-start: 2.25rem; }
 .xocs-admin-workspace .editor-markdown-preview a { color: var(--xcss-text-link); }
+.xocs-admin-workspace .editor-markdown-preview :not(pre) > code { background: var(--xcss-bg-page); color: var(--xcss-text-primary); }
 .xocs-admin-workspace .editor-markdown-preview :is(pre,blockquote) { margin: 0; padding: 0.75rem; }
 .xocs-admin-workspace .editor-markdown-preview pre { border: 1px solid var(--xcss-block-border); background: var(--xcss-bg-page); color: var(--xcss-text-primary); --xcss-server-corner-extent: var(--xcss-server-corner-panel); }
 .xocs-admin-workspace .editor-markdown-preview blockquote { border-inline-start: 1px solid var(--xcss-block-border); color: var(--xcss-block-muted); }
@@ -52,10 +55,12 @@
 .xocs-admin-workspace .editor-markdown-preview .article-media { margin: 0; --xcss-server-corner-extent: var(--xcss-server-corner-panel); }
 .xocs-admin-workspace .moderation-photo { display: inline-flex; align-items: center; border: 0; padding: 0; background: transparent; cursor: zoom-in; }
 .xocs-admin-workspace .moderation-photo img { display: block; width: 72px; height: 56px; object-fit: cover; --xcss-server-corner-extent: var(--xcss-server-corner-panel); --xcss-server-corner-mode: clip; }
+.xocs-admin-workspace .xocs-settings-form .xcss-content-panel + .xcss-content-panel { margin-block-start: var(--xcss-content-spacing); }
 .xocs-admin-workspace .site-media-grid { align-items: start; row-gap: var(--xcss-content-spacing); }
 .xocs-admin-workspace .site-media-field { display: grid; min-width: 0; }
 .xocs-admin-workspace .site-media-field > .xcss-button { justify-self: start; }
-.xocs-admin-workspace .site-media-preview { display: block; width: 100%; max-height: 18rem; margin-block-start: .75rem; object-fit: contain; }
+.xocs-admin-workspace .site-media-preview { display: block; max-inline-size: 100%; max-block-size: 18rem; margin-block-start: .75rem; object-fit: contain; --xcss-server-corner-extent: var(--xcss-server-corner-control); --xcss-server-corner-mode: clip; }
+.xocs-admin-workspace video.site-media-preview { inline-size: 100%; }
 @media (max-width: 48rem) {
   .xocs-admin-workspace .form-grid,.xocs-dashboard-sections,.xcss-table.xcss-statistics-table tbody { grid-template-columns: minmax(0,1fr); }
   .xocs-admin-workspace .inline-form > .xcss-form-field { flex-basis: 100%; }

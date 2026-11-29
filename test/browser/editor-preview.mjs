@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { chromium, firefox, expect } from './dependencies.mjs';
 import { preview } from '../tools/assets/test-preview.mjs';
 import { article, fixtureImageBytes, mockApi, waitForApplication } from './browser-fixtures.mjs';
+import { expectSvgCorner } from './painted-surface.mjs';
 
 const server = await preview();
 const base = server.url.href;
@@ -20,6 +21,7 @@ try {
       await page.getByRole('button', { name: 'Preview content', exact: true }).click();
       const rendered = page.locator('.editor-markdown-preview');
       await expect(rendered).toContainText('Initial preview');
+      await expectSvgCorner(rendered, 'paint');
       await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
       await page.clock.pauseAt(new Date("2026-01-01T00:00:01Z"));
       await rendered.evaluate(node => {

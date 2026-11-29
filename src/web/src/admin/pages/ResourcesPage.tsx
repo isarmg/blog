@@ -191,7 +191,7 @@ export function ResourcesPage() {
           <tbody>
             {data.items.map((item) => (
               <tr key={item.id}>
-                <td>
+                <td className="xcss-title-cell">
                   {item.original_name || t("文件 {0}", "File {0}", [item.id])}
                 </td>
                 <td>{item.resource_type || "—"}</td>

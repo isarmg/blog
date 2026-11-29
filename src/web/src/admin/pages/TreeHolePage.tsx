@@ -75,7 +75,7 @@ export function TreeHolePage() {
                       ? t("用户 {0}", "User {0}", [item.user_id])
                       : t("匿名访客", "Anonymous guest"))}
                 </td>
-                <td>{item.message || t("图片留言", "Image message")}</td>
+                <td className="comment-cell">{item.message || t("图片留言", "Image message")}</td>
                 <td>
                   {safeImageUrl(item.image_path) && (
                     <button

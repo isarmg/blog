@@ -306,7 +306,7 @@ export function LabelsPage() {
                 <tr key={item.id}>
                   <td>{item.id}</td>
                   <td>{item.label_name}</td>
-                  <td>{item.label_description || "—"}</td>
+                  <td className="xcss-title-cell">{item.label_description || "—"}</td>
                   <td>
                     {categories?.find(
                       (category) => category.id === item.sort_id,

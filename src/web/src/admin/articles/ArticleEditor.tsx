@@ -460,7 +460,7 @@ export function ArticleEditor({ id }: { id?: number }) {
                   }}
                 />
               </div>
-              {preview && <section className="editor-markdown-preview">
+              {preview && <section className="xcss-content-panel editor-markdown-preview">
                 <div className="article-markdown" dangerouslySetInnerHTML={{ __html: previewHtml }} />
               </section>}
               <div className="form-grid">

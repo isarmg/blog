@@ -1,3 +1,20 @@
+import { expect } from './dependencies.mjs';
+
+export async function expectSvgCorner(locator, state) {
+  await expect(locator).toHaveAttribute('data-xcss-server-corner-state', state);
+  const property = state === 'clip' ? 'mask-image' : 'border-image-source';
+  await expect(locator).toHaveCSS(property, /^url\(["']?blob:/);
+  if (state === 'clip') return;
+  const painted = await locator.evaluate(async (element, property) => {
+    const value = getComputedStyle(element).getPropertyValue(property);
+    const source = /^url\((["']?)(blob:.+)\1\)$/.exec(value)?.[2];
+    if (!source) return false;
+    const svg = await (await fetch(source)).text();
+    return Boolean(new DOMParser().parseFromString(svg, 'image/svg+xml').querySelector('svg path[d]'));
+  }, property);
+  expect(painted).toBe(true);
+}
+
 // Corner rendering moves an opaque surface background into its SVG border-image.
 // Read that actual paint layer; the host background is intentionally transparent.
 export async function paintedSurfaceColor(locator) {

@@ -235,7 +235,7 @@ export function CategoriesPage() {
               {categories.map((item) => (
                 <tr key={item.id}>
                   <td>{item.sort_name}</td>
-                  <td>{item.sort_description || "—"}</td>
+                  <td className="xcss-title-cell">{item.sort_description || "—"}</td>
                   <td>{item.priority ?? 0}</td>
                   <td>
                     <div className="xcss-actions">

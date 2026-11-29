@@ -281,7 +281,7 @@ export function LinksPage() {
             <tbody>
               {data.items.map((item) => (
                 <tr key={item.id}>
-                  <td>{item.title || "—"}</td>
+                  <td className="xcss-title-cell">{item.title || "—"}</td>
                   <td>{item.link_type || "—"}</td>
                   <td>
                     {item.status

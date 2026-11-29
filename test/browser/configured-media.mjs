@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { chromium, firefox, expect } from './dependencies.mjs';
 import { preview } from '../tools/assets/test-preview.mjs';
+import { expectSvgCorner } from './painted-surface.mjs';
 import {
   adminSite, emptySiteMedia, fixtureImageBytes, fixtureVideoBytes, mockApi,
   site, siteMediaKeys, waitForApplication,
@@ -114,6 +115,11 @@ try {
       assert.deepEqual(saved[0].media, Object.fromEntries(siteMediaKeys.map(key => [key, key === 'toolbox_video' ? videoPath : image(key)])));
       await page.reload();
       for (const key of siteMediaKeys) await expect(page.getByRole('textbox', { name: labels[key], exact: true })).toHaveValue(saved[0].media[key]);
+      const logoPreview = page.getByRole('img', { name: `${labels.logo} preview`, exact: true });
+      await logoPreview.scrollIntoViewIfNeeded();
+      await expect.poll(() => logoPreview.evaluate(node => node.naturalWidth)).toBeGreaterThan(0);
+      await expectSvgCorner(logoPreview, 'clip');
+      await expectSvgCorner(page.locator('video.site-media-preview'), 'clip');
 
       for (const [path, selector, value] of [
         ['/', '.hero', image('home')], ['/menory', '.hero', image('journey_background')],
