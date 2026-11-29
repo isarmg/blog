@@ -61,7 +61,6 @@ jobs:
           cargo clippy --locked --offline --all-targets --all-features -- -D clippy::pedantic -D warnings
           cargo clippy --locked --offline -p blog-assets --all-targets -- -D warnings
           cargo test --locked --offline --workspace
-          npm --prefix src/web run check
           npm --prefix src/web run test:unit
           cargo build --locked --offline
       - name: Install browsers

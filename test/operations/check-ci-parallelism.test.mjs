@@ -30,7 +30,8 @@ test('CI, releases and web commands use the pinned Rust version', () => {
     assert.match(file, /rustup toolchain install "\$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt,clippy/);
   }
   assert.equal(webScripts.dev, 'vite --host 127.0.0.1');
-  assert.equal(webScripts.build, 'tsc --noEmit && vite build');
+  assert.equal(webScripts.check, 'tsc --noEmit');
+  assert.equal(webScripts.build, `${webScripts.check} && vite build`);
 });
 
 test('server and browser groups are independent and preserve every gate', () => {
@@ -39,14 +40,18 @@ test('server and browser groups are independent and preserve every gate', () => 
   assert.doesNotMatch(workflow, /continue-on-error:/);
   assert.match(browser, /fail-fast: false/);
   assert.match(browser, /group: \[admin, public\]/);
+  const webBuild = 'cargo run --quiet --locked --offline -p blog-assets -- build --product-root . --offline';
+  const rustTests = 'cargo test --locked --offline --workspace';
+  for (const steps of [server, releaseWorkflow]) {
+    const webBuildIndex = steps.indexOf(webBuild);
+    assert.ok(webBuildIndex !== -1 && webBuildIndex < steps.indexOf(rustTests), 'Web build must precede Rust tests');
+  }
   for (const command of [
     'npm --prefix src/web ci',
     'python3 src/tools/check-vendor.py',
     'cargo fmt --all -- --check',
     'cargo clippy --locked --offline --all-targets --all-features -- -D clippy::pedantic -D warnings',
     'cargo clippy --locked --offline -p blog-assets --all-targets -- -D warnings',
-    'cargo test --locked --offline --workspace',
-    'npm --prefix src/web run check',
     'npm --prefix src/web run test:unit',
     'bash test/operations/smoke.sh',
   ]) {
