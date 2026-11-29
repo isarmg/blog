@@ -626,6 +626,74 @@ async fn site_author_name_updates_business_content_but_not_credentials() {
 }
 
 #[tokio::test]
+async fn admin_site_reads_the_first_eligible_author_and_checks_stored_media() {
+    const VALUE_LIMIT: usize = 4 * 1024 * 1024;
+    let (_directory, app, pool) = setup().await;
+    let session = login(&app).await;
+    let path = "/api/v1/content/site";
+    sqlx::raw_sql(
+        "UPDATE user SET deleted=1 WHERE id=1;
+         INSERT INTO user(id,username,user_type,user_status)
+         VALUES(2,'disabled',0,0),(3,NULL,0,1),(4,'later author',0,1);
+         INSERT INTO web_info(id,web_name) VALUES(2,'later site'),(1,'first site');",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let response = admin(&app, &session, "GET", path, json!({})).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let site = body_json(response).await;
+    assert_eq!(site["author_name"], "");
+    assert_eq!(site["web_name"], "first site");
+
+    // Each stored row fits the SQLite length limit. Their combined HTTP response can exceed it.
+    let author_name = "a".repeat(VALUE_LIMIT - 256);
+    let notices = "b".repeat(VALUE_LIMIT - 256);
+    sqlx::query("UPDATE user SET username=? WHERE id=3")
+        .bind(&author_name)
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE web_info SET notices=? WHERE id=1")
+        .bind(&notices)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let response = admin(&app, &session, "GET", path, json!({})).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let bytes = to_bytes(response.into_body(), 2 * VALUE_LIMIT)
+        .await
+        .unwrap();
+    let site: Value = serde_json::from_slice(&bytes).unwrap();
+    assert!(
+        site["author_name"]
+            .as_str()
+            .is_some_and(|value| value == author_name)
+    );
+    assert!(
+        site["notices"]
+            .as_str()
+            .is_some_and(|value| value == notices)
+    );
+
+    sqlx::query("UPDATE web_info SET media=? WHERE id=1")
+        .bind(r#"{"unknown":null}"#)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let response = admin(&app, &session, "GET", path, json!({})).await;
+    assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+
+    sqlx::query("UPDATE user SET user_status=0 WHERE user_type=0")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let response = admin(&app, &session, "GET", path, json!({})).await;
+    assert_eq!(response.status(), StatusCode::CONFLICT);
+    assert_eq!(body_json(response).await["message"], "缺少站点作者账号");
+}
+
+#[tokio::test]
 async fn site_media_is_explicit_persistent_and_clearable_without_default_assets() {
     let (_directory, app, pool) = setup().await;
     let session = login(&app).await;

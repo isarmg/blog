@@ -32,28 +32,29 @@ pub(super) async fn site_info(State(state): State<AppState>) -> ApiResult<SiteIn
     Ok(Json(site))
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, sqlx::FromRow)]
 pub(super) struct AdminSite {
     author_name: String,
     #[serde(flatten)]
+    #[sqlx(flatten)]
     site: SiteInfo,
 }
 pub(super) async fn admin_site(State(state): State<AppState>) -> ApiResult<AdminSite> {
-    let mut transaction = state.pool.begin().await?;
-    let author = crate::site_author_id(&mut *transaction).await?;
-    let author_name: Option<String> = sqlx::query_scalar("SELECT username FROM user WHERE id=?")
-        .bind(author)
-        .fetch_one(&mut *transaction)
-        .await?;
-    let site = sqlx::query_as(READ_SITE)
-        .fetch_optional(&mut *transaction)
-        .await?
-        .unwrap_or_default();
-    transaction.commit().await?;
-    Ok(Json(AdminSite {
-        author_name: author_name.unwrap_or_default(),
-        site,
-    }))
+    // The author and the first site row share this statement's read snapshot.
+    let site = sqlx::query_as(
+        "SELECT COALESCE(author.username,'') AS author_name,
+                site.web_name,site.web_title,site.notices,site.background_image,
+                site.avatar,site.random_cover,
+                CASE WHEN site.id IS NULL THEN '{}' ELSE site.media END AS media
+         FROM user AS author
+         LEFT JOIN web_info AS site ON site.id=(SELECT id FROM web_info ORDER BY id LIMIT 1)
+         WHERE author.user_type=0 AND author.deleted=0 AND author.user_status=1
+         ORDER BY author.id LIMIT 1",
+    )
+    .fetch_optional(&state.pool)
+    .await?
+    .ok_or(AppError::Public(HttpStatus::Conflict, "缺少站点作者账号"))?;
+    Ok(Json(site))
 }
 
 #[derive(Deserialize)]
