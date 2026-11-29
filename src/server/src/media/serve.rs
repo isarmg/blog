@@ -12,7 +12,7 @@ pub(crate) async fn serve_response(mut request: Request, next: Next) -> Response
         request.headers_mut().remove(header::RANGE);
     }
     let (request, retry) = if request.method() == Method::GET
-        && let Some(suffix) = requested_suffix(request.headers())
+        && let Some(suffix) = normalize_requested_suffix(request.headers_mut())
     {
         let (parts, body) = request.into_parts();
         let retry = Request::from_parts(parts.clone(), Body::empty());
@@ -65,16 +65,20 @@ pub(crate) async fn serve_response(mut request: Request, next: Next) -> Response
     response
 }
 
-fn requested_suffix(headers: &HeaderMap) -> Option<u64> {
-    let suffix = headers
-        .get(header::RANGE)?
-        .to_str()
-        .ok()?
-        .strip_prefix("bytes=-")?;
-    if suffix.starts_with('0') || !suffix.bytes().all(|byte| byte.is_ascii_digit()) {
+fn normalize_requested_suffix(headers: &mut HeaderMap) -> Option<u64> {
+    let range = headers.get_mut(header::RANGE)?;
+    let requested = range.to_str().ok()?.strip_prefix("bytes=-")?;
+    let suffix = requested.trim_start_matches('0');
+    if !suffix.bytes().all(|byte| byte.is_ascii_digit()) {
         return None;
     }
-    suffix.parse().ok()
+    let length = suffix.parse().ok()?;
+    if suffix.len() != requested.len() {
+        // RFC 9110 permits leading zeroes, but ServeDir needs a canonical suffix.
+        *range = HeaderValue::try_from(format!("bytes=-{length}"))
+            .expect("invariant: a decimal suffix forms a valid range header");
+    }
+    Some(length)
 }
 
 #[cfg(test)]
