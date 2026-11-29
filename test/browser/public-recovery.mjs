@@ -405,6 +405,60 @@ async function commentReplyRecovery(browser) {
   }
 }
 
+async function guestbookMessageRecovery(browser) {
+  const page = await browser.newPage({ locale: 'en', viewport: { width: 320, height: 480 }, reducedMotion: 'reduce' });
+  const { promise: rejectedSubmission, resolve: rejectSubmission } = Promise.withResolvers();
+  const draft = 'A note for the guestbook';
+  const submissions = [];
+  await mockApi(page, { authenticated: false });
+  await page.route('**/api/v1/tree-hole/guest', async route => {
+    const { message } = route.request().postDataJSON();
+    submissions.push(message);
+    if (submissions.length === 1) {
+      await rejectedSubmission;
+      return route.fulfill({ status: 429, json: { code: 'too_many_requests', retryable: true } });
+    }
+    return route.fulfill({ json: { id: 1, user_id: null, username: null, avatar: null, message, image_path: null, create_time: null } });
+  });
+  try {
+    await page.goto(`${base}/message?lang=en`);
+    const form = page.locator('.message-form-wrap');
+    const editor = form.getByRole('textbox', { name: 'Send a message', exact: true });
+    const send = form.getByRole('button', { name: 'Send', exact: true });
+    await expect(send).toBeDisabled();
+    await editor.fill(draft);
+    await page.keyboard.press('Tab');
+    await expect(send).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => submissions.length).toBe(1);
+    const sending = form.getByRole('button', { name: 'Sending…', exact: true });
+    await expect(sending).toBeDisabled();
+    await expect(sending).toBeFocused();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Space');
+    rejectSubmission();
+    const alert = form.getByRole('alert');
+    await expect(alert).toHaveText('Too many requests. Please try again later.');
+    await expect(alert).toBeInViewport({ ratio: 1 });
+    await expect(editor).toHaveValue(draft);
+    await expect(send).toBeEnabled();
+    await expect(send).toBeFocused();
+    await expect(send).toBeInViewport({ ratio: 1 });
+    assert.deepEqual(submissions, [draft]);
+
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.message-barrage-item')).toHaveText(draft);
+    await expect(editor).toHaveValue('');
+    await expect(editor).toBeFocused();
+    await expect(send).toBeDisabled();
+    await expect(alert).toHaveCount(0);
+    assert.deepEqual(submissions, [draft, draft]);
+  } finally {
+    rejectSubmission();
+    await page.close();
+  }
+}
+
 async function photoRecovery(browser) {
   const page = await browser.newPage({ locale: 'en', viewport: { width: 320, height: 640 } });
   const errors = [], reads = [];
@@ -1459,6 +1513,45 @@ async function modalFocus(page, dialog, first, last) {
   await expect(first).toBeFocused();
 }
 
+async function enlargedModalLayout(page, dialog, close) {
+  const viewport = page.viewportSize();
+  const root = page.locator('html');
+  const fitsCloseButton = () => close.evaluate(button => {
+    const box = button.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(button);
+    const symbol = range.getBoundingClientRect();
+    const hit = document.elementFromPoint(symbol.x + symbol.width / 2, symbol.y + symbol.height / 2);
+    return symbol.left >= box.left && symbol.right <= box.right &&
+      symbol.top >= box.top && symbol.bottom <= box.bottom && button.contains(hit);
+  });
+  try {
+    await page.setViewportSize({ width: 320, height: 280 });
+    await root.evaluate(node => node.style.setProperty('font-size', '32px', 'important'));
+    await expect(root).toHaveCSS('font-size', '32px');
+    await page.evaluate(() => document.fonts.ready);
+    await expect.poll(fitsCloseButton).toBe(true);
+    const bottom = await dialog.evaluate(node => {
+      node.scrollTop = node.scrollHeight;
+      return node.scrollTop;
+    });
+    assert.ok(bottom > 0, 'The enlarged dialog has enough content to scroll');
+    await expect(close).toBeInViewport({ ratio: 1 });
+    await expect.poll(fitsCloseButton).toBe(true);
+
+    await expect(root).toHaveCSS('overflow-y', 'hidden');
+    const backgroundY = await page.evaluate(() => window.scrollY);
+    const bounds = await dialog.boundingBox();
+    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+    await page.mouse.wheel(0, 480);
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.equal(await page.evaluate(() => window.scrollY), backgroundY, 'Scrolling at the dialog end leaves the page in place');
+  } finally {
+    await root.evaluate(node => node.style.removeProperty('font-size'));
+    await page.setViewportSize(viewport);
+  }
+}
+
 async function publicModals(browser) {
   const page = await browser.newPage({ locale: 'en', viewport: { width: 320, height: 640 }, reducedMotion: 'reduce' });
   const errors = [];
@@ -1478,12 +1571,15 @@ async function publicModals(browser) {
     await opener.focus();
     await opener.click();
     const copyright = page.getByRole('dialog', { name: 'Copyright notice', exact: true });
-    await modalFocus(page, copyright,
-      copyright.getByRole('button', { name: 'Close copyright notice', exact: true }),
+    const closeCopyright = copyright.getByRole('button', { name: 'Close copyright notice', exact: true });
+    await modalFocus(page, copyright, closeCopyright,
       copyright.getByRole('link', { name: 'View license', exact: true }));
+    await enlargedModalLayout(page, copyright, closeCopyright);
     await page.mouse.click(4, 4);
     await expect(copyright).toHaveCount(0);
     await expect(opener).toBeFocused();
+    await expect(page.locator('html')).not.toHaveCSS('overflow-y', 'hidden');
+    await expect(page.locator('html')).toHaveCSS('scrollbar-gutter', 'auto');
 
     const illustration = page.getByRole('button', { name: 'View image: Modal illustration', exact: true });
     await illustration.focus();
@@ -1558,6 +1654,26 @@ async function publicModals(browser) {
     await expect(envelope).toBeFocused();
     await expect(envelope).toBeInViewport({ ratio: 1 });
 
+    await page.evaluate(() => document.documentElement.style.setProperty('font-size', '32px', 'important'));
+    await expect(page.locator('html')).toHaveCSS('font-size', '32px');
+    await envelope.scrollIntoViewIfNeeded();
+    await expect(envelope).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press('Enter');
+    await expect(paperHeading).toBeFocused();
+    await expect.poll(() => paperHeading.evaluate(node => node.offsetHeight)).toBeGreaterThan(640);
+    await expect.poll(() => paperHeading.evaluate(node => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const line = range.getClientRects()[0];
+      const headerBottom = document.querySelector('.public-header').getBoundingClientRect().bottom;
+      return line.top >= Math.max(0, headerBottom) && line.bottom <= innerHeight;
+    })).toBe(true);
+    await page.keyboard.press('Tab');
+    await expect(closeLetter).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(envelope).toBeFocused();
+    await page.evaluate(() => document.documentElement.style.removeProperty('font-size'));
+
     let pendingSite;
     await page.route('**/api/v1/site', route => { pendingSite = route; });
     await page.goto(`${base}/?lang=en`);
@@ -1579,6 +1695,7 @@ async function publicModals(browser) {
     await modalFocus(page, recommendation, closeRecommendation, visit);
     await expect(recommendation.getByRole('heading', { level: 3 })).toHaveText(pushTitle);
     await expect.poll(() => recommendation.evaluate(node => node.scrollWidth - node.clientWidth)).toBe(0);
+    await enlargedModalLayout(page, recommendation, closeRecommendation);
 
     await page.setViewportSize({ width: 568, height: 320 });
     await page.keyboard.press('Shift+Tab');
@@ -1614,6 +1731,7 @@ try {
       await readingDetailsLayout(browser);
       await readingLayout(browser);
       await commentReplyRecovery(browser);
+      await guestbookMessageRecovery(browser);
       await photoRecovery(browser);
       await initialPhotoCollection(browser);
       await photoCategoryRetryFocus(browser);

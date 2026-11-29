@@ -36,6 +36,7 @@ export function PublicDialog({ className, label, onClose, children, closeOnSurfa
     if (!node) return;
     const opener = document.activeElement;
     const openerWasVisible = opener instanceof HTMLElement && isInViewport(opener);
+    node.toggleAttribute("data-preserve-scrollbar", window.innerWidth > document.documentElement.clientWidth);
     node.showModal();
     node.querySelector<HTMLElement>("button:not(:disabled), a[href]")?.focus();
     return () => {

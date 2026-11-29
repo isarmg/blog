@@ -11,7 +11,11 @@ export function LetterPage() {
     paperHeading = useRef<HTMLHeadingElement | null>(null),
     interacted = useRef(false);
   useLayoutEffect(() => {
-    if (interacted.current) (open ? paperHeading : frontButton).current?.focus();
+    const target = (open ? paperHeading : frontButton).current;
+    if (!interacted.current || !target) return;
+    const revealStart = open && target.offsetHeight > window.innerHeight;
+    target.focus({ preventScroll: revealStart });
+    if (revealStart) envelope.current?.scrollIntoView({ block: "start", inline: "nearest", behavior: "instant" });
   }, [open]);
   useEffect(() => {
     const revealFocus = () => {

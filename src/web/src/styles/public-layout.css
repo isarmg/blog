@@ -165,7 +165,8 @@
 .original-public .travel-photo-body small { color: var(--public-muted); font-size: .85rem; }
 .original-public .travel-more { display: block; margin: 24px auto 0; border: 0; scroll-margin-block: 8px; }
 .original-public :is(.travel-more, .travel-content > .original-tag-panel button)[aria-disabled=true] { opacity: .6; cursor: default; }
-html:has(.original-public .image-lightbox[open]) { overflow: hidden; scrollbar-gutter: stable; }
+html:has(.original-public dialog:modal) { overflow: hidden; }
+html:has(.original-public dialog[data-preserve-scrollbar]:modal) { scrollbar-gutter: stable; }
 .original-public .image-lightbox[open] {
   display: grid;
   grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
@@ -297,6 +298,9 @@ html:has(.original-public .image-lightbox[open]) { overflow: hidden; scrollbar-g
   width: 44px;
   height: 44px;
   padding: 0;
+  border: 0;
+  font-size: 28px;
+  line-height: 1;
   background: var(--public-soft);
   color: var(--public-ink);
   --xcss-server-corner-extent: var(--xcss-server-corner-control, 27px);

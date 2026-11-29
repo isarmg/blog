@@ -2,7 +2,7 @@ import { mediaBackground } from "../../shared/site-media";
 import { isWallPost, isWallPosts, type WallPost } from "../../api/contracts";
 import { publicErrorMessage, request } from "../../api/client";
 import { t } from "@xcss/web/admin-ui/i18n";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { PublicChrome, useSiteInfo } from "../PublicChrome";
 import { PublicComments } from "../PublicComments";
 import { safeHttpUrl } from "../http-url";
@@ -13,6 +13,7 @@ export function MessagePage() {
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const editor = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const controller = new AbortController();
     void request("/api/v1/tree-hole", isWallPosts, {
@@ -32,9 +33,10 @@ export function MessagePage() {
       });
     return () => controller.abort();
   }, []);
-  async function publish(event: FormEvent) {
+  async function publish(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!draft.trim() || busy) return;
+    const form = event.currentTarget;
     setBusy(true);
     setError("");
     try {
@@ -46,6 +48,10 @@ export function MessagePage() {
         saved,
         ...current.filter((item) => item.id !== saved.id),
       ]);
+      const input = editor.current;
+      if (input?.value === draft && form.contains(document.activeElement)) {
+        input.focus({ preventScroll: true });
+      }
       setDraft((current) => (current === draft ? "" : current));
     } catch (reason) {
       setError(publicErrorMessage(reason, t("发送失败", "Unable to send")));
@@ -82,13 +88,19 @@ export function MessagePage() {
             <h1>{t("弹幕", "Message wall")}</h1>
             <form onSubmit={(event) => void publish(event)}>
               <input
+                ref={editor}
                 aria-label={t("发送弹幕", "Send a message")}
                 maxLength={60}
                 value={draft}
                 onChange={(event) => setDraft(event.target.value)}
                 placeholder={t("留下点什么啦～", "Leave a message…")}
               />
-              <button disabled={busy || !draft.trim()}>
+              <button
+                type="submit"
+                disabled={!draft.trim()}
+                aria-disabled={busy || undefined}
+                tabIndex={busy ? -1 : undefined}
+              >
                 {busy ? t("发射中…", "Sending…") : t("发射", "Send")}
               </button>
             </form>
