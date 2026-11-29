@@ -3,7 +3,7 @@ import { safeMediaUrl } from "../../shared/site-media";
 import { formatUtcTime } from "../../shared/utc-time";
 import type { Article } from "../../api/contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
 import { languageHref } from "../../shared/language";
 import { PublicComments } from "../PublicComments";
 import { ArticleNews } from "./ArticleNews";
@@ -47,6 +47,7 @@ export function ReadingArticle({ article }: { article: Article }) {
     holder.content.querySelectorAll("img").forEach((img) => {
       img.setAttribute("loading", "lazy");
       img.setAttribute("decoding", "async");
+      if (img.closest("a[href]")) return;
       img.setAttribute("role", "button");
       img.setAttribute("tabindex", "0");
       img.setAttribute(
@@ -58,7 +59,8 @@ export function ReadingArticle({ article }: { article: Article }) {
     });
     return { html: holder.innerHTML, headings };
   }, [article.article_content]);
-  async function articleAction(target: EventTarget | null) {
+  async function articleAction(event: SyntheticEvent) {
+    const target = event.target;
     if (!(target instanceof Element)) return;
     const button = target.closest(".article-copy-code");
     if (button) {
@@ -78,9 +80,10 @@ export function ReadingArticle({ article }: { article: Article }) {
       }
       return;
     }
-    const img = target.closest("img");
-    if (img && img.closest(".article-markdown"))
-      setLightbox(safeMediaUrl(img.getAttribute("src")) ?? null);
+    if (target instanceof HTMLImageElement && target.getAttribute("role") === "button") {
+      event.preventDefault();
+      setLightbox(safeMediaUrl(target.getAttribute("src")) ?? null);
+    }
   }
   useEffect(() => {
     const card = readingRef.current;
@@ -191,17 +194,13 @@ export function ReadingArticle({ article }: { article: Article }) {
           )}
           <div
             className="article-markdown"
-            onClick={(event) => {
-              if (event.target instanceof HTMLImageElement) event.preventDefault();
-              void articleAction(event.target);
-            }}
+            onClick={(event) => void articleAction(event)}
             onKeyDown={(event) => {
               if (
                 (event.key === "Enter" || event.key === " ") &&
                 event.target instanceof HTMLImageElement
               ) {
-                event.preventDefault();
-                void articleAction(event.target);
+                void articleAction(event);
               }
             }}
             dangerouslySetInnerHTML={{ __html: rendered.html }}

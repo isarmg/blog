@@ -397,12 +397,13 @@ async function initialPhotoCollection(browser) {
 
 async function lovePhotoRecovery(browser) {
   const page = await browser.newPage({ locale: 'en', viewport: { width: 1280, height: 900 } });
-  let failClasses, failPhotos, classReads;
+  let failClasses, failPhotos, classReads, shortPage = false;
   const photoReads = [];
-  const photos = Array.from({ length: 13 }, (_, index) => ({
-    id: index + 1, title: `Photo ${index + 1}`, classify: 'Memories',
+  const photo = id => ({
+    id, title: `Photo ${id}`, classify: 'Memories',
     cover: null, url: null, introduction: null, link_type: 'lovePhoto', create_time: null,
-  }));
+  });
+  let photos = Array.from({ length: 13 }, (_, index) => photo(index + 1));
   await mockApi(page, { authenticated: false });
   await page.route('**/api/v1/links/classes?kind=lovePhoto', route => {
     classReads++;
@@ -414,11 +415,13 @@ async function lovePhotoRecovery(browser) {
     const url = new URL(route.request().url());
     const result = pageOf(photos, url);
     photoReads.push(result.page);
+    if (shortPage && result.page === 2) return route.fulfill({ json: { ...result, items: [], total: 100 } });
     return failPhotos && result.page === 2 ? unavailable(route) : route.fulfill({ json: result });
   });
   const alert = page.getByRole('alert');
   const gallery = page.locator('.travel-photo-card');
   const category = page.getByRole('button', { name: 'Memories 13', exact: true });
+  const more = page.getByRole('button', { name: 'Load more photos', exact: true });
   try {
     for (const [classFailure, photoFailure] of [[true, false], [false, true], [true, true]]) {
       failClasses = classFailure;
@@ -430,7 +433,7 @@ async function lovePhotoRecovery(browser) {
       if (classFailure) await expect(alert).toContainText('The content or state has changed');
       else await expect(category).toBeVisible();
       if (photoFailure) {
-        await page.getByRole('button', { name: 'Load more photos', exact: true }).click();
+        await more.click();
         await expect(alert).toContainText('The service is temporarily unavailable');
         await expect(gallery).toHaveCount(12);
       }
@@ -443,6 +446,28 @@ async function lovePhotoRecovery(browser) {
       assert.equal(classReads, classFailure ? 2 : 1);
       assert.deepEqual(photoReads, photoFailure ? [1, 2, 2] : [1]);
     }
+
+    photos = Array.from({ length: 23 }, (_, index) => photo(23 - index));
+    photoReads.length = 0;
+    await page.goto(`${base}/love?lang=en`);
+    await expect(gallery).toHaveCount(12);
+    const largerCategory = page.getByRole('button', { name: 'Memories 23', exact: true });
+    await expect(largerCategory).toBeVisible();
+    // A newly published first photo shifts the offset and repeats Photo 12 on page 2.
+    photos.unshift(photo(24));
+    await more.click();
+    await expect(gallery).toHaveCount(23);
+    await expect(more).toHaveCount(0);
+    assert.deepEqual(photoReads, [1, 2]);
+
+    shortPage = true;
+    photoReads.length = 0;
+    await largerCategory.click();
+    await expect(gallery).toHaveCount(12);
+    await more.click();
+    await expect(page.locator('#love-panel')).toHaveAttribute('aria-busy', 'false');
+    await expect(more).toHaveCount(0);
+    assert.deepEqual(photoReads, [1, 2], 'An empty category page ends browsing even with a stale larger total');
   } finally { await page.close(); }
 }
 
@@ -642,7 +667,12 @@ async function publicModals(browser) {
   page.on('pageerror', error => errors.push(error.message));
   await mockApi(page, { authenticated: false });
   await page.route('**/api/v1/articles/1', route => route.fulfill({ json: {
-    ...article, article_content: `${article.article_content}\n\n![Modal illustration](/__test-media/image.png)`,
+    ...article,
+    article_content: [
+      article.article_content,
+      '![Modal illustration](/__test-media/image.png)',
+      '[![Linked illustration](/__test-media/image.png)](/sort)',
+    ].join('\n\n'),
   } }));
   try {
     await page.goto(`${base}/article/1?lang=en`);
@@ -666,6 +696,12 @@ async function publicModals(browser) {
     await page.keyboard.press('Escape');
     await expect(lightbox).toHaveCount(0);
     await expect(illustration).toBeFocused();
+
+    const linkedIllustration = page.getByRole('link', { name: 'Linked illustration', exact: true }).locator('img');
+    await expect(linkedIllustration).not.toHaveAttribute('tabindex');
+    await linkedIllustration.click();
+    await expect(page).toHaveURL(`${base}/sort?lang=en`);
+    await expect(lightbox).toHaveCount(0);
 
     const recipient = 'InternationalCorrespondenceConference'.repeat(3).slice(0, 100);
     const sender = 'IntercontinentalAuthor';

@@ -79,7 +79,10 @@ export function LovePage() {
   const [classify, setClassify] = useState("");
   const [photoPage, setPhotoPage] = useState(1);
   const [photos, setPhotos] = useState<PhotoItem[]>([]);
-  const [photoTotal, setPhotoTotal] = useState<number | null>(null);
+  const [photoResult, setPhotoResult] = useState<{
+    total: number;
+    hasMore: boolean;
+  } | null>(null);
   const [allPhotoTotal, setAllPhotoTotal] = useState<number | null>(null);
   const [photoBusy, setPhotoBusy] = useState(true);
   const [photoFailure, setPhotoFailure] = useState("");
@@ -174,7 +177,11 @@ export function LovePage() {
       .then((value) => {
         if (controller.signal.aborted) return;
         loadedPhotoPage.current = photoPage;
-        setPhotoTotal(value.total);
+        setPhotoResult({
+          total: value.total,
+          hasMore:
+            value.items.length === value.size && value.page * value.size < value.total,
+        });
         if (!classify) setAllPhotoTotal(value.total);
         setPhotos((current) =>
           photoPage === 1
@@ -289,7 +296,7 @@ export function LovePage() {
     setClassify(value);
     setPhotoPage(1);
     setPhotos([]);
-    setPhotoTotal(null);
+    setPhotoResult(null);
   }
   function loadMorePhotos() {
     if (photoLoading.current) return;
@@ -314,6 +321,7 @@ export function LovePage() {
 
   const heroCover = safeImageUrl(love?.bg_cover);
   const letterBackground = mediaBackground(site?.media.love_letter_background);
+  const photoTotal = photoResult?.total ?? null;
   return (
     <PublicChrome site={site} plainHeader title={t("恋爱笔记", "Love journal")}>
       <ReferencePetals />
@@ -553,7 +561,7 @@ export function LovePage() {
                       <PhotoGrid items={photos} onPreview={setLightbox} />
                     )
                   )}
-                  {photoTotal !== null && photos.length < photoTotal && (
+                  {photoResult?.hasMore && (
                     <button
                       type="button"
                       className="travel-more"
