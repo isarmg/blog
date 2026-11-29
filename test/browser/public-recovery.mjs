@@ -226,9 +226,9 @@ async function commentReplyRecovery(browser) {
 }
 
 async function photoRecovery(browser) {
-  const page = await browser.newPage({ locale: 'en', viewport: { width: 1280, height: 900 } });
+  const page = await browser.newPage({ locale: 'en', viewport: { width: 320, height: 640 } });
   const errors = [], reads = [];
-  let failSecond = true, shortPage = false;
+  let failSecond = true, shortPage = false, releaseSecond;
   page.on('pageerror', error => errors.push(error.message));
   await mockApi(page, { authenticated: false });
   await page.route('**/api/v1/links/classes?*', route => route.fulfill({ json: [] }));
@@ -238,31 +238,61 @@ async function photoRecovery(browser) {
     assert.equal(params.get('kind'), 'lovePhoto');
     const number = Number(params.get('page')), size = Number(params.get('size'));
     reads.push(number);
-    if (number === 2 && failSecond) return unavailable(route);
-    // A new leading photo shifts page 2 after page 1 has already loaded.
-    const ids = number === 1 ? Array.from({ length: 12 }, (_, index) => 14 - index)
-      : shortPage ? [] : [3, 2, 1];
-    return route.fulfill({ json: { items: ids.map(photo), total: shortPage ? 100 : number === 1 ? 14 : 15, page: number, size } });
+    function send() {
+      if (number === 2 && failSecond) return unavailable(route);
+      // A new leading photo shifts page 2 after page 1 has already loaded.
+      const ids = number === 1 ? Array.from({ length: 12 }, (_, index) => 14 - index)
+        : shortPage ? [] : [3, 2, 1];
+      return route.fulfill({ json: { items: ids.map(photo), total: shortPage ? 100 : number === 1 ? 14 : 15, page: number, size } });
+    }
+    if (number === 2) { releaseSecond = send; return; }
+    return send();
   });
   try {
     await page.goto(`${base}/travel?lang=en`);
+    const next = page.getByRole('button', { name: 'Next page', exact: true });
+    const retry = page.getByRole('button', { name: 'Try again', exact: true });
+    const end = page.locator('.travel-end');
     await expect(page.locator('.travel-photo-card')).toHaveCount(12);
-    await page.getByRole('button', { name: 'Next page', exact: true }).click();
+    await next.press('Enter');
+    await expect.poll(() => Boolean(releaseSecond)).toBe(true);
+    await expect(next).toBeFocused();
+    await expect(next).toBeDisabled();
+    await page.keyboard.press('Enter');
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.deepEqual(reads, [1, 2]);
+    await releaseSecond();
     await expect(page.getByRole('alert')).toBeVisible();
     await expect(page.locator('.travel-photo-card')).toHaveCount(12);
+    await expect(retry).toBeFocused();
+    await expect(retry).toBeEnabled();
+    releaseSecond = null;
     failSecond = false;
-    await page.getByRole('button', { name: 'Try again', exact: true }).click();
+    await retry.press('Enter');
+    await expect.poll(() => Boolean(releaseSecond)).toBe(true);
+    await expect(retry).toBeFocused();
+    await expect(retry).toBeDisabled();
+    await releaseSecond();
     await expect(page.locator('.travel-photo-card')).toHaveCount(14);
-    await expect(page.getByRole('button', { name: 'Next page', exact: true })).toHaveCount(0);
-    await expect(page.locator('.travel-end')).toBeVisible();
+    await expect(next).toHaveCount(0);
+    await expect(end).toBeFocused();
+    await expect(end).toBeInViewport();
     assert.deepEqual(reads, [1, 2, 2]);
 
-    shortPage = true; reads.length = 0;
+    shortPage = true;
+    releaseSecond = null;
+    reads.length = 0;
     await page.reload();
     await expect(page.locator('.travel-photo-card')).toHaveCount(12);
-    await page.getByRole('button', { name: 'Next page', exact: true }).click();
-    await expect(page.locator('.travel-end')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Next page', exact: true })).toHaveCount(0);
+    await next.press('Enter');
+    await expect.poll(() => Boolean(releaseSecond)).toBe(true);
+    const back = page.getByRole('button', { name: 'Back to top', exact: true });
+    await back.focus();
+    await expect(back).toBeFocused();
+    await releaseSecond();
+    await expect(end).toBeVisible();
+    await expect(next).toHaveCount(0);
+    await expect(back).toBeFocused();
     assert.deepEqual(reads, [1, 2], 'An empty acknowledged page ends browsing even with a stale larger total');
     assert.deepEqual(errors, []);
   } finally { await page.close(); }

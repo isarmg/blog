@@ -7,7 +7,7 @@ import {
 } from "../../api/contracts";
 import { request } from "../../api/client";
 import { t } from "@xcss/web/admin-ui/i18n";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ImageLightbox } from "../../shared/MediaPreview";
 import { PublicChrome } from "../PublicChrome";
 import { PhotoGrid } from "../PhotoGallery";
@@ -127,12 +127,14 @@ function PhotoCollection({
     [attempt, setAttempt] = useState(0);
   const loading = useRef(false),
     loadedPage = useRef(0);
+  const pageAction = useRef<HTMLButtonElement>(null);
+  const endMessage = useRef<HTMLParagraphElement>(null);
+  const focusedAction = useRef(false);
   useEffect(() => {
     if (classify === null) return;
     const controller = new AbortController();
     loading.current = true;
     setBusy(true);
-    setError("");
     const filter = classify ? `&classify=${encodeURIComponent(classify)}` : "";
     void request(
       `/api/v1/links/page?kind=lovePhoto&page=${page}&size=12${filter}`,
@@ -142,7 +144,9 @@ function PhotoCollection({
       .then((value) => {
         if (!controller.signal.aborted) {
           loadedPage.current = page;
+          focusedAction.current = document.activeElement === pageAction.current;
           setResult(value);
+          setError("");
           setItems((current) =>
             page === 1
               ? value.items
@@ -168,41 +172,44 @@ function PhotoCollection({
       });
     return () => controller.abort();
   }, [classify, page, attempt]);
+  useLayoutEffect(() => {
+    if (focusedAction.current && document.activeElement === document.body) {
+      endMessage.current?.focus();
+    }
+    focusedAction.current = false;
+  }, [result]);
   function loadMore() {
-    if (loading.current) return;
+    if (busy || loading.current) return;
     loading.current = true;
     setBusy(true);
     setPage(loadedPage.current + 1);
     setAttempt((value) => value + 1);
   }
+  const hasMore = result && result.items.length === result.size && result.page * result.size < result.total;
   return (
     <>
-      {error && (
-        <p role="alert">
-          {error}{" "}
-          <button type="button" disabled={busy} onClick={loadMore}>
-            {t("重试", "Try again")}
-          </button>
-        </p>
-      )}
-      {busy && !result && (
+      {busy && !result && !error && (
         <p className="public-loading" role="status">
           {t("正在加载照片…", "Loading photos…")}
         </p>
       )}
-      {result && (
-        <>
-          <PhotoGrid items={items} onPreview={onPreview} />
-          {result.items.length === result.size && result.page * result.size < result.total ? (
-            <button className="travel-more" disabled={busy} onClick={loadMore}>
-              {t("下一页", "Next page")}
-            </button>
-          ) : (
-            <p className="travel-end">
-              {t("~~到底啦~~", "~~You have reached the end~~")}
-            </p>
-          )}
-        </>
+      {result && <PhotoGrid items={items} onPreview={onPreview} />}
+      {error && <p role="alert">{error}</p>}
+      {error || hasMore ? (
+        <button
+          ref={pageAction}
+          className="travel-more"
+          type="button"
+          aria-disabled={busy}
+          tabIndex={busy ? -1 : undefined}
+          onClick={loadMore}
+        >
+          {error ? t("重试", "Try again") : t("下一页", "Next page")}
+        </button>
+      ) : result && (
+        <p ref={endMessage} className="travel-end" tabIndex={-1}>
+          {t("~~到底啦~~", "~~You have reached the end~~")}
+        </p>
       )}
     </>
   );

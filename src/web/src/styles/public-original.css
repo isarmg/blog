@@ -259,7 +259,7 @@
 .original-public .letter-envelope-front span{font-size:2.3rem;letter-spacing:.08em}
 .original-public .letter-envelope button{position:relative;justify-self:center;border:0;background:none;color:#a4666c;text-decoration:underline;cursor:pointer;font:inherit}
 .original-public .letter-paper{display:grid;gap:20px;align-content:center;min-height:350px;padding:45px 50px;background:#fffdf9;box-shadow:0 20px 45px #795d5430;opacity:0;transform:translateY(30px);transition:transform .55s,opacity .55s}
-.original-public .letter-paper h1{margin:0;font-size:1.65rem}.original-public .letter-paper p{line-height:2;margin:0}.original-public .letter-paper strong{justify-self:end}
+.original-public .letter-paper p{line-height:2;margin:0}.original-public .letter-paper strong{justify-self:end}
 .original-public .letter-envelope.opened .letter-envelope-front{transform:rotateX(-100deg);opacity:0;pointer-events:none}
 .original-public .letter-envelope.opened .letter-paper{opacity:1;transform:translateY(0)}
 .original-public .letter-page>h1 { margin: 0 0 24px; }
