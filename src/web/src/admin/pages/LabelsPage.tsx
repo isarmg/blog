@@ -301,12 +301,14 @@ export function LabelsPage() {
               {labels.map((item) => (
                 <tr key={item.id}>
                   <td>{item.id}</td>
-                  <td>{item.label_name}</td>
+                  <td><span className="xocs-taxonomy-name">{item.label_name}</span></td>
                   <td className="xcss-title-cell">{item.label_description || "—"}</td>
                   <td>
-                    {categories?.find(
-                      (category) => category.id === item.sort_id,
-                    )?.sort_name || item.sort_id}
+                    <span className="xocs-taxonomy-name">
+                      {categories?.find(
+                        (category) => category.id === item.sort_id,
+                      )?.sort_name || item.sort_id}
+                    </span>
                   </td>
                   <td>
                     <div className="xcss-actions">

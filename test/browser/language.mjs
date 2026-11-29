@@ -39,6 +39,40 @@ async function checkAdminNavigationFocus(page) {
   await page.setViewportSize({ width: 390, height: 844 });
 }
 
+async function checkTaxonomyNames(page) {
+  const category = 'M'.repeat(64), tag = 'W'.repeat(32);
+  const categoryPath = '**/api/v1/categories', tagsPath = '**/api/v1/content/labels';
+  await page.route(categoryPath, route => route.fulfill({ json: [
+    { id: 17, sort_name: category, sort_description: null, priority: 0, article_count: 0 },
+  ] }));
+  await page.route(tagsPath, route => route.fulfill({ json: [
+    { id: 43, sort_id: 17, label_name: tag, label_description: null },
+  ] }));
+  await page.setViewportSize({ width: 320, height: 640 });
+  const lists = [
+    ['categories', 'Category list', [category]],
+    ['labels', 'Tag list', [tag, category]],
+  ];
+  for (const [path, tableName, names] of lists) {
+    await page.goto(`${base}/admin?lang=en#${path}`);
+    const table = page.getByRole('table', { name: tableName, exact: true });
+    for (const [index, name] of names.entries()) {
+      const bounds = await table.getByRole('cell', { name, exact: true }).evaluate(cell => {
+        const range = document.createRange();
+        range.selectNodeContents(cell.firstElementChild ?? cell);
+        const lines = Array.from(range.getClientRects());
+        const viewport = cell.closest('.xcss-table-scroll').getBoundingClientRect();
+        return { lines: lines.length, textRight: Math.max(...lines.map(line => line.right)), viewportRight: viewport.right };
+      });
+      assert.ok(bounds.lines > 1, `${tableName} wraps an unbroken name`);
+      if (index === 0) assert.ok(bounds.textRight <= bounds.viewportRight, `${tableName} shows the full primary name before horizontal scrolling`);
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.unroute(categoryPath);
+  await page.unroute(tagsPath);
+}
+
 async function assertEnglish(page) {
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   const body = await page.locator('body').innerText();
@@ -108,6 +142,7 @@ try {
         await assertEnglish(page);
       }
       await checkAdminNavigationFocus(page);
+      await checkTaxonomyNames(page);
       await page.goto(base + '/article/1?lang=en');
       await expect(page.getByRole('button', { name: 'Copy code', exact: true })).toBeVisible();
       await expect(page.locator('.article-markdown')).toContainText('中文正文');

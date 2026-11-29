@@ -234,7 +234,7 @@ export function CategoriesPage() {
             <tbody>
               {categories.map((item) => (
                 <tr key={item.id}>
-                  <td>{item.sort_name}</td>
+                  <td><span className="xocs-taxonomy-name">{item.sort_name}</span></td>
                   <td className="xcss-title-cell">{item.sort_description || "—"}</td>
                   <td>{item.priority ?? 0}</td>
                   <td>
