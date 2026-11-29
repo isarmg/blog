@@ -46,6 +46,27 @@ async function verifyHomeSections(page) {
   }
 }
 
+async function verifyNavigationCorners(page) {
+  const header = page.locator('.public-header');
+  const decoration = header.locator(':scope > [data-xcss-server-corner-decoration]');
+  await expect(header).toHaveAttribute('data-xcss-server-corner-state', 'paint');
+  await expect(header).toHaveCSS('border-radius', '0px');
+  await expect(decoration).toHaveCSS('backdrop-filter', 'blur(14px)');
+  assert.ok(await header.evaluate(async element => {
+    const url = getComputedStyle(element).borderImageSource.match(/^url\("(blob:.*)"\)$/)?.[1];
+    if (!url) return false;
+    const svg = await (await fetch(url)).text();
+    return Boolean(new DOMParser().parseFromString(svg, 'image/svg+xml').querySelector('svg path[d]'));
+  }), 'The navigation contour is drawn by the shared SVG renderer');
+
+  const toggle = page.getByRole('button', { name: 'Open navigation', exact: true });
+  await toggle.click();
+  const menu = page.getByRole('navigation', { name: 'Main navigation' });
+  await expect(menu).toHaveAttribute('data-xcss-server-corner-state', 'clip');
+  await menu.getByRole('link', { name: 'Articles', exact: true }).click();
+  await expect(page).toHaveURL(/\/sort\?lang=en$/);
+}
+
 try {
   const response = await fetch(`${base}/assets/blog-assets.json`);
   assert.equal(response.status, 200);
@@ -66,6 +87,7 @@ try {
       await verifyHomeSections(page);
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Believe in the power of stories');
       await expect(page.getByRole('link', { name: /articles/i }).first()).toBeVisible();
+      await verifyNavigationCorners(page);
       assert.ok(modules.some(response => /\/assets\/PublicApp-/.test(response.url())));
       assert.ok(modules.every(response => !/\/assets\/AdminApp-/.test(response.url())));
 

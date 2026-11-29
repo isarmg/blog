@@ -50,11 +50,13 @@
 
 .public-site.original-public .public-header,
 .public-site.original-public .public-header:is(.entered, :hover) {
+  /* Paint the glass contour while the mobile menu can open below it. */
+  --xcss-server-corner-extent: 18px;
   inset: var(--haze-header-offset) var(--public-gutter) auto;
   width: auto;
   padding-inline: clamp(10px, 1.4vw, 22px);
   column-gap: clamp(8px, 2vw - 11px, 24px);
-  border-radius: 18px;
+  border-radius: var(--xcss-server-corner-extent);
   background: var(--haze-nav);
   color: var(--public-ink);
   box-shadow: var(--haze-shadow);
@@ -77,7 +79,8 @@
 }
 
 .public-site.original-public .public-header :is(nav a, .public-header-controls button):is(:hover, [aria-current="page"]) {
-  border-radius: 12px;
+  --xcss-server-corner-extent: 12px;
+  border-radius: var(--xcss-server-corner-extent);
   background: var(--haze-selected);
   color: var(--public-accent);
 }

@@ -37,7 +37,7 @@ html:lang(en) .original-public .public-header nav {gap:.55rem;font-size:.8rem;}
 @media(max-width:900px){.reading-layout{grid-template-columns:1fr}.reading-toc{order:-1}.reading-toc nav{display:none}.reading-toc details{display:block;background:#fff;border:1px solid #e1e7f0;padding:.8rem 1rem}.reading-toc summary{cursor:pointer;font-weight:700}.image-lightbox{padding:1rem}}
 @media(prefers-reduced-motion:reduce){.reading-progress span{transition:none}}
 
-/* Public surface extents are retained while the shared renderer uses G4 geometry. */
+/* Public surfaces use the shared G3 SVG corner renderer. */
 .article-card,.reading-card:not(.reading-article) { --xcss-server-corner-extent: var(--xcss-server-corner-notification, 48px); }
 .article-markdown pre { --xcss-server-corner-extent: var(--xcss-server-corner-panel, 42px); }
 .article-markdown code { --xcss-server-corner-extent: 8px; }
