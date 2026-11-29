@@ -4,7 +4,7 @@ use crate::{PRODUCT_ID, schema};
 use axum::{
     Json,
     extract::State,
-    http::StatusCode,
+    http::{StatusCode, header},
     response::{IntoResponse, Response},
 };
 use sqlx::SqlitePool;
@@ -22,16 +22,12 @@ pub(super) async fn health(State(pool): State<SqlitePool>) -> Response {
 }
 
 pub(super) async fn readiness(State(pool): State<SqlitePool>) -> Response {
-    let ready = database_ready(&pool).await;
-    (
-        if ready {
-            StatusCode::OK
-        } else {
-            StatusCode::SERVICE_UNAVAILABLE
-        },
-        Json(serde_json::json!({"ready":ready})),
-    )
-        .into_response()
+    let (status, body) = if database_ready(&pool).await {
+        (StatusCode::OK, r#"{"ready":true}"#)
+    } else {
+        (StatusCode::SERVICE_UNAVAILABLE, r#"{"ready":false}"#)
+    };
+    (status, [(header::CONTENT_TYPE, "application/json")], body).into_response()
 }
 
 #[derive(Debug)]

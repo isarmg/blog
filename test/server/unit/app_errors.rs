@@ -88,24 +88,35 @@ async fn failed_workers_keep_the_join_error_without_exposing_panic_details() {
 
 #[tokio::test]
 async fn database_readiness_reports_closed_pool_without_exposing_a_diagnostic() {
+    use axum::http::{Method, header};
     use tower::ServiceExt as _;
 
     let (_fixture, app, pool) = crate::tests::setup().await;
-    let probe = || {
-        Request::get("/readyz")
-            .body(axum::body::Body::empty())
-            .unwrap()
-    };
-    let response = app.clone().oneshot(probe()).await.unwrap();
-    assert_eq!(response.status(), StatusCode::OK);
-    pool.close().await;
-    let response = app.oneshot(probe()).await.unwrap();
-    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
-    let bytes = axum::body::to_bytes(response.into_body(), 4096)
-        .await
-        .unwrap();
-    assert_eq!(
-        serde_json::from_slice::<serde_json::Value>(&bytes).unwrap(),
-        serde_json::json!({"ready": false})
-    );
+    for (status, body) in [
+        (StatusCode::OK, r#"{"ready":true}"#),
+        (StatusCode::SERVICE_UNAVAILABLE, r#"{"ready":false}"#),
+    ] {
+        if status == StatusCode::SERVICE_UNAVAILABLE {
+            pool.close().await;
+        }
+        for method in [Method::GET, Method::HEAD] {
+            let expected_body = if method == Method::HEAD { "" } else { body };
+            let probe = Request::builder()
+                .method(method)
+                .uri("/readyz")
+                .body(axum::body::Body::empty())
+                .unwrap();
+            let response = app.clone().oneshot(probe).await.unwrap();
+            assert_eq!(response.status(), status);
+            assert_eq!(response.headers()[header::CONTENT_TYPE], "application/json");
+            assert_eq!(
+                response.headers()[header::CONTENT_LENGTH],
+                body.len().to_string()
+            );
+            let bytes = axum::body::to_bytes(response.into_body(), 4096)
+                .await
+                .unwrap();
+            assert_eq!(bytes.as_ref(), expected_body.as_bytes());
+        }
+    }
 }
