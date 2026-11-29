@@ -1,11 +1,10 @@
-use crate::Error;
-#[cfg(any(test, feature = "maintenance"))]
-use crate::now_micros;
 use crate::schema;
+use crate::{AppError, Error};
 #[cfg(any(test, feature = "maintenance"))]
 use blog_application::admin_core::AdministratorService;
 use blog_application::admin_core::AdministratorStore as _;
 use blog_application::admin_sqlite::SqliteAdministratorStore;
+use blog_application::error::HttpStatus;
 use sqlx::{
     SqlitePool,
     sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions},
@@ -199,4 +198,25 @@ pub(crate) async fn validate_existing_database(
     .await;
     snapshot.close().await;
     result
+}
+
+pub(crate) async fn site_author_id<'executor, E>(executor: E) -> Result<i64, AppError>
+where
+    E: sqlx::Executor<'executor, Database = sqlx::Sqlite>,
+{
+    sqlx::query_scalar(
+        "SELECT id FROM user WHERE user_type=0 AND deleted=0 AND user_status=1 ORDER BY id LIMIT 1",
+    )
+    .fetch_optional(executor)
+    .await?
+    .ok_or(AppError::Public(HttpStatus::Conflict, "缺少站点作者账号"))
+}
+
+#[cfg(any(test, feature = "maintenance"))]
+pub(crate) fn now_micros() -> Result<u64, Error> {
+    use std::time::{SystemTime, UNIX_EPOCH};
+    Ok(SystemTime::now()
+        .duration_since(UNIX_EPOCH)?
+        .as_micros()
+        .try_into()?)
 }

@@ -3,22 +3,22 @@ use blog_application::admin_core::AuthenticatedIdentity;
 use blog_application::error::HttpStatus;
 mod formats;
 mod references;
+mod serve;
 mod storage;
 
 #[cfg(test)]
-#[path = "../../../test/server/unit/media/performance.rs"]
+#[path = "../../../../test/server/unit/media/performance.rs"]
 mod performance;
 
 pub(crate) use formats::{is_media_filename, is_media_image_path};
+pub(crate) use serve::serve_response;
 pub(crate) use storage::recover_deletions;
 
 use axum::{
     Extension, Json, Router,
-    body::{Body, Bytes},
-    extract::{DefaultBodyLimit, Request, State},
-    http::{HeaderMap, HeaderValue, Method, StatusCode, header},
-    middleware::Next,
-    response::Response,
+    body::Bytes,
+    extract::{DefaultBodyLimit, State},
+    http::HeaderMap,
     routing::post,
 };
 use blog_application::server_cli::ContractPath;
@@ -30,78 +30,7 @@ use self::{
     references::referenced,
     storage::{UploadedMedia, not_found, reconcile_deletion, recover_failed_deletion},
 };
-use crate::{ApiResult, AppError, AppState};
-
-pub(crate) async fn serve_response(mut request: Request, next: Next) -> Response {
-    if request.method() == Method::HEAD {
-        request.headers_mut().remove(header::RANGE);
-    }
-    let (request, retry) = if request.method() == Method::GET
-        && let Some(suffix) = requested_suffix(request.headers())
-    {
-        let (parts, body) = request.into_parts();
-        let retry = Request::from_parts(parts.clone(), Body::empty());
-        (Request::from_parts(parts, body), Some((suffix, retry)))
-    } else {
-        (request, None)
-    };
-    let mut response = next.clone().run(request).await;
-    let size = response
-        .headers()
-        .get(header::CONTENT_RANGE)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.rsplit_once('/'))
-        .and_then(|(_, size)| size.parse::<u64>().ok());
-    match (response.status(), size) {
-        (StatusCode::PARTIAL_CONTENT, Some(0)) => {
-            *response.status_mut() = StatusCode::RANGE_NOT_SATISFIABLE;
-            response
-                .headers_mut()
-                .insert(header::CONTENT_RANGE, HeaderValue::from_static("bytes */0"));
-            *response.body_mut() = Body::empty();
-        }
-        (StatusCode::RANGE_NOT_SATISFIABLE, Some(size)) if size > 0 => {
-            // A suffix longer than the published file selects its entire extent.
-            if let Some((suffix, mut retry)) = retry
-                && suffix > size
-            {
-                retry
-                    .headers_mut()
-                    .insert(header::RANGE, HeaderValue::from_static("bytes=0-"));
-                response = next.run(retry).await;
-            }
-        }
-        _ => {}
-    }
-    // Only validated, content-addressed files reach this service. Failures must
-    // remain retryable when a missing upload is subsequently published.
-    if matches!(
-        response.status(),
-        StatusCode::OK | StatusCode::PARTIAL_CONTENT | StatusCode::NOT_MODIFIED
-    ) {
-        response.headers_mut().insert(
-            header::CACHE_CONTROL,
-            HeaderValue::from_static("public, max-age=31536000, immutable"),
-        );
-    }
-    response
-}
-
-fn requested_suffix(headers: &HeaderMap) -> Option<u64> {
-    let suffix = headers
-        .get(header::RANGE)?
-        .to_str()
-        .ok()?
-        .strip_prefix("bytes=-")?;
-    if suffix.starts_with('0') || !suffix.bytes().all(|byte| byte.is_ascii_digit()) {
-        return None;
-    }
-    suffix.parse().ok()
-}
-
-#[cfg(test)]
-#[path = "../../../test/server/unit/media/ranges.rs"]
-mod ranges;
+use crate::{ApiResult, AppError, AppState, DeletionReceipt};
 
 struct MediaUpload {
     body: Bytes,
@@ -200,7 +129,7 @@ async fn delete_resource(
     Extension(identity): Extension<AuthenticatedIdentity>,
     ContractPath(id): ContractPath<i64>,
     crate::ContractJson(input): crate::ContractJson<DeleteResourceInput>,
-) -> ApiResult<serde_json::Value> {
+) -> ApiResult<DeletionReceipt> {
     let owned = state.clone();
     state
         .scope
@@ -292,7 +221,7 @@ async fn delete_resource(
                 .await);
             }
             reconcile_deletion(&owned.pool, &directory, &filename).await?;
-            Ok(Json(serde_json::json!({"deleted":true})))
+            Ok(Json(DeletionReceipt::CONFIRMED))
         })?
         .await
         .map_err(|source| AppError::Task {

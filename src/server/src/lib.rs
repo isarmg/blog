@@ -1,7 +1,6 @@
 mod config;
 mod config_definition;
 mod content;
-mod home;
 mod lifecycle;
 mod media;
 mod schema;
@@ -15,10 +14,11 @@ mod error;
 pub use error::Error;
 pub use static_assets::AssetError;
 
-#[cfg(any(test, feature = "maintenance"))]
-pub(crate) use app::now_micros;
-pub(crate) use app::{ApiResult, AppError, AppState, absent, invalid, site_author_id};
+pub(crate) use app::{ApiResult, AppError, AppState, DeletionReceipt, absent, invalid};
 pub use blog_application::server_cli::ContractJson;
+#[cfg(any(test, feature = "maintenance"))]
+pub(crate) use database::now_micros;
+pub(crate) use database::site_author_id;
 
 const PRODUCT_ID: &str = "blog";
 

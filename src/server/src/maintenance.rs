@@ -114,7 +114,7 @@ async fn reset_administrator_password(
         .administrator_by_username(username)
         .await?
         .ok_or(Error::AdministratorNotFound)?;
-    let now = crate::app::now_micros()?;
+    let now = crate::now_micros()?;
     let audit = |action| -> Result<_, Error> {
         Ok(SecurityAuditEvent {
             event_id: Identifier::generate()?,

@@ -1,4 +1,5 @@
 use super::*;
+use axum::response::IntoResponse;
 use std::error::Error as _;
 
 #[tokio::test]

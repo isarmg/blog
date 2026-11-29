@@ -1,0 +1,129 @@
+//! Public and authenticated article routes and their shared stored projection.
+mod access;
+mod browse;
+mod manage;
+mod news;
+
+use crate::{AppError, AppState, absent};
+use axum::{
+    Router,
+    routing::{get, post},
+};
+use serde::Serialize;
+
+pub(super) fn public_routes() -> Router<AppState> {
+    Router::new()
+        .route("/api/v1/articles", get(browse::public_articles))
+        .route("/api/v1/articles/{id}", get(access::public_article))
+        .route("/api/v1/articles/{id}/access", get(access::article_access))
+        .route("/api/v1/articles/{id}/unlock", post(access::unlock_article))
+        .route("/api/v1/articles/{id}/news", get(news::article_news))
+}
+
+pub(super) fn admin_routes() -> Router<AppState> {
+    Router::new()
+        .route(
+            "/api/v1/content/articles",
+            get(browse::admin_articles).post(manage::create_article),
+        )
+        .route(
+            "/api/v1/content/articles/{id}",
+            get(manage::admin_article)
+                .put(manage::update_article)
+                .delete(manage::delete_article),
+        )
+        .route(
+            "/api/v1/content/articles/{id}/news",
+            get(news::admin_article_news).post(news::admin_create_article_news),
+        )
+        .route(
+            "/api/v1/content/articles/{id}/news/{news_id}",
+            axum::routing::put(news::admin_update_article_news)
+                .delete(news::admin_delete_article_news),
+        )
+}
+
+#[derive(Clone, Copy, Debug)]
+enum ArticleAudience {
+    Public,
+    Administrator,
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+struct ArticlePresentation {
+    id: i64,
+    article_title: String,
+    article_cover: Option<String>,
+    sort_id: i64,
+    label_id: i64,
+    sort_name: Option<String>,
+    label_name: Option<String>,
+    view_count: i64,
+    like_count: i64,
+    comment_count: i64,
+    recommend_status: i64,
+    view_status: i64,
+    create_time: Option<String>,
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+struct ArticleDetail {
+    #[sqlx(flatten)]
+    #[serde(flatten)]
+    presentation: ArticlePresentation,
+    user_id: i64,
+    article_content: String,
+    video_url: Option<String>,
+    username: Option<String>,
+    comment_status: i64,
+    password_required: i64,
+    tips: Option<String>,
+    update_time: Option<String>,
+}
+
+const ARTICLE_PRESENTATION_COLUMNS: &str = "id,article_title,article_cover,sort_id,label_id,
+    (SELECT sort_name FROM sort WHERE sort.id=article.sort_id) AS sort_name,
+    (SELECT label_name FROM label WHERE label.id=article.label_id) AS label_name,
+    view_count,like_count,
+    (SELECT COUNT(*) FROM comment WHERE source=article.id AND type='article') AS comment_count,
+    recommend_status,view_status,create_time";
+
+const ARTICLE_DETAIL_COLUMNS: &str = "user_id,article_content,video_url,
+    (SELECT username FROM user WHERE user.id=article.user_id) AS username,
+    comment_status,CASE WHEN password IS NULL THEN 0 ELSE 1 END AS password_required,
+    tips,update_time";
+
+async fn load_article<'executor, E>(
+    executor: E,
+    id: i64,
+    audience: ArticleAudience,
+) -> Result<ArticleDetail, AppError>
+where
+    E: sqlx::Executor<'executor, Database = sqlx::Sqlite>,
+{
+    let condition = match audience {
+        ArticleAudience::Administrator => "id=? AND deleted=0",
+        ArticleAudience::Public => "id=? AND deleted=0 AND view_status=1 AND password IS NULL",
+    };
+    sqlx::query_as::<_, ArticleDetail>(sqlx::AssertSqlSafe(format!(
+        "SELECT {ARTICLE_PRESENTATION_COLUMNS},{ARTICLE_DETAIL_COLUMNS} FROM article WHERE {condition}"
+    )))
+    .bind(id)
+    .fetch_optional(executor)
+    .await?
+    .ok_or_else(absent)
+}
+
+pub(super) async fn require_public_article(
+    connection: &mut sqlx::SqliteConnection,
+    id: i64,
+) -> Result<(), AppError> {
+    sqlx::query_scalar::<_, i64>(
+        "SELECT id FROM article WHERE id=? AND deleted=0 AND view_status=1 AND password IS NULL",
+    )
+    .bind(id)
+    .fetch_optional(connection)
+    .await?
+    .ok_or_else(absent)?;
+    Ok(())
+}

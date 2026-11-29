@@ -86,9 +86,10 @@ async fn article_page_optimization_preserves_filters_rank_and_summaries() {
                     )
                     .await
                     .unwrap();
-                    assert_eq!(actual.total, expected_total);
+                    let actual = serde_json::to_value(actual).unwrap();
+                    assert_eq!(actual["total"], expected_total);
                     assert_eq!(
-                        serde_json::to_value(actual.items).unwrap(),
+                        actual["items"],
                         serde_json::to_value(expected).unwrap(),
                         "public={public}, search={search}, page={page}"
                     );

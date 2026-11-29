@@ -83,11 +83,11 @@ impl TryFrom<SectionInput> for Section {
     }
 }
 
-pub fn public_routes() -> Router<AppState> {
+pub(super) fn public_routes() -> Router<AppState> {
     Router::new().route("/api/v1/home-sections", get(public_sections))
 }
 
-pub fn admin_routes() -> Router<AppState> {
+pub(super) fn admin_routes() -> Router<AppState> {
     Router::new().route(
         "/api/v1/content/home-sections",
         get(admin_sections).put(save_sections),

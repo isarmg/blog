@@ -1,0 +1,183 @@
+//! Authenticated article edits and their commit receipts.
+use super::{ArticleAudience, ArticleDetail, access::hash_article_password, load_article};
+use crate::content::{begin_mutation, finish_delete, input::IdempotencyKey};
+use crate::{ApiResult, AppError, AppState, DeletionReceipt, absent, invalid};
+use axum::{Json, extract::State, http::HeaderMap};
+use blog_application::{
+    admin_core::AuthenticatedIdentity, error::HttpStatus, server_cli::ContractPath as Path,
+};
+use serde::{Deserialize, Serialize};
+
+pub(super) async fn admin_article(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+) -> ApiResult<ArticleDetail> {
+    Ok(Json(
+        load_article(&state.pool, id, ArticleAudience::Administrator).await?,
+    ))
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct ArticleDraft {
+    article_title: String,
+    article_content: String,
+    article_cover: Option<String>,
+    video_url: Option<String>,
+    sort_id: i64,
+    label_id: i64,
+    view_status: bool,
+    recommend_status: bool,
+    comment_status: bool,
+    password: Option<String>,
+    tips: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(try_from = "ArticleDraft")]
+pub(super) struct ArticleInput(ArticleDraft);
+
+#[derive(Debug, thiserror::Error)]
+enum ArticleInputError {
+    #[error("文章标题无效")]
+    Title,
+    #[error("文章内容无效")]
+    Content,
+    #[error("请选择分类和标签")]
+    Taxonomy,
+    #[error("公开文章不可设置访问密码")]
+    PublicPassword,
+}
+
+impl TryFrom<ArticleDraft> for ArticleInput {
+    type Error = ArticleInputError;
+
+    fn try_from(input: ArticleDraft) -> Result<Self, Self::Error> {
+        if input.article_title.trim().is_empty() || input.article_title.chars().count() > 120 {
+            return Err(ArticleInputError::Title);
+        }
+        if input.article_content.trim().is_empty() || input.article_content.len() > 2_000_000 {
+            return Err(ArticleInputError::Content);
+        }
+        if input.sort_id < 1 || input.label_id < 1 {
+            return Err(ArticleInputError::Taxonomy);
+        }
+        if input.view_status && input.password.is_some() {
+            return Err(ArticleInputError::PublicPassword);
+        }
+        Ok(Self(input))
+    }
+}
+
+// Serialize taxonomy validation with label moves/deletes and category deletion.
+// An article must never commit a label from another (or a missing) category.
+async fn validate_article_taxonomy(
+    transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    input: &ArticleDraft,
+) -> Result<(), AppError> {
+    let matches: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM label l JOIN sort s ON s.id=l.sort_id WHERE l.id=? AND s.id=?)",
+    )
+    .bind(input.label_id)
+    .bind(input.sort_id)
+    .fetch_one(&mut **transaction)
+    .await?;
+    if !matches {
+        return Err(invalid("标签不属于所选分类，请重新选择分类和标签"));
+    }
+    Ok(())
+}
+
+pub(super) async fn create_article(
+    State(state): State<AppState>,
+    axum::Extension(identity): axum::Extension<AuthenticatedIdentity>,
+    headers: HeaderMap,
+    crate::ContractJson(ArticleInput(input)): crate::ContractJson<ArticleInput>,
+) -> ApiResult<ArticleDetail> {
+    if !input.view_status && input.password.is_none() {
+        return Err(invalid("加密文章必须设置访问密码"));
+    }
+    let request = IdempotencyKey::from_headers(&headers)?.map(|key| key.bind_payload(&input));
+    let password = hash_article_password(&state.password_slots, input.password.as_deref()).await?;
+    let mut transaction = begin_mutation(&state.pool, &identity).await?;
+    if let Some(request) = &request
+        && let Some((hash, id, deleted)) = sqlx::query_as::<_, (Vec<u8>, i64, i64)>(
+            "SELECT s.request_hash,s.article_id,a.deleted FROM article_submission s
+             JOIN article a ON a.id=s.article_id WHERE s.request_id=?",
+        )
+        .bind(request.key.as_str())
+        .fetch_optional(&mut *transaction)
+        .await?
+    {
+        if hash != request.hash || deleted != 0 {
+            return Err(AppError::Public(
+                HttpStatus::Conflict,
+                "文章请求已使用或文章已删除",
+            ));
+        }
+        let article = load_article(&mut *transaction, id, ArticleAudience::Administrator).await?;
+        transaction.commit().await?;
+        return Ok(Json(article));
+    }
+    let author = crate::site_author_id(&mut *transaction).await?;
+    validate_article_taxonomy(&mut transaction, &input).await?;
+    let id = sqlx::query("INSERT INTO article(user_id,sort_id,label_id,article_cover,article_title,article_content,video_url,view_status,recommend_status,comment_status,password,tips) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)")
+        .bind(author)
+        .bind(input.sort_id).bind(input.label_id).bind(input.article_cover).bind(input.article_title).bind(input.article_content).bind(input.video_url)
+        .bind(i64::from(input.view_status)).bind(i64::from(input.recommend_status)).bind(i64::from(input.comment_status)).bind(password).bind(input.tips)
+        .execute(&mut *transaction).await?.last_insert_rowid();
+    if let Some(request) = request {
+        sqlx::query(
+            "INSERT INTO article_submission(request_id,request_hash,article_id) VALUES(?,?,?)",
+        )
+        .bind(request.key.as_str())
+        .bind(request.hash.as_slice())
+        .bind(id)
+        .execute(&mut *transaction)
+        .await?;
+    }
+    let article = load_article(&mut *transaction, id, ArticleAudience::Administrator).await?;
+    transaction.commit().await?;
+    Ok(Json(article))
+}
+
+pub(super) async fn update_article(
+    State(state): State<AppState>,
+    axum::Extension(identity): axum::Extension<AuthenticatedIdentity>,
+    Path(id): Path<i64>,
+    crate::ContractJson(ArticleInput(input)): crate::ContractJson<ArticleInput>,
+) -> ApiResult<ArticleDetail> {
+    let password = hash_article_password(&state.password_slots, input.password.as_deref()).await?;
+    let mut transaction = begin_mutation(&state.pool, &identity).await?;
+    let has_password: bool =
+        sqlx::query_scalar("SELECT password IS NOT NULL FROM article WHERE id=? AND deleted=0")
+            .bind(id)
+            .fetch_optional(&mut *transaction)
+            .await?
+            .ok_or_else(absent)?;
+    if !input.view_status && input.password.is_none() && !has_password {
+        return Err(invalid("加密文章必须设置访问密码"));
+    }
+    validate_article_taxonomy(&mut transaction, &input).await?;
+
+    sqlx::query("UPDATE article SET sort_id=?,label_id=?,article_cover=?,article_title=?,article_content=?,video_url=?,view_status=?,recommend_status=?,comment_status=?,password=CASE WHEN ?=1 THEN NULL ELSE COALESCE(?,password) END,tips=?,update_time=CURRENT_TIMESTAMP WHERE id=? AND deleted=0")
+        .bind(input.sort_id).bind(input.label_id).bind(input.article_cover).bind(input.article_title).bind(input.article_content).bind(input.video_url)
+        .bind(i64::from(input.view_status)).bind(i64::from(input.recommend_status)).bind(i64::from(input.comment_status)).bind(i64::from(input.view_status)).bind(password).bind(input.tips).bind(id)
+        .execute(&mut *transaction).await?;
+    let article = load_article(&mut *transaction, id, ArticleAudience::Administrator).await?;
+    transaction.commit().await?;
+    Ok(Json(article))
+}
+
+pub(super) async fn delete_article(
+    State(state): State<AppState>,
+    axum::Extension(identity): axum::Extension<AuthenticatedIdentity>,
+    Path(id): Path<i64>,
+) -> ApiResult<DeletionReceipt> {
+    let transaction = begin_mutation(&state.pool, &identity).await?;
+    let deletion = sqlx::query(
+        "UPDATE article SET deleted=1,update_time=CURRENT_TIMESTAMP WHERE id=? AND deleted=0",
+    )
+    .bind(id);
+    finish_delete(transaction, deletion).await
+}

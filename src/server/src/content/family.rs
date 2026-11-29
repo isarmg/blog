@@ -1,4 +1,4 @@
-use crate::{ApiResult, AppError, AppState, absent, invalid};
+use crate::{ApiResult, AppError, AppState, DeletionReceipt, absent, invalid};
 use axum::{Json, extract::State};
 use blog_application::admin_core::AuthenticatedIdentity;
 use blog_application::error::HttpStatus;
@@ -146,7 +146,7 @@ pub(super) async fn delete_family(
     State(state): State<AppState>,
     axum::Extension(identity): axum::Extension<AuthenticatedIdentity>,
     Path(id): Path<i64>,
-) -> ApiResult<serde_json::Value> {
+) -> ApiResult<DeletionReceipt> {
     let author = crate::site_author_id(&state.pool).await?;
     let transaction = crate::content::begin_mutation(&state.pool, &identity).await?;
     let deletion = sqlx::query("DELETE FROM family WHERE id=? AND user_id=?")

@@ -1,4 +1,4 @@
-use crate::{ApiResult, AppError, AppState, absent, invalid};
+use crate::{ApiResult, AppError, AppState, DeletionReceipt, absent, invalid};
 use axum::{Json, extract::State};
 use blog_application::admin_core::AuthenticatedIdentity;
 use blog_application::error::HttpStatus;
@@ -109,7 +109,7 @@ pub(super) async fn delete_category(
     State(state): State<AppState>,
     axum::Extension(identity): axum::Extension<AuthenticatedIdentity>,
     Path(id): Path<i64>,
-) -> ApiResult<serde_json::Value> {
+) -> ApiResult<DeletionReceipt> {
     let mut transaction = crate::content::begin_mutation(&state.pool, &identity).await?;
     let used: bool =
         sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM article WHERE sort_id=? AND deleted=0)")
@@ -146,7 +146,7 @@ pub(super) async fn delete_category(
         .execute(&mut *transaction)
         .await?;
     transaction.commit().await?;
-    Ok(Json(serde_json::json!({"deleted":true})))
+    Ok(Json(DeletionReceipt::CONFIRMED))
 }
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -243,7 +243,7 @@ pub(super) async fn delete_label(
     State(state): State<AppState>,
     axum::Extension(identity): axum::Extension<AuthenticatedIdentity>,
     Path(id): Path<i64>,
-) -> ApiResult<serde_json::Value> {
+) -> ApiResult<DeletionReceipt> {
     let mut transaction = crate::content::begin_mutation(&state.pool, &identity).await?;
     let used: bool =
         sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM article WHERE label_id=? AND deleted=0)")

@@ -1,0 +1,68 @@
+//! Use a single SQLite snapshot for page counts and rows.
+use crate::AppError;
+use serde::{Deserialize, Serialize};
+use sqlx::{
+    FromRow, Sqlite, SqliteTransaction,
+    query::{QueryAs, QueryScalar},
+    sqlite::{SqliteArguments, SqliteRow},
+};
+
+#[derive(Serialize)]
+pub(super) struct PageResult<T> {
+    items: Vec<T>,
+    total: i64,
+    page: i64,
+    size: i64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct PageQuery {
+    pub(super) page: Option<i64>,
+    pub(super) size: Option<i64>,
+}
+
+impl PageQuery {
+    pub(super) fn admin_bounds(self) -> PageBounds {
+        self.bounds(20, 100)
+    }
+
+    pub(super) fn bounds(self, default_size: i64, max_size: i64) -> PageBounds {
+        PageBounds {
+            page: self.page.unwrap_or(1).clamp(1, 100_000),
+            size: self.size.unwrap_or(default_size).clamp(1, max_size),
+        }
+    }
+}
+
+pub(super) struct PageBounds {
+    page: i64,
+    size: i64,
+}
+
+impl PageBounds {
+    // Count and rows share the caller’s snapshot. Rows takes LIMIT and OFFSET last.
+    pub(super) async fn fetch<T>(
+        self,
+        mut transaction: SqliteTransaction<'_>,
+        count: QueryScalar<'_, Sqlite, i64, SqliteArguments>,
+        rows: QueryAs<'_, Sqlite, T, SqliteArguments>,
+    ) -> Result<PageResult<T>, AppError>
+    where
+        T: for<'row> FromRow<'row, SqliteRow> + Send + Unpin,
+    {
+        let total = count.fetch_one(&mut *transaction).await?;
+        let items = rows
+            .bind(self.size)
+            .bind((self.page - 1) * self.size)
+            .fetch_all(&mut *transaction)
+            .await?;
+        transaction.commit().await?;
+        Ok(PageResult {
+            items,
+            total,
+            page: self.page,
+            size: self.size,
+        })
+    }
+}

@@ -52,11 +52,13 @@ Rust 单元测试通过条件模块声明连接到 `test/<组件>/unit/`，保�
 ## 服务端
 
 
-[app.rs](../src/server/src/app.rs) 挂载页面入口、静态资源、媒体、健康检查及各组 API。内容路由在 [content/mod.rs](../src/server/src/content/mod.rs) 中注册，首页栏目由 `home.rs` 提供；文章、分类、评论、站点设置等私有功能模块各自拥有同一业务的读取、写入与校验。站点媒体 URL 的规范化属于站点设置模块。业务处理直接使用 application 的事务、认证和文件能力，路由组合层不另建一套服务或存储抽象。
+HTTP 入口组合页面、静态资源、媒体和各组 API，并决定中间件顺序。`app/access.rs` 负责请求容量与鉴权，`app/health.rs` 提供健康检查，`app/response.rs` 定义响应与错误映射。[HTTP 入口](../src/server/src/app/mod.rs)
+
+内容模块组合公开端与管理端路由。文章在 `content/articles/` 下按浏览搜索、公开读取与解锁、后台编辑及进展划分。分类、评论、站点设置和首页栏目各自拥有业务查询与校验。列表共用分页查询逻辑，在同一 SQLite 事务中读取总数与条目。[内容入口](../src/server/src/content/mod.rs) · [文章模块](../src/server/src/content/articles/mod.rs)
 
 管理员内容入口将私有字段的 `AuthenticatedIdentity` 传入写操作。内容与账号管理共用 `session_authorized_on_connection`；取得 `BEGIN IMMEDIATE` 写锁后读取当前时钟，在同一事务中复核会话撤销、到期、账号启用状态与会话版本，再开始业务副作用。
 
-`src/server/src/media.rs` 保留上传、删除的完整协调流程，私有的 `formats`、`references` 和 `storage` 模块分别负责格式与限额、站内引用检查、文件发布和删除恢复。格式描述统一决定字节识别、文件扩展名及资源类型。删除先在 SQLite 写事务中检查引用，再暂存文件、提交数据库并清理；文件系统与 SQLite 通过删除暂存标记和启动恢复协调。持久化操作由应用工作域接管，客户端断开不会中途取消已接纳的提交。
+媒体入口协调上传和删除。`formats`、`references`、`storage` 与 `serve` 分别负责格式和限额、站内引用、文件发布和删除恢复，以及 HTTP 缓存和字节范围。删除在 SQLite 写事务中检查引用，随后暂存文件、提交数据库并清理。文件系统与 SQLite 通过暂存标记和启动恢复协调，已接纳的持久化操作由应用工作域接管。[媒体入口](../src/server/src/media/mod.rs)
 
 SQLite 随 `libsqlite3-sys` 固定编译。SQLx 提供 Tokio 连接池、事务、预处理语句、类型编解码和 `FromRow`。配置、日志和运行快照位于实例 ROOT。运行程序接受显式配置的外置数据库与媒体目录，随包安装器和 systemd 单元使用 ROOT 内的布局。详见[配置参考](configuration.md)和[部署说明](../deploy/linux-x86_64/README.md)。
 
@@ -67,7 +69,7 @@ Linux 服务通过发布版依赖访问文件系统、事件循环和系统熵�
 ## 浏览器
 
 
-[bootstrap.js](../src/web/src/bootstrap.js) 根据路径加载公开端或管理后台模块，[main.tsx](../src/web/src/main.tsx) 挂载 React 并加载共用样式。公开路由与页面位于 `public/`，文章阅读在 `public/article/`。后台路由与管理页位于 `admin/`，列表复用带取消与页码校验的分页逻辑。`shared/` 提供跨页面使用的媒体、语言和 Markdown 渲染逻辑。
+启动脚本根据路径加载公开端或管理后台模块，React 挂载入口加载共用样式。公开路由与页面位于 `public/`，文章阅读在 `public/article/`。后台路由与管理页位于 `admin/`，列表复用带取消与页码校验的分页逻辑。`shared/` 提供跨页面使用的媒体、语言和 Markdown 渲染逻辑。[启动脚本](../src/web/src/bootstrap.js) · [React 挂载入口](../src/web/src/main.tsx)
 
 `api/client.ts` 负责 HTTP 请求和可显示错误，`api/contracts.ts` 与 `api/admin-contracts.ts` 定义并校验响应数据。站点媒体的可空字段用 `null` 表示未配置。
 

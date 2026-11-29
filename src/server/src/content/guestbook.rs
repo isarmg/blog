@@ -1,5 +1,5 @@
 use super::{PageQuery, PageResult};
-use crate::{ApiResult, AppState, invalid};
+use crate::{ApiResult, AppState, DeletionReceipt, invalid};
 use axum::{Json, extract::State};
 use blog_application::admin_core::AuthenticatedIdentity;
 use blog_application::server_cli::{ContractPath as Path, ContractQuery as Query};
@@ -76,7 +76,7 @@ pub(super) async fn delete_tree_hole(
     State(state): State<AppState>,
     axum::Extension(identity): axum::Extension<AuthenticatedIdentity>,
     Path(id): Path<i64>,
-) -> ApiResult<serde_json::Value> {
+) -> ApiResult<DeletionReceipt> {
     let transaction = crate::content::begin_mutation(&state.pool, &identity).await?;
     let deletion = sqlx::query("DELETE FROM tree_hole WHERE id=?").bind(id);
     super::finish_delete(transaction, deletion).await

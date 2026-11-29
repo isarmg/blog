@@ -174,7 +174,7 @@ async fn committed_responses_survive_a_subsequent_writer_and_replays_read_curren
         let service = AdministratorService::new(SqliteAdministratorStore::new(old_pool.clone()));
         let token = session.0.split_once('=').unwrap().1;
         let identity = service
-            .authenticate_session(token, crate::app::now_micros().unwrap())
+            .authenticate_session(token, crate::now_micros().unwrap())
             .await
             .unwrap();
         let options = old_pool.connect_options().as_ref().clone();
@@ -212,7 +212,6 @@ async fn committed_responses_survive_a_subsequent_writer_and_replays_read_curren
         // Authentication itself is independent of response snapshot generation;
         // use a genuine service-created identity and retain transaction checks.
         let app = crate::content::admin_routes()
-            .merge(crate::home::admin_routes())
             .merge(crate::content::public_routes())
             .layer(axum::Extension(identity))
             .with_state(Arc::new(state));

@@ -1,6 +1,6 @@
 use super::{PageQuery, PageResult, input::ShortContent};
-use crate::{ApiResult, AppError, AppState, absent, invalid};
-use axum::{Json, extract::State};
+use crate::{ApiResult, AppError, AppState, DeletionReceipt, absent, invalid};
+use axum::{Json, Router, extract::State, routing::get};
 use blog_application::admin_core::AuthenticatedIdentity;
 use blog_application::error::HttpStatus;
 use blog_application::server_cli::{ContractPath as Path, ContractQuery as Query};
@@ -378,7 +378,7 @@ pub(super) async fn delete_comment(
     State(state): State<AppState>,
     axum::Extension(identity): axum::Extension<AuthenticatedIdentity>,
     Path(id): Path<i64>,
-) -> ApiResult<serde_json::Value> {
+) -> ApiResult<DeletionReceipt> {
     let mut transaction = crate::content::begin_mutation(&state.pool, &identity).await?;
     let root: Option<Option<i64>> =
         sqlx::query_scalar("SELECT parent_comment_id FROM comment WHERE id=?")
@@ -401,5 +401,36 @@ pub(super) async fn delete_comment(
             .await?;
     }
     transaction.commit().await?;
-    Ok(Json(serde_json::json!({"deleted":true})))
+    Ok(Json(DeletionReceipt::CONFIRMED))
+}
+
+pub(super) fn public_routes() -> Router<AppState> {
+    Router::new()
+        .route("/api/v1/comments", get(comments).post(create_comment))
+        .route("/api/v1/comments/{id}/replies", get(comment_replies))
+        .route(
+            "/api/v1/message-comments",
+            get(message_comments).post(create_message_comment),
+        )
+        .route(
+            "/api/v1/message-comments/{id}/replies",
+            get(message_comment_replies),
+        )
+        .route(
+            "/api/v1/love-comments",
+            get(love_comments).post(create_love_comment),
+        )
+        .route(
+            "/api/v1/love-comments/{id}/replies",
+            get(love_comment_replies),
+        )
+}
+
+pub(super) fn admin_routes() -> Router<AppState> {
+    Router::new()
+        .route("/api/v1/content/comments", get(admin_comments))
+        .route(
+            "/api/v1/content/comments/{id}",
+            axum::routing::delete(delete_comment),
+        )
 }
