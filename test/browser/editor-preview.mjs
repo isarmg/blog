@@ -1,11 +1,35 @@
 import assert from 'node:assert/strict';
 import { chromium, firefox, expect } from './dependencies.mjs';
 import { preview } from '../tools/assets/test-preview.mjs';
-import { article, fixtureImageBytes, mockApi, waitForApplication } from './browser-fixtures.mjs';
+import { article, fixtureImageBytes, fixtureVideo, mockApi, waitForApplication } from './browser-fixtures.mjs';
 import { expectSvgCorner } from './painted-surface.mjs';
 
 const server = await preview();
 const base = server.url.href;
+
+async function checkVideoUrlValidation(page) {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const input = page.getByRole('textbox', { name: 'Content video URL', exact: true });
+  const body = page.getByRole('textbox', { name: 'Markdown content', exact: true });
+  const message = 'Enter an MP4, WebM, YouTube or Bilibili video URL.';
+  const alert = page.getByRole('alert').filter({ hasText: message });
+  await body.fill('Keep this draft');
+  await input.fill('not-a-video');
+  await page.keyboard.press('Enter');
+  await expect(input).toBeFocused();
+  await expect(input).toBeInViewport({ ratio: 1 });
+  await expect(alert).toBeInViewport({ ratio: 1 });
+  await expect(input).toHaveAttribute('aria-invalid', 'true');
+  await expect(input).toHaveAccessibleDescription(message);
+  await expect(body).toHaveValue('Keep this draft');
+  await input.fill(fixtureVideo);
+  await expect(alert).toHaveCount(0);
+  await expect(input).not.toHaveAttribute('aria-invalid', 'true');
+  await page.keyboard.press('Enter');
+  await expect(body).toHaveValue(['Keep this draft', '', '```video', fixtureVideo, '```', '', ''].join('\n'));
+  await expect(body).toBeFocused();
+}
+
 try {
   for (const engine of [chromium, firefox]) {
     const browser = await engine.launch();
@@ -16,6 +40,7 @@ try {
       await page.goto(`${base}admin?lang=en#new`);
       await waitForApplication(page);
       await expect(page).toHaveTitle('Add article · blog');
+      await checkVideoUrlValidation(page);
       await page.setViewportSize({ width: 320, height: 640 });
       const title = page.getByRole('textbox', { name: 'Title', exact: true });
       await title.fill('W'.repeat(120));

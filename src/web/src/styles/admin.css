@@ -68,7 +68,7 @@
 }
 /* Authored Markdown belongs to the editor; public article typography never
    participates in its layout or colors. Shared frame/row roles provide geometry. */
-.xocs-admin-workspace .editor-preview-group { scroll-margin-block: var(--xcss-space-2); }
+.xocs-admin-workspace :is(.editor-preview-group,.editor-video-group) { scroll-margin-block: var(--xcss-space-2); }
 .xocs-admin-workspace .editor-markdown-preview { min-height: 6.75rem; inline-size: 100%; min-inline-size: 0; contain: inline-size; overflow: auto; }
 .xocs-admin-workspace .editor-markdown-preview > .article-markdown { min-inline-size: 0; margin-block-start: 0; }
 .xocs-admin-workspace .editor-markdown-preview :is(h1,h2,h3,h4,h5,h6) { font: inherit; font-weight: 600; }

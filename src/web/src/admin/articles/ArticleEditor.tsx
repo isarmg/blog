@@ -52,6 +52,8 @@ export function ArticleEditor({ id }: { id?: number }) {
   const previewId = useId();
   const previewGroup = useRef<HTMLDivElement>(null);
   const [contentVideo, setContentVideo] = useState("");
+  const [invalidContentVideo, setInvalidContentVideo] = useState(false);
+  const contentVideoGroup = useRef<HTMLDivElement>(null);
   const contentField = useRef<HTMLTextAreaElement | null>(null);
   const [uploading, setUploading] = useState(false);
   const uploadRequest = useRef<AbortController | null>(null),
@@ -78,6 +80,11 @@ export function ArticleEditor({ id }: { id?: number }) {
       previewGroup.current?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
     }
   }, [preview]);
+  useLayoutEffect(() => {
+    if (invalidContentVideo) {
+      contentVideoGroup.current?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+    }
+  }, [invalidContentVideo]);
   const previewHtml = useMemo(() => preview ? renderMarkdown(previewDraft) : "", [preview, previewDraft]);
   const [loadedId, setLoadedId] = useState<number | null | undefined>(
     id ? null : undefined,
@@ -172,7 +179,7 @@ export function ArticleEditor({ id }: { id?: number }) {
     const field = contentField.current;
     if (!field) return;
     if (!videoMarkup(url)) {
-      setFailure(t("请输入 MP4、WebM、YouTube 或哔哩哔哩视频地址。", "Enter an MP4, WebM, YouTube or Bilibili video URL."));
+      setInvalidContentVideo(true);
       return;
     }
     const selection = selected ? rebaseSelection(selected, field.value) : {
@@ -185,6 +192,7 @@ export function ArticleEditor({ id }: { id?: number }) {
     }
     change("article_content", inserted.text);
     setContentVideo("");
+    setInvalidContentVideo(false);
     setFailure("");
     requestAnimationFrame(() => {
       if (contentField.current === field) {
@@ -449,18 +457,32 @@ export function ArticleEditor({ id }: { id?: number }) {
                   </section>
                 )}
               </div>
-              <div className="form-grid">
-                <FormField label={t("正文视频地址", "Content video URL")}>
-                  <TextField disabled={uploading} value={contentVideo}
-                    onChange={event => setContentVideo(event.target.value)}
-                    onKeyDown={event => {
-                      if (event.key === "Enter") {
-                        event.preventDefault();
-                        insertVideo(contentVideo);
-                      }
-                    }}
-                  />
-                </FormField>
+              <div ref={contentVideoGroup} className="form-grid editor-video-group">
+                <div>
+                  <FormField label={t("正文视频地址", "Content video URL")}>
+                    <TextField
+                      disabled={uploading}
+                      value={contentVideo}
+                      aria-invalid={invalidContentVideo || undefined}
+                      aria-describedby={invalidContentVideo ? "xocs-content-video-error" : undefined}
+                      onChange={event => {
+                        setContentVideo(event.target.value);
+                        setInvalidContentVideo(false);
+                      }}
+                      onKeyDown={event => {
+                        if (event.key === "Enter") {
+                          event.preventDefault();
+                          insertVideo(contentVideo);
+                        }
+                      }}
+                    />
+                  </FormField>
+                  {invalidContentVideo && (
+                    <p id="xocs-content-video-error" className="xcss-danger" role="alert">
+                      {t("请输入 MP4、WebM、YouTube 或哔哩哔哩视频地址。", "Enter an MP4, WebM, YouTube or Bilibili video URL.")}
+                    </p>
+                  )}
+                </div>
                 <Button type="button" disabled={uploading || !contentVideo.trim()} onClick={() => insertVideo(contentVideo)}>
                   {t("插入视频", "Insert video")}
                 </Button>
