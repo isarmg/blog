@@ -179,6 +179,21 @@ async function verifyNavigationCorners(page) {
   await expect(menu).toBeHidden();
   await expect(toggle).toBeFocused();
 
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await toggle.press('Enter');
+  await expect(home).toBeFocused();
+  await toggle.focus();
+  await expect(menu).toBeVisible();
+  await page.keyboard.press('Tab');
+  const browse = page.getByRole('link', { name: 'Browse articles', exact: true });
+  await expect(browse).toBeFocused();
+  await expect(menu).toBeHidden();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect.poll(() => browse.evaluate(node => {
+    const { x, y, width, height } = node.getBoundingClientRect();
+    return node.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+  })).toBe(true);
+
   await toggle.click();
   const frame = page.locator('.public-nav-frame');
   await expect(frame).toHaveAttribute('data-xcss-server-corner-state', 'paint');

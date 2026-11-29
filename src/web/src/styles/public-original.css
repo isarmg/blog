@@ -256,6 +256,7 @@
   position: relative; display: grid; width: min(600px, 100%);
   perspective: 800px; overflow-wrap: anywhere;
 }
+.original-public .letter-envelope :is(button, h2) { scroll-margin-block: calc(var(--public-header-height) + 24px) 8px; }
 .original-public :is(.letter-envelope-front, .letter-paper) { grid-area: 1 / 1; min-height: 350px; }
 .original-public .letter-envelope-front {
   position: relative; z-index: 2; display: grid; align-self: start; place-content: center;

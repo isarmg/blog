@@ -1,17 +1,28 @@
 import { isPublicLetter } from "../../api/contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { PublicChrome } from "../PublicChrome";
 import { useBrowseData } from "../browse";
 
 export function LetterPage() {
   const [open, setOpen] = useState(false);
+  const envelope = useRef<HTMLDivElement>(null);
   const frontButton = useRef<HTMLButtonElement | null>(null),
     paperHeading = useRef<HTMLHeadingElement | null>(null),
     interacted = useRef(false);
   useLayoutEffect(() => {
     if (interacted.current) (open ? paperHeading : frontButton).current?.focus();
   }, [open]);
+  useEffect(() => {
+    const revealFocus = () => {
+      const focused = document.activeElement;
+      if (envelope.current?.contains(focused) && focused?.matches(":focus-visible")) {
+        focused.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+      }
+    };
+    window.addEventListener("resize", revealFocus);
+    return () => window.removeEventListener("resize", revealFocus);
+  }, []);
   const data = useBrowseData(
     "/api/v1/letter",
     isPublicLetter,
@@ -43,7 +54,7 @@ export function LetterPage() {
           </section>
         )}
         {letter && (
-          <div className={`letter-envelope${open ? " opened" : ""}`}>
+          <div className={`letter-envelope${open ? " opened" : ""}`} ref={envelope}>
             <div
               className="letter-envelope-front"
               aria-hidden={open}

@@ -259,6 +259,12 @@ export function PublicChrome({
     >
       <header
         className={`public-header${scrolled || menuOpen || plainHeader ? " entered" : ""}${plainHeader ? " plain-header" : ""}${headerHidden && !menuOpen ? " header-hidden" : ""}`}
+        onBlur={(event) => {
+          const destination = event.relatedTarget;
+          if (menuOpen && destination && !event.currentTarget.contains(destination)) {
+            setMenuOpen(false);
+          }
+        }}
       >
         <a className="brand" href={languageHref("/")} aria-label={t("{0} 首页", "{0} home", [siteName])}>
           {logo ? <img src={logo} alt={siteName} /> : siteName}

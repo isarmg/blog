@@ -675,6 +675,72 @@ async function lovePhotoRecovery(browser) {
   } finally { await page.close(); }
 }
 
+async function loveNotesRecovery(browser) {
+  const page = await browser.newPage({ locale: 'en', viewport: { width: 320, height: 640 }, reducedMotion: 'reduce' });
+  const entries = Array.from({ length: 11 }, (_, index) => ({
+    id: index + 1, user_id: 1, username: 'Reader', content: `Entry ${index + 1}`,
+    image_path: index === 10 ? fixtureImage : null, is_public: 1, create_time: '2026-10-08', like_count: 0,
+  }));
+  const reads = [];
+  let respond;
+  await mockApi(page, { authenticated: false });
+  await page.route('**/api/v1/notes/page?*', route => {
+    const result = pageOf(entries, new URL(route.request().url()));
+    reads.push(result.page);
+    if (result.page === 1) return route.fulfill({ json: result });
+    respond = fail => fail ? unavailable(route) : route.fulfill({ json: result });
+  });
+  try {
+    await page.goto(`${base}/love?lang=en`);
+    const moments = page.getByRole('button', { name: /^Moments/ });
+    const photos = page.getByRole('button', { name: /^Photos/ });
+    const results = page.getByRole('region', { name: 'Moment entries', exact: true });
+    const cards = page.locator('.love-moment-card');
+    const pager = page.getByRole('navigation', { name: 'Entry pages', exact: true });
+    const next = pager.getByRole('button', { name: 'Next page', exact: true });
+    const retry = page.getByRole('button', { name: 'Try again', exact: true });
+    await moments.click();
+    await expect(cards).toHaveCount(10);
+    await page.getByRole('link', { name: /^Browse more entries/ }).focus();
+    await page.keyboard.press('Tab');
+    await expect(next).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => Boolean(respond)).toBe(true);
+    await expect(next).toBeFocused();
+    await expect(next).toBeDisabled();
+    await expect(next).toBeInViewport({ ratio: 1 });
+    await expect(cards).toHaveCount(0);
+    await page.keyboard.press('Enter');
+    await respond(true);
+    respond = null;
+
+    await expect(retry).toBeFocused();
+    await expect(cards).toHaveCount(0);
+    await expect(pager).toContainText('Page 2');
+    await retry.press('Enter');
+    await expect.poll(() => Boolean(respond)).toBe(true);
+    await expect(results).toBeFocused();
+    await respond(false);
+    const image = results.getByRole('button', { name: 'Enlarge image', exact: true });
+    await expect(cards).toHaveCount(1);
+    await expect(cards).toContainText('Entry 11');
+    await page.keyboard.press('Tab');
+    await expect(image).toBeFocused();
+    await expect(next).toBeDisabled();
+
+    respond = null;
+    await photos.click();
+    await moments.click();
+    await expect.poll(() => Boolean(respond)).toBe(true);
+    await expect(cards).toHaveCount(0);
+    await expect(results.getByRole('status')).toHaveText('Loading entries…');
+    await respond(false);
+    await expect(cards).toHaveCount(1);
+    await expect(pager).toContainText('Page 2');
+    assert.deepEqual(reads, [1, 2, 2, 2]);
+  } finally { await page.close(); }
+}
+
 async function toolboxGroups(browser) {
   const page = await browser.newPage({ locale: 'en', viewport: { width: 320, height: 640 } });
   const errors = [], reads = [];
@@ -1191,10 +1257,15 @@ async function publicModals(browser) {
     assert.ok(await paper.evaluate(node => node.offsetHeight) > closedHeight * 2, 'The open letter expands to fit its text');
     await page.keyboard.press('Tab');
     await expect(closeLetter).toBeFocused();
-    await expect(closeLetter).toBeInViewport();
-    await closeLetter.press('Enter');
+    await expect(closeLetter).toBeInViewport({ ratio: 1 });
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await expect(closeLetter).toBeInViewport({ ratio: 1 });
+    await page.setViewportSize({ width: 320, height: 640 });
+    await expect(closeLetter).toBeFocused();
+    await expect(closeLetter).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press('Enter');
     await expect(envelope).toBeFocused();
-    await expect(envelope).toBeInViewport();
+    await expect(envelope).toBeInViewport({ ratio: 1 });
 
     let pendingSite;
     await page.route('**/api/v1/site', route => { pendingSite = route; });
@@ -1254,6 +1325,7 @@ try {
       await photoRecovery(browser);
       await initialPhotoCollection(browser);
       await lovePhotoRecovery(browser);
+      await loveNotesRecovery(browser);
       await toolboxGroups(browser);
       await toolboxPager(browser);
       await browsePagerRecovery(browser);

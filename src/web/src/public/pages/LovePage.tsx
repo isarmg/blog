@@ -8,13 +8,13 @@ import {
   isNotePage,
   type Family,
   type LinkClass,
-  type PublicNote,
-  type Page,
 } from "../../api/contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEventHandler, type Ref } from "react";
 import { publicErrorMessage, request } from "../../api/client";
 import { ImageLightbox, safeImageUrl } from "../../shared/MediaPreview";
+import { BrowsePager, useBrowseFocus } from "../BrowsePager";
+import { useBrowseData } from "../browse";
 import { PhotoGrid, type PhotoItem } from "../PhotoGallery";
 import { PublicChrome, useSiteInfo } from "../PublicChrome";
 import { PublicComments } from "../PublicComments";
@@ -50,11 +50,15 @@ function Avatar({
     </span>
   );
 }
-function Feedback({ message, retry }: { message: string; retry: () => void }) {
+function Feedback({ message, onRetry, buttonRef }: {
+  message: string;
+  onRetry: MouseEventHandler<HTMLButtonElement>;
+  buttonRef?: Ref<HTMLButtonElement>;
+}) {
   return (
     <div className="public-feedback" role="alert">
       <p>{message}</p>
-      <button type="button" onClick={retry}>
+      <button ref={buttonRef} type="button" onClick={onRetry}>
         {t("重试", "Try again")}
       </button>
     </div>
@@ -68,11 +72,15 @@ export function LovePage() {
   const [familyVersion, setFamilyVersion] = useState(0);
   const [tab, setTab] = useState<Tab>("photos");
   const [now, setNow] = useState(Date.now());
-  const [notes, setNotes] = useState<Page<PublicNote> | null>(null);
   const [notePage, setNotePage] = useState(1);
-  const [noteBusy, setNoteBusy] = useState(false);
-  const [noteFailure, setNoteFailure] = useState("");
-  const [noteVersion, setNoteVersion] = useState(0);
+  const noteData = useBrowseData(
+    tab === "notes" ? `/api/v1/notes/page?page=${notePage}&size=10` : null,
+    isNotePage,
+    t("记录加载失败", "Unable to load entries"),
+    true,
+  );
+  const notes = noteData.value;
+  const { resultsRef, pagerRef, retryProps } = useBrowseFocus(noteData);
   const [classes, setClasses] = useState<LinkClass[]>([]);
   const [classFailure, setClassFailure] = useState("");
   const [classAttempt, setClassAttempt] = useState(0);
@@ -114,31 +122,6 @@ export function LovePage() {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, []);
-  useEffect(() => {
-    if (tab !== "notes") return;
-    const controller = new AbortController();
-    setNoteBusy(true);
-    setNoteFailure("");
-    void request(`/api/v1/notes/page?page=${notePage}&size=10`, isNotePage, {
-      signal: controller.signal,
-    })
-      .then((value) => {
-        if (!controller.signal.aborted) setNotes(value);
-      })
-      .catch((reason) => {
-        if (!controller.signal.aborted)
-          setNoteFailure(
-            publicErrorMessage(
-              reason,
-              t("记录加载失败", "Unable to load entries"),
-            ),
-          );
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setNoteBusy(false);
-      });
-    return () => controller.abort();
-  }, [tab, notePage, noteVersion]);
   useEffect(() => {
     const controller = new AbortController();
     setClassFailure("");
@@ -310,6 +293,7 @@ export function LovePage() {
     if (photoFailure) setPhotoAttempt((value) => value + 1);
   }
   function showTab(value: Tab) {
+    if (value === "notes" && tab !== value) noteData.retry();
     setTab(value);
     content.current?.scrollIntoView({
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -383,7 +367,7 @@ export function LovePage() {
           {familyFailure && (
             <Feedback
               message={familyFailure}
-              retry={() => setFamilyVersion((value) => value + 1)}
+              onRetry={() => setFamilyVersion((value) => value + 1)}
             />
           )}
           <section className="love-timer">
@@ -490,7 +474,7 @@ export function LovePage() {
                 tab === "photos"
                   ? photoBusy
                   : tab === "notes"
-                    ? noteBusy
+                    ? noteData.busy
                     : false
               }
             >
@@ -549,7 +533,7 @@ export function LovePage() {
                   {(photoFailure || classFailure) && (
                     <Feedback
                       message={photoFailure || classFailure}
-                      retry={retryPhotoFailures}
+                      onRetry={retryPhotoFailures}
                     />
                   )}
                   {photoBusy && !photos.length ? (
@@ -592,18 +576,19 @@ export function LovePage() {
                       <span aria-hidden="true">↗</span>
                     </a>
                   </div>
-                  {noteFailure && (
-                    <Feedback
-                      message={noteFailure}
-                      retry={() => setNoteVersion((value) => value + 1)}
-                    />
-                  )}
-                  {noteBusy ? (
-                    <p className="public-loading" role="status">
-                      {t("正在加载记录…", "Loading entries…")}
-                    </p>
-                  ) : (
-                    notes && (
+                  <section
+                    ref={resultsRef}
+                    className="love-panel"
+                    tabIndex={-1}
+                    aria-label={t("点滴记录", "Moment entries")}
+                  >
+                    {noteData.error && <Feedback message={noteData.error} {...retryProps} />}
+                    {noteData.busy && (
+                      <p className="public-loading" role="status">
+                        {t("正在加载记录…", "Loading entries…")}
+                      </p>
+                    )}
+                    {notes && (
                       <div className="love-moments-grid">
                         {notes.items.map((item) => (
                           <article className="love-moment-card" key={item.id}>
@@ -644,32 +629,16 @@ export function LovePage() {
                           </div>
                         )}
                       </div>
-                    )
-                  )}
-                  {notes && notes.total > notes.size && (
-                    <nav
-                      className="pager"
-                      aria-label={t("记录分页", "Entry pages")}
-                    >
-                      <button
-                        type="button"
-                        disabled={noteBusy || notePage <= 1}
-                        onClick={() => setNotePage((value) => value - 1)}
-                      >
-                        {t("上一页", "Previous page")}
-                      </button>
-                      <span>{t("第 {0} 页", "Page {0}", [notePage])}</span>
-                      <button
-                        type="button"
-                        disabled={
-                          noteBusy || notePage * notes.size >= notes.total
-                        }
-                        onClick={() => setNotePage((value) => value + 1)}
-                      >
-                        {t("下一页", "Next page")}
-                      </button>
-                    </nav>
-                  )}
+                    )}
+                    <BrowsePager
+                      ref={pagerRef}
+                      data={noteData}
+                      page={notePage}
+                      visible={notePage > 1 || Boolean(notes && notes.total > notes.size)}
+                      label={t("记录分页", "Entry pages")}
+                      onPageChange={setNotePage}
+                    />
+                  </section>
                 </>
               )}
               {tab === "wishes" && (
