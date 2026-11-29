@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { chromium, firefox, expect } from './dependencies.mjs';
 import { preview } from '../tools/assets/test-preview.mjs';
-import { article, mockApi, pageOf, site, session } from './browser-fixtures.mjs';
+import { article, mockApi, pageOf, site, session, summary } from './browser-fixtures.mjs';
 
 const server = await preview();
 const base = server.url.origin;
@@ -66,6 +66,25 @@ try {
         }
         return route.fallback();
       });
+
+      const longTitle = 'W'.repeat(120);
+      await page.route('**/api/v1/content/articles?*', route => route.fulfill({
+        json: pageOf([{ ...summary, article_title: longTitle }], new URL(route.request().url())),
+      }));
+      await page.setViewportSize({ width: 320, height: 900 });
+      await page.goto(`${base}/admin?lang=en#articles`);
+      const articleTable = page.getByRole('region', { name: 'Article list', exact: true });
+      const title = articleTable.getByText(longTitle, { exact: true });
+      await expect.poll(() => title.evaluate(node => node.getClientRects().length)).toBeGreaterThan(1);
+      await articleTable.focus();
+      await page.keyboard.press('ArrowRight');
+      await expect.poll(() => articleTable.evaluate(node => node.scrollLeft)).toBeGreaterThan(0);
+      await page.keyboard.press('Tab');
+      const editArticle = articleTable.getByRole('button', { name: 'Edit', exact: true });
+      await expect(editArticle).toBeFocused();
+      await expect(editArticle).toBeInViewport();
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await expect.poll(() => articleTable.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
 
       await page.goto(`${base}/admin?lang=en#site`);
       const authorName = page.getByLabel('Site owner display name', { exact: true });

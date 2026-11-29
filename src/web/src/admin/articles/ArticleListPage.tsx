@@ -105,7 +105,7 @@ export function ArticleListPage() {
           <tbody>
             {data.items.map((item) => (
               <tr key={item.id}>
-                <td>
+                <td className="xcss-title-cell">
                   <strong>{item.article_title}</strong>
                   <small className="muted">#{item.id}</small>
                 </td>
