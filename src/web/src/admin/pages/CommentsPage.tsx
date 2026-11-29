@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { isCommentPage, isDeleted } from "../../api/admin-contracts";
 import { formatUtcTime } from "../../shared/utc-time";
 import { t } from "@xcss/web/admin-ui/i18n";
@@ -15,6 +15,7 @@ import { AdminPager, useAdminPage } from "../pagination";
 
 export function CommentsPage() {
   const { client, notify } = useAdminApplication();
+  const heading = useRef<HTMLHeadingElement>(null);
   const [failure, setFailure] = useState("");
   const {
     data,
@@ -53,11 +54,22 @@ export function CommentsPage() {
     <section className="xcss-content-stack">
       <PageHeader>
         <div>
-          <h1>{t("评论管理", "Comments")}</h1>
+          <h1 ref={heading} tabIndex={-1}>{t("评论管理", "Comments")}</h1>
         </div>
       </PageHeader>
       {failure && <ErrorState>{failure}</ErrorState>}
-      {loadFailure && <ErrorState onRetry={reload}>{loadFailure}</ErrorState>}
+      {loadFailure && (
+        <div
+          style={{ display: "contents" }}
+          onClickCapture={(event) => {
+            if (event.detail === 0 && event.currentTarget.contains(document.activeElement)) {
+              heading.current?.focus();
+            }
+          }}
+        >
+          <ErrorState onRetry={reload}>{loadFailure}</ErrorState>
+        </div>
+      )}
       {data?.items.length ? (
         <Table aria-label={t("评论列表", "Comment list")}>
           <thead>

@@ -326,6 +326,8 @@ try {
           if (number === 2) { pending.push(route); return; }
           return route.fulfill({ json: { items: [{ ...record, [field]: `Old ${kind} row` }], total: 21, page: number, size: 20 } });
         });
+        const commentsHeading = kind === 'comments' ? page.getByRole('heading', { name: 'Comments', exact: true }) : null;
+        if (commentsHeading) await page.setViewportSize({ width: 320, height: 568 });
         await page.goto(`${base}admin?lang=en#${kind}`);
         await expect(page.locator('html')).toHaveAttribute('data-blog-runtime', 'react');
         await expect(page.getByRole('table')).toContainText(`Old ${kind} row`);
@@ -334,19 +336,39 @@ try {
           await checkNoteAuthorLayout(page);
           await page.getByLabel('Note content', { exact: true }).fill('Unsaved note');
         }
-        await page.getByRole('button', { name: 'Next page', exact: true }).click();
+        const next = page.getByRole('button', { name: 'Next page', exact: true });
+        await next.click();
         await expect.poll(() => pending.length).toBe(1);
         await expect(page.getByRole('table')).toHaveCount(0);
         await expect(page.getByRole('button', { name: /^(Delete|Approve|Disable|Edit)$/, exact: true })).toHaveCount(0);
         await failed(pending.shift());
         await expect(page.getByRole('alert')).toBeVisible();
         await expect(page.locator('body')).not.toContainText(`Old ${kind} row`);
-        await page.getByRole('button', { name: 'Try again', exact: true }).click();
+        const retry = page.getByRole('button', { name: 'Try again', exact: true });
+        if (commentsHeading) {
+          await next.focus();
+          await page.keyboard.press('Shift+Tab');
+          await expect(retry).toBeFocused();
+          await page.keyboard.press('Enter');
+          await expect(commentsHeading).toBeFocused();
+        } else {
+          await retry.click();
+        }
         await expect.poll(() => pending.length).toBe(1);
         assert.deepEqual(reads, [`/api/v1/content/${kind}?page=1&size=20`, `/api/v1/content/${kind}?page=2&size=20`, `/api/v1/content/${kind}?page=2&size=20`]);
         await pending.shift().fulfill({ json: { items: [{ ...record, [field]: `Current ${kind} row` }], total: 21, page: 2, size: 20 } });
         await expect(page.getByRole('table')).toContainText(`Current ${kind} row`);
         await expect(page.getByRole('navigation', { name: 'Pagination', exact: true })).toContainText('Page 2');
+        if (commentsHeading) {
+          await expect(commentsHeading).toBeFocused();
+          await expect(commentsHeading).toBeInViewport({ ratio: 1 });
+          const list = page.getByRole('region', { name: 'Comment list', exact: true });
+          await page.keyboard.press('Tab');
+          await expect(list).toBeFocused();
+          await page.keyboard.press('Tab');
+          await expect(list.getByRole('button', { name: 'Delete', exact: true })).toBeFocused();
+          await page.setViewportSize({ width: 1280, height: 900 });
+        }
         if (kind === 'notes') await expect(page.getByLabel('Note content', { exact: true })).toHaveValue('Unsaved note');
         await page.unroute(pattern);
       }
