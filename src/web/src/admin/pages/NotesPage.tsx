@@ -27,7 +27,7 @@ export function NotesPage() {
   const {
     data,
     loadFailure,
-    currentPage,
+    pagination,
     setCurrentPage,
     reload,
   } = useAdminPage(
@@ -479,8 +479,7 @@ export function NotesPage() {
         !loadFailure && <LoadingState />
       )}
       <AdminPager
-        data={data}
-        page={currentPage}
+        pagination={pagination}
         onPage={setCurrentPage}
         disabled={busy}
       />

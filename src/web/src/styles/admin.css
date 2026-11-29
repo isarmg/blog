@@ -30,6 +30,11 @@
 .xocs-admin-workspace .muted { display: block; }
 .xocs-admin-workspace .badge { color: var(--xcss-text-primary); }
 .xocs-admin-workspace .pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 0; margin: 0; padding: 0; color: var(--xcss-block-muted); }
+.xocs-admin-workspace .pager .xcss-button { scroll-margin-block: var(--xcss-space-2); }
+.xocs-admin-workspace .pager .xcss-button[aria-disabled=true] { opacity: .6; cursor: not-allowed; }
+@media (forced-colors: active) {
+  .xocs-admin-workspace .pager .xcss-button[aria-disabled=true] { color: GrayText; opacity: 1; }
+}
 .xocs-dashboard-sections { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--xcss-content-spacing); }
 .xocs-dashboard-sections nav { display: flex; flex-wrap: wrap; gap: var(--xcss-space-2) var(--xcss-space-3); }
 .xocs-dashboard-sections nav a { color: var(--xcss-text-link); }

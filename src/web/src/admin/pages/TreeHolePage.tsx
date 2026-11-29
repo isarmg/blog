@@ -20,7 +20,7 @@ export function TreeHolePage() {
   const {
     data,
     loadFailure,
-    currentPage,
+    pagination,
     setCurrentPage,
     reload,
   } = useAdminPage(
@@ -112,7 +112,7 @@ export function TreeHolePage() {
       ) : (
         !loadFailure && <LoadingState />
       )}
-      <AdminPager data={data} page={currentPage} onPage={setCurrentPage} />
+      <AdminPager pagination={pagination} onPage={setCurrentPage} />
       <ImageLightbox src={lightbox} onClose={() => setLightbox(null)} />
     </section>
   );

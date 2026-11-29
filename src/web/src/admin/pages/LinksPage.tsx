@@ -42,7 +42,7 @@ export function LinksPage() {
   const filters = new URLSearchParams();
   if (kind) filters.set("kind", kind);
   if (status >= 0) filters.set("status", String(status));
-  const { data, loadFailure, currentPage: page, setCurrentPage, reload } = useAdminPage(
+  const { data, pagination, loadFailure, setCurrentPage, reload } = useAdminPage(
     client,
     "/api/v1/content/links",
     isLinksPage,
@@ -319,7 +319,7 @@ export function LinksPage() {
         ) : (
           !loadFailure && <LoadingState />
         )}
-        <AdminPager data={data} page={page} onPage={setPage} />
+        <AdminPager pagination={pagination} onPage={setPage} />
       </fieldset>
     </section>
   );

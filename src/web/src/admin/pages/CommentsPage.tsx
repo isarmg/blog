@@ -19,7 +19,7 @@ export function CommentsPage() {
   const {
     data,
     loadFailure,
-    currentPage,
+    pagination,
     setCurrentPage,
     reload,
   } = useAdminPage(
@@ -118,7 +118,7 @@ export function CommentsPage() {
       ) : (
         !loadFailure && <LoadingState />
       )}
-      <AdminPager data={data} page={currentPage} onPage={setCurrentPage} />
+      <AdminPager pagination={pagination} onPage={setCurrentPage} />
     </section>
   );
 }

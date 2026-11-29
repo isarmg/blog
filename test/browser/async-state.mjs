@@ -15,6 +15,70 @@ const cases = [
   ['links', 'title', { id: 42, classify: null, cover: null, url: null, introduction: null, link_type: 'favorites', status: 1, create_time: null }],
 ];
 
+async function articlePaginationFocus(page) {
+  const pattern = '**/api/v1/content/articles?*';
+  const articles = Array.from({ length: 31 }, (_, index) => ({
+    ...summary, id: index + 1, article_title: `Keyboard row ${index + 1}`,
+  }));
+  const requests = [];
+  const pending = [];
+  const fulfill = route => route.fulfill({ json: pageOf(articles, new URL(route.request().url())) });
+  await page.route(pattern, route => {
+    const number = Number(new URL(route.request().url()).searchParams.get('page'));
+    requests.push(number);
+    if (number === 1) return fulfill(route);
+    pending.push(route);
+  });
+
+  await page.goto(`${base}admin?lang=en#articles`);
+  const table = page.getByRole('table', { name: 'Article list', exact: true });
+  const pager = page.getByRole('navigation', { name: 'Pagination', exact: true });
+  const previous = pager.getByRole('button', { name: 'Previous page', exact: true });
+  const next = pager.getByRole('button', { name: 'Next page', exact: true });
+  await expect(table).toContainText('Keyboard row 1');
+  await expect(previous).toHaveAttribute('tabindex', '-1');
+  await table.getByRole('button', { name: 'Delete', exact: true }).last().focus();
+  await page.keyboard.press('Tab');
+  await expect(next).toBeFocused();
+  await expect.poll(() => next.evaluate(node => node.matches(':focus-visible'))).toBe(true);
+  await page.keyboard.press('Enter');
+  await expect.poll(() => pending.length).toBe(1);
+  await expect(table).toHaveCount(0);
+  await expect(next).toBeFocused();
+  await expect(next).toBeDisabled();
+  await page.keyboard.press('Enter');
+  await settle(page);
+  assert.deepEqual(requests, [1, 2]);
+  await fulfill(pending.shift());
+  await expect(table).toContainText('Keyboard row 16');
+  await expect(next).toBeFocused();
+  await expect(next).toBeInViewport({ ratio: 1 });
+  await expect(next).toBeEnabled();
+
+  await page.keyboard.press('Enter');
+  await expect.poll(() => pending.length).toBe(1);
+  await fulfill(pending.shift());
+  await expect(table).toContainText('Keyboard row 31');
+  await expect(pager).toContainText('Page 3 · 31 articles');
+  await expect(next).toBeDisabled();
+  await expect(next).toHaveAttribute('tabindex', '-1');
+  await expect(next).toBeFocused();
+  await expect(next).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Shift+Tab');
+  await expect(previous).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => pending.length).toBe(1);
+  await expect(previous).toBeFocused();
+  const addArticle = page.getByRole('button', { name: 'Add article', exact: true });
+  await addArticle.focus();
+  await fulfill(pending.shift());
+  await expect(table).toContainText('Keyboard row 16');
+  await expect(addArticle).toBeFocused();
+  await expect(addArticle).toBeInViewport({ ratio: 1 });
+  assert.deepEqual(requests, [1, 2, 3, 2]);
+  await page.unroute(pattern);
+}
+
 async function noteCreationRecovery(page) {
   const notes = [];
   const creations = [];
@@ -183,6 +247,8 @@ try {
         if (kind === 'notes') await expect(page.getByLabel('Note content', { exact: true })).toHaveValue('Unsaved note');
         await page.unroute(pattern);
       }
+
+      await articlePaginationFocus(page);
 
       const categoryPath = '**/api/v1/categories';
       const categoryDelete = '**/api/v1/content/categories/42';

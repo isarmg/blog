@@ -31,7 +31,7 @@ export function ResourcesPage() {
   const {
     data,
     loadFailure,
-    currentPage,
+    pagination,
     setCurrentPage,
     reload,
   } = useAdminPage(
@@ -242,8 +242,7 @@ export function ResourcesPage() {
         !loadFailure && <LoadingState />
       )}
       <AdminPager
-        data={data}
-        page={currentPage}
+        pagination={pagination}
         onPage={setCurrentPage}
         disabled={saving || deleting !== null}
       />

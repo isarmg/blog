@@ -16,7 +16,7 @@ import { AdminPager, useAdminPage } from "../pagination";
 
 export function ArticleListPage() {
   const { client, notify } = useAdminApplication();
-  const { data, loadFailure, busy, currentPage: page, setCurrentPage, reload } = useAdminPage(
+  const { data, pagination, loadFailure, busy, setCurrentPage, reload } = useAdminPage(
     client,
     "/api/v1/content/articles",
     isArticlePage,
@@ -152,17 +152,14 @@ export function ArticleListPage() {
           </EmptyState>
         )
       )}
-      {data && (
-        <AdminPager
-          data={data}
-          page={page}
-          onPage={(next) => {
-            setFailure("");
-            setCurrentPage(next);
-          }}
-          summary={t("第 {0} 页 · 共 {1} 篇", "Page {0} · {1} articles", [page, data.total])}
-        />
-      )}
+      <AdminPager
+        pagination={pagination}
+        onPage={(next) => {
+          setFailure("");
+          setCurrentPage(next);
+        }}
+        summary={(page, total) => t("第 {0} 页 · 共 {1} 篇", "Page {0} · {1} articles", [page, total])}
+      />
     </section>
   );
 }

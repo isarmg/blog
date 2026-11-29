@@ -1,35 +1,65 @@
 import type { Page } from "../api/contracts";
 import type { ResponseValidator } from "../api/client";
 import { t } from "@xcss/web/admin-ui/i18n";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useAdminApplication } from "@xcss/web/admin-shell";
 import { Button } from "@xcss/web/admin-ui";
 
+type Pagination = {
+  page: number;
+  size: number;
+  total: number;
+  ready: boolean;
+};
+
 export function AdminPager({
-  data,
-  page,
+  pagination,
   onPage,
   disabled = false,
   summary,
 }: {
-  data: Page<unknown> | null;
-  page: number;
+  pagination: Pagination | null;
   onPage: (page: number) => void;
   disabled?: boolean;
-  summary?: string;
+  summary?: (page: number, total: number) => string;
 }) {
-  if (!data || (data.total <= data.size && page <= 1)) return null;
+  const navigation = useRef<HTMLElement>(null);
+  const ready = pagination?.ready;
+  useLayoutEffect(() => {
+    const pager = navigation.current;
+    if (!ready || !pager) return;
+    const focused = pager.ownerDocument.activeElement;
+    if (focused && pager.contains(focused) && focused.matches(":focus-visible")) {
+      focused.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+    }
+  }, [ready]);
+
+  if (!pagination) return null;
+  const { page, size, total } = pagination;
+  if (total <= size && page <= 1) return null;
+  const previousDisabled = disabled || !ready || page <= 1;
+  const nextDisabled = disabled || !ready || page * size >= total;
+
   return (
-    <nav className="pager" aria-label={t("分页", "Pagination")}>
-      <Button disabled={disabled || page <= 1} onClick={() => onPage(page - 1)}>
+    <nav ref={navigation} className="pager" aria-label={t("分页", "Pagination")}>
+      <Button
+        aria-disabled={previousDisabled}
+        tabIndex={previousDisabled ? -1 : undefined}
+        onClick={() => {
+          if (!previousDisabled) onPage(page - 1);
+        }}
+      >
         {t("上一页", "Previous page")}
       </Button>
       <span>
-        {summary ?? t("第 {0} 页 · 共 {1} 条", "Page {0} · {1} items", [page, data.total])}
+        {summary ? summary(page, total) : t("第 {0} 页 · 共 {1} 条", "Page {0} · {1} items", [page, total])}
       </span>
       <Button
-        disabled={disabled || page * data.size >= data.total}
-        onClick={() => onPage(page + 1)}
+        aria-disabled={nextDisabled}
+        tabIndex={nextDisabled ? -1 : undefined}
+        onClick={() => {
+          if (!nextDisabled) onPage(page + 1);
+        }}
       >
         {t("下一页", "Next page")}
       </Button>
@@ -49,15 +79,19 @@ export function useAdminPage<T>(
   const [result, setResult] = useState<{
     client: typeof client;
     selection: typeof selection;
-    url: string;
+    collection: string;
     data: Page<T> | null;
+    total: number | null;
     failure: string;
   } | null>(null);
   const { page } = selection;
-  const url = `${path}?page=${page}&size=${size}${filters ? `&${filters}` : ""}`;
-  const current = result?.client === client && result.selection === selection && result.url === url
-    ? result
-    : null;
+  const query = `size=${size}${filters ? `&${filters}` : ""}`;
+  const collection = `${path}?${query}`;
+  const url = `${path}?page=${page}&${query}`;
+  const previous = result?.client === client && result.collection === collection ? result : null;
+  const current = previous?.selection === selection ? previous : null;
+  const data = current?.data ?? null;
+  const total = previous?.total ?? null;
   function reload() {
     setSelection((current) => ({ ...current }));
   }
@@ -82,16 +116,24 @@ export function useAdminPage<T>(
           );
           return;
         }
-        setResult({ client, selection, url, data: value, failure: "" });
+        setResult({ client, selection, collection, data: value, total: value.total, failure: "" });
       })
       .catch(() => {
         if (!controller.signal.aborted)
-          setResult({ client, selection, url, data: null, failure: loadError });
+          setResult((previous) => ({
+            client,
+            selection,
+            collection,
+            data: null,
+            total: previous?.client === client && previous.collection === collection ? previous.total : null,
+            failure: loadError,
+          }));
       });
     return () => controller.abort();
-  }, [client, url, validate, loadError, selection, page, size]);
+  }, [client, collection, url, validate, loadError, selection, page, size]);
   return {
-    data: current?.data ?? null,
+    data,
+    pagination: total === null ? null : { page, size, total, ready: data !== null },
     loadFailure: current?.failure ?? "",
     busy: current === null,
     currentPage: page,
