@@ -113,13 +113,23 @@ async fn media_cache_covers_successful_get_head_and_ranges_but_not_missing_files
         remove(&app, &session, &image).await.status(),
         StatusCode::OK
     );
-    for path in [
-        path.to_owned(),
-        "/media".to_owned(),
-        "/media/".to_owned(),
-        "/media/.blog-delete-hidden.png".to_owned(),
-    ] {
-        let response = get(&app, &path).await;
+    for method in ["GET", "HEAD"] {
+        let response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(method)
+                    .uri(path)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::NOT_FOUND, "{method}");
+        assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
+    }
+    for invalid in ["/media", "/media/", "/media/.blog-delete-hidden.png"] {
+        let response = get(&app, invalid).await;
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
         assert!(
             !response
@@ -128,6 +138,19 @@ async fn media_cache_covers_successful_get_head_and_ranges_but_not_missing_files
                 .is_some_and(|value| { value.to_str().unwrap().contains("immutable") })
         );
     }
+
+    let reuploaded = upload(&app, &session, "cache fixture").await;
+    assert_eq!(reuploaded["path"], image["path"]);
+    let response = get(&app, path).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        response.headers()[header::CACHE_CONTROL],
+        "public, max-age=31536000, immutable"
+    );
+    assert_eq!(
+        to_bytes(response.into_body(), 1024).await.unwrap(),
+        &b"\x89PNG\r\n\x1a\ncache fixture"[..]
+    );
 }
 
 #[tokio::test]

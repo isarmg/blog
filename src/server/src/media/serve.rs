@@ -51,16 +51,18 @@ pub(crate) async fn serve_response(mut request: Request, next: Next) -> Response
         }
         _ => {}
     }
-    // Only validated, content-addressed files reach this service. Failures must
-    // remain retryable when a missing upload is subsequently published.
-    if matches!(
-        response.status(),
-        StatusCode::OK | StatusCode::PARTIAL_CONTENT | StatusCode::NOT_MODIFIED
-    ) {
-        response.headers_mut().insert(
-            header::CACHE_CONTROL,
-            HeaderValue::from_static("public, max-age=31536000, immutable"),
-        );
+    // A missing file can be published later at the same content-addressed URL.
+    let cache_control = match response.status() {
+        StatusCode::OK | StatusCode::PARTIAL_CONTENT | StatusCode::NOT_MODIFIED => {
+            Some("public, max-age=31536000, immutable")
+        }
+        StatusCode::NOT_FOUND => Some("no-store"),
+        _ => None,
+    };
+    if let Some(value) = cache_control {
+        response
+            .headers_mut()
+            .insert(header::CACHE_CONTROL, HeaderValue::from_static(value));
     }
     response
 }
