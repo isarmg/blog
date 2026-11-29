@@ -23,6 +23,7 @@ import {
   TextField,
 } from "@xcss/web/admin-ui";
 import { FilePicker } from "../media/FilePicker";
+import { categoryOptions } from "../category-options";
 import { ArticleNewsEditor } from "./ArticleNewsEditor";
 
 const emptyArticle: ArticleInput = {
@@ -354,14 +355,7 @@ export function ArticleEditor({ id }: { id?: number }) {
                       change("label_id", 0);
                     }}
                   >
-                    <option value={0}>
-                      {t("选择分类", "Select a category")}
-                    </option>
-                    {categories.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.sort_name}
-                      </option>
-                    ))}
+                    {categoryOptions(categories)}
                   </Select>
                 </FormField>
                 <FormField label={t("标签", "Tags")}>

@@ -21,6 +21,7 @@ import {
   Table,
   TextField,
 } from "@xcss/web/admin-ui";
+import { categoryOptions } from "../category-options";
 
 export function LabelsPage() {
   const { client, notify } = useAdminApplication();
@@ -249,12 +250,7 @@ export function LabelsPage() {
               value={sortId}
               onChange={(event) => setSortId(Number(event.target.value))}
             >
-              <option value={0}>{t("选择分类", "Select a category")}</option>
-              {categories?.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.sort_name}
-                </option>
-              ))}
+              {categoryOptions(categories)}
             </Select>
           </FormField>
           <FormField label={t("标签名称", "Tag name")}>

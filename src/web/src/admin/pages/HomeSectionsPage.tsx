@@ -18,6 +18,7 @@ import {
   Table,
   TextField,
 } from "@xcss/web/admin-ui";
+import { categoryOptions } from "../category-options";
 
 type Kind = HomeSection["kind"];
 
@@ -256,14 +257,7 @@ export function HomeSectionsPage() {
                           change(index, { sort_id: Number(event.target.value) })
                         }
                       >
-                        <option value={0}>
-                          {t("选择分类", "Select a category")}
-                        </option>
-                        {categories.map((category) => (
-                          <option key={category.id} value={category.id}>
-                            {category.sort_name}
-                          </option>
-                        ))}
+                        {categoryOptions(categories)}
                       </Select>
                     ) : (
                       "—"

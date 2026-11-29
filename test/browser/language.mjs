@@ -56,12 +56,19 @@ try {
         if (adminEmptyStates[adminPage]) {
           await expect(page.locator('.xcss-admin-shell .xcss-empty')).toHaveText(adminEmptyStates[adminPage]);
           await expect(page.locator('.xcss-admin-shell .xcss-loading')).toHaveCount(0);
-        } else if (adminPage === 'labels') {
-          await expect(page.getByRole('combobox', { name: 'Category', exact: true })).toBeEnabled();
-          const category = page.getByRole('combobox', { name: 'Category', exact: true });
-          await category.click();
-          await expect(page.getByRole('option', { name: '中文分类', exact: true })).toBeVisible();
+        } else if (['labels', 'home', 'new', 'edit/1'].includes(adminPage)) {
+          const home = adminPage === 'home';
+          if (home) await page.getByRole('button', { name: 'Add category section', exact: true }).click();
+          const name = home ? 'Section 2 category' : 'Category';
+          const category = page.getByRole('combobox', { name, exact: true });
+          await expect(category).toBeEnabled();
+          await category.press('Enter');
+          const options = page.getByRole('listbox', { name, exact: true }).getByRole('option');
+          await expect(options).toHaveCount(2);
+          await expect(options.first()).toHaveAccessibleName('Select a category');
+          await expect(options.last()).toHaveAccessibleName('中文分类');
           await category.press('Escape');
+          await expect(category).toBeFocused();
           await expect(page.locator('.xcss-admin-shell .xcss-loading')).toHaveCount(0);
         }
         assert.equal(await page.getByRole('alert').count(), 0, `${path}: ${await page.getByRole('alert').allTextContents()}`);
