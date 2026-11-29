@@ -127,6 +127,74 @@ async function photoRecovery(browser) {
   } finally { await page.close(); }
 }
 
+async function initialPhotoCollection(browser) {
+  const page = await browser.newPage({ locale: 'en', viewport: { width: 1280, height: 900 } });
+  const firstClass = 'Beach & sea';
+  const photos = Array.from({ length: 14 }, (_, index) => ({
+    id: index + 1, title: `Photo ${index + 1}`, classify: index < 2 ? firstClass : 'Town',
+    cover: null, url: null, introduction: null, link_type: 'lovePhoto', create_time: null,
+  }));
+  const classes = [{ classify: firstClass, count: 2 }, { classify: 'Town', count: 12 }];
+  const classUrl = '**/api/v1/links/classes?kind=lovePhoto';
+  const { promise: initialClasses, resolve: releaseClasses } = Promise.withResolvers();
+  const photoReads = [];
+  let failClasses = false;
+  await mockApi(page, { authenticated: false });
+  await page.route(classUrl, async route => {
+    await initialClasses;
+    return failClasses ? unavailable(route) : route.fulfill({ json: classes });
+  });
+  await page.route('**/api/v1/links/page?kind=lovePhoto&*', route => {
+    const url = new URL(route.request().url());
+    const classify = url.searchParams.get('classify');
+    const result = pageOf(photos.filter(photo => !classify || photo.classify === classify), url);
+    photoReads.push([classify, result.page]);
+    return route.fulfill({ json: result });
+  });
+  const gallery = page.locator('.travel-photo-card');
+  const loading = page.getByRole('status').filter({ hasText: 'Loading photos…' });
+  const heading = page.locator('.travel-content > h2');
+  try {
+    const requestedClasses = page.waitForRequest(classUrl);
+    await page.goto(`${base}/travel?lang=en`);
+    await requestedClasses;
+    const waitingForClasses = await loading.count();
+    releaseClasses();
+    await expect(heading).toHaveText(firstClass);
+    await expect(gallery).toHaveCount(2);
+    await waitForApplication(page);
+    assert.deepEqual(photoReads, [[firstClass, 1]]);
+    assert.equal(waitingForClasses, 1, 'The initial loading state is visible while categories are pending');
+    await expect(loading).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'All photos', exact: true }).click();
+    await expect(heading).toHaveText('All photos');
+    await expect(gallery).toHaveCount(12);
+    assert.deepEqual(photoReads, [[firstClass, 1], [null, 1]]);
+
+    failClasses = true;
+    photoReads.length = 0;
+    await page.reload();
+    const alert = page.getByRole('alert');
+    await expect(alert).toContainText('Unable to load photo categories');
+    await expect(heading).toHaveText('All photos');
+    await expect(gallery).toHaveCount(12);
+    await page.getByRole('button', { name: 'Next page', exact: true }).click();
+    await expect(gallery).toHaveCount(14);
+
+    failClasses = false;
+    await page.getByRole('button', { name: 'Retry categories', exact: true }).click();
+    await expect(heading).toHaveText(firstClass);
+    await expect(gallery).toHaveCount(2);
+    await expect(alert).toHaveCount(0);
+    await waitForApplication(page);
+    assert.deepEqual(photoReads, [[null, 1], [null, 2], [firstClass, 1]]);
+  } finally {
+    releaseClasses();
+    await page.close();
+  }
+}
+
 async function lovePhotoRecovery(browser) {
   const page = await browser.newPage({ locale: 'en', viewport: { width: 1280, height: 900 } });
   let failClasses, failPhotos, classReads;
@@ -363,6 +431,7 @@ try {
     try {
       await articleRecovery(browser);
       await photoRecovery(browser);
+      await initialPhotoCollection(browser);
       await lovePhotoRecovery(browser);
       await toolboxGroups(browser);
       await renderedLanguage(browser);

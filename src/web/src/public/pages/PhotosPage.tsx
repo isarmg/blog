@@ -14,12 +14,8 @@ import { PhotoGrid } from "../PhotoGallery";
 
 export function PhotosPage() {
   const [classes, setClasses] = useState<LinkClass[]>([]);
-  const [selected, setSelected] = useState("");
-  const [page, setPage] = useState(1);
-  const [result, setResult] = useState<Page<Link> | null>(null);
-  const [items, setItems] = useState<Link[]>([]);
+  const [selected, setSelected] = useState<string | null>(null);
   const [lightbox, setLightbox] = useState<string | null>(null);
-  const [error, setError] = useState("");
   const [classesError, setClassesError] = useState(""),
     [classesBusy, setClassesBusy] = useState(false),
     [classesAttempt, setClassesAttempt] = useState(0);
@@ -39,10 +35,12 @@ export function PhotosPage() {
         }
       })
       .catch(() => {
-        if (!controller.signal.aborted)
+        if (!controller.signal.aborted) {
           setClassesError(
             t("相册分类加载失败", "Unable to load photo categories"),
           );
+          setSelected((current) => current ?? "");
+        }
       })
       .finally(() => {
         if (!controller.signal.aborted) {
@@ -58,22 +56,84 @@ export function PhotosPage() {
     setClassesBusy(true);
     setClassesAttempt((value) => value + 1);
   }
-  const [busy, setBusy] = useState(false),
+  return (
+    <PublicChrome plainHeader title={t("时光相册", "Photo album")}>
+      <div className="travel-page">
+        <section className="travel-banner">
+          <div>
+            <h1>{t("时光相册", "Photo album")}</h1>
+            <h2>
+              {t("每一张照片都是一次美好的记忆", "Every photo holds a memory")}
+            </h2>
+          </div>
+        </section>
+        <div className="travel-content">
+          <div className="original-tag-panel">
+            {classesError && (
+              <p role="alert">
+                {classesError}{" "}
+                <button
+                  type="button"
+                  disabled={classesBusy}
+                  onClick={retryClasses}
+                >
+                  {t("重试分类", "Retry categories")}
+                </button>
+              </p>
+            )}
+            {classes.length > 0 && (
+              <button
+                className={selected === "" ? "active" : ""}
+                onClick={() => setSelected("")}
+              >
+                {t("全部照片", "All photos")}
+              </button>
+            )}
+            {classes.map((item) => (
+              <button
+                className={selected === item.classify ? "active" : ""}
+                onClick={() => setSelected(item.classify)}
+                key={item.classify}
+              >
+                {item.classify} {item.count}
+              </button>
+            ))}
+          </div>
+          {selected !== null && <h2>{selected || t("全部照片", "All photos")}</h2>}
+          <PhotoCollection
+            key={selected ?? undefined}
+            classify={selected}
+            onPreview={setLightbox}
+          />
+        </div>
+      </div>
+      <ImageLightbox src={lightbox} onClose={() => setLightbox(null)} />
+    </PublicChrome>
+  );
+}
+
+function PhotoCollection({
+  classify,
+  onPreview,
+}: {
+  classify: string | null;
+  onPreview: (src: string | null) => void;
+}) {
+  const [page, setPage] = useState(1);
+  const [result, setResult] = useState<Page<Link> | null>(null);
+  const [items, setItems] = useState<Link[]>([]);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(true),
     [attempt, setAttempt] = useState(0);
   const loading = useRef(false),
     loadedPage = useRef(0);
   useEffect(() => {
-    loadedPage.current = 0;
-    setPage(1);
-    setItems([]);
-    setResult(null);
-  }, [selected]);
-  useEffect(() => {
+    if (classify === null) return;
     const controller = new AbortController();
     loading.current = true;
     setBusy(true);
     setError("");
-    const filter = selected ? `&classify=${encodeURIComponent(selected)}` : "";
+    const filter = classify ? `&classify=${encodeURIComponent(classify)}` : "";
     void request(
       `/api/v1/links/page?kind=lovePhoto&page=${page}&size=12${filter}`,
       isLinkPage,
@@ -107,7 +167,7 @@ export function PhotosPage() {
         }
       });
     return () => controller.abort();
-  }, [selected, page, attempt]);
+  }, [classify, page, attempt]);
   function loadMore() {
     if (loading.current) return;
     loading.current = true;
@@ -115,81 +175,35 @@ export function PhotosPage() {
     setPage(loadedPage.current + 1);
     setAttempt((value) => value + 1);
   }
-  function choose(value: string) {
-    if (value === selected) return;
-    loadedPage.current = 0;
-    setSelected(value);
-    setPage(1);
-    setItems([]);
-    setResult(null);
-  }
   return (
-    <PublicChrome plainHeader title={t("时光相册", "Photo album")}>
-      <div className="travel-page">
-        <section className="travel-banner">
-          <div>
-            <h1>{t("时光相册", "Photo album")}</h1>
-            <h2>
-              {t("每一张照片都是一次美好的记忆", "Every photo holds a memory")}
-            </h2>
-          </div>
-        </section>
-        <div className="travel-content">
-          <div className="original-tag-panel">
-            {classesError && (
-              <p role="alert">
-                {classesError}{" "}
-                <button
-                  type="button"
-                  disabled={classesBusy}
-                  onClick={retryClasses}
-                >
-                  {t("重试分类", "Retry categories")}
-                </button>
-              </p>
-            )}
-            {classes.length > 0 && (
-              <button
-                className={!selected ? "active" : ""}
-                onClick={() => choose("")}
-              >
-                {t("全部照片", "All photos")}
-              </button>
-            )}
-            {classes.map((item) => (
-              <button
-                className={selected === item.classify ? "active" : ""}
-                onClick={() => choose(item.classify)}
-                key={item.classify}
-              >
-                {item.classify} {item.count}
-              </button>
-            ))}
-          </div>
-          <h2>{selected || t("全部照片", "All photos")}</h2>
-          {error && (
-            <p role="alert">
-              {error}{" "}
-              <button type="button" disabled={busy} onClick={loadMore}>
-                {t("重试", "Try again")}
-              </button>
-            </p>
-          )}
-          <PhotoGrid items={items} onPreview={setLightbox} />
-          {result && result.items.length === result.size && result.page * result.size < result.total ? (
+    <>
+      {error && (
+        <p role="alert">
+          {error}{" "}
+          <button type="button" disabled={busy} onClick={loadMore}>
+            {t("重试", "Try again")}
+          </button>
+        </p>
+      )}
+      {busy && !result && (
+        <p className="public-loading" role="status">
+          {t("正在加载照片…", "Loading photos…")}
+        </p>
+      )}
+      {result && (
+        <>
+          <PhotoGrid items={items} onPreview={onPreview} />
+          {result.items.length === result.size && result.page * result.size < result.total ? (
             <button className="travel-more" disabled={busy} onClick={loadMore}>
               {t("下一页", "Next page")}
             </button>
           ) : (
-            result && (
-              <p className="travel-end">
-                {t("~~到底啦~~", "~~You have reached the end~~")}
-              </p>
-            )
+            <p className="travel-end">
+              {t("~~到底啦~~", "~~You have reached the end~~")}
+            </p>
           )}
-        </div>
-      </div>
-      <ImageLightbox src={lightbox} onClose={() => setLightbox(null)} />
-    </PublicChrome>
+        </>
+      )}
+    </>
   );
 }
