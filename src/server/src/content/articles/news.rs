@@ -19,7 +19,6 @@ pub(super) struct ArticleNews {
     content: String,
     create_time: Option<String>,
 }
-const ARTICLE_NEWS_SQL: &str = "SELECT w.id,w.content,w.create_time FROM wei_yan w";
 
 pub(super) async fn article_news(
     State(state): State<AppState>,
@@ -27,8 +26,13 @@ pub(super) async fn article_news(
 ) -> ApiResult<Vec<ArticleNews>> {
     let mut transaction = state.pool.begin().await?;
     require_public_article(&mut transaction, id).await?;
-    let rows=sqlx::query_as::<_,ArticleNews>(sqlx::AssertSqlSafe(format!("{ARTICLE_NEWS_SQL} WHERE w.type='news' AND w.source=? AND w.is_public=1 ORDER BY w.create_time DESC,w.id DESC LIMIT 100")))
-        .bind(id).fetch_all(&mut *transaction).await?;
+    let rows = sqlx::query_as(
+        "SELECT id,content,create_time FROM wei_yan WHERE type='news' AND source=? AND is_public=1
+         ORDER BY create_time DESC,id DESC LIMIT 100",
+    )
+    .bind(id)
+    .fetch_all(&mut *transaction)
+    .await?;
     transaction.commit().await?;
     Ok(Json(rows))
 }
@@ -42,8 +46,11 @@ pub(super) async fn admin_article_news(
     article_author(&mut transaction, id).await?;
     let count =
         sqlx::query_scalar("SELECT COUNT(*) FROM wei_yan WHERE type='news' AND source=?").bind(id);
-    let rows = sqlx::query_as(sqlx::AssertSqlSafe(format!("{ARTICLE_NEWS_SQL} WHERE w.type='news' AND w.source=? ORDER BY w.create_time DESC,w.id DESC LIMIT ? OFFSET ?")))
-        .bind(id);
+    let rows = sqlx::query_as(
+        "SELECT id,content,create_time FROM wei_yan WHERE type='news' AND source=?
+         ORDER BY create_time DESC,id DESC LIMIT ? OFFSET ?",
+    )
+    .bind(id);
     pagination.fetch(transaction, count, rows).await.map(Json)
 }
 #[derive(Deserialize)]
@@ -157,7 +164,7 @@ async fn insert_article_news(
     let request = request_id.map(|key| key.bind_payload(&(id, content, &time)));
     let mut transaction = begin_mutation(&state.pool, identity).await?;
     let author = article_author(&mut transaction, id).await?;
-    let news_id = if let Some(request) = &request
+    let result = if let Some(request) = &request
         && let Some((hash, news_id)) = sqlx::query_as::<_, (Vec<u8>, Option<i64>)>(
             "SELECT request_hash,news_id FROM article_news_submission WHERE request_id=?",
         )
@@ -171,26 +178,39 @@ async fn insert_article_news(
                 "进展请求标识已用于不同内容",
             ));
         }
-        news_id.ok_or(AppError::Public(
+        let news_id = news_id.ok_or(AppError::Public(
             HttpStatus::Conflict,
             "原进展已删除，不会重复发表",
-        ))?
+        ))?;
+        // A replay returns the current row, including edits made after publication.
+        sqlx::query_as(
+            "SELECT id,content,create_time FROM wei_yan WHERE id=? AND source=? AND type='news'",
+        )
+        .bind(news_id)
+        .bind(id)
+        .fetch_one(&mut *transaction)
+        .await?
     } else {
-        let news_id = sqlx::query("INSERT INTO wei_yan(user_id,content,type,source,is_public,create_time) VALUES(?,?,'news',?,1,COALESCE(?,CURRENT_TIMESTAMP))")
-            .bind(author).bind(content).bind(id).bind(time).execute(&mut *transaction).await?.last_insert_rowid();
+        let news: ArticleNews = sqlx::query_as(
+            "INSERT INTO wei_yan(user_id,content,type,source,is_public,create_time)
+             VALUES(?,?,'news',?,1,COALESCE(?,CURRENT_TIMESTAMP)) RETURNING id,content,create_time",
+        )
+        .bind(author)
+        .bind(content)
+        .bind(id)
+        .bind(time)
+        .fetch_one(&mut *transaction)
+        .await?;
         if let Some(request) = request {
             sqlx::query("INSERT INTO article_news_submission(request_id,request_hash,news_id) VALUES(?,?,?)")
-                .bind(request.key.as_str()).bind(request.hash.as_slice()).bind(news_id).execute(&mut *transaction).await?;
+                .bind(request.key.as_str())
+                .bind(request.hash.as_slice())
+                .bind(news.id)
+                .execute(&mut *transaction)
+                .await?;
         }
-        news_id
+        news
     };
-    let result = sqlx::query_as::<_, ArticleNews>(sqlx::AssertSqlSafe(format!(
-        "{ARTICLE_NEWS_SQL} WHERE w.id=? AND w.source=? AND w.type='news'"
-    )))
-    .bind(news_id)
-    .bind(id)
-    .fetch_one(&mut *transaction)
-    .await?;
     transaction.commit().await?;
     Ok(result)
 }
