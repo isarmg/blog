@@ -182,7 +182,25 @@ try {
       await expect(page.getByRole('textbox', { name: labels.toolbox_video, exact: true })).toHaveValue(videoUpload.path);
       await expect(page.getByRole('button', { name: 'Save settings', exact: true })).toBeEnabled();
 
-      for (const key of siteMediaKeys) await page.getByRole('button', { name: `Clear ${labels[key]}`, exact: true }).click();
+      await page.setViewportSize({ width: 320, height: 640 });
+      const chooseLogo = page.getByRole('button', { name: `Choose file: Upload ${labels.logo}`, exact: true });
+      const clearLogo = page.getByRole('button', { name: `Clear ${labels.logo}`, exact: true });
+      await chooseLogo.focus();
+      await page.keyboard.press('Tab');
+      await expect(clearLogo).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('textbox', { name: labels.logo, exact: true })).toHaveValue('');
+      await expect(logoPreview).toHaveCount(0);
+      await expect(clearLogo).toBeDisabled();
+      await expect(clearLogo).toHaveAttribute('tabindex', '-1');
+      await expect(clearLogo).toBeFocused();
+      await expect(clearLogo).toBeInViewport({ ratio: 1 });
+      await page.keyboard.press('Tab');
+      await expect(page.getByRole('textbox', { name: labels.journey_background, exact: true })).toBeFocused();
+      await page.setViewportSize({ width: 1280, height: 900 });
+      for (const key of siteMediaKeys.filter(key => key !== 'logo')) {
+        await page.getByRole('button', { name: `Clear ${labels[key]}`, exact: true }).click();
+      }
       await page.getByRole('button', { name: 'Save settings', exact: true }).click();
       await expect.poll(() => saved.length).toBe(3);
       assert.deepEqual(saved[2].media, emptySiteMedia());

@@ -41,8 +41,15 @@ function SiteMediaField({ label, value, video, onChange, onUpload }: {
           onUpload(file);
         }}
       />
-      <Button type="button" aria-label={t("清除：{0}", "Clear {0}", [label])}
-        disabled={!value} onClick={() => onChange(null)}>
+      <Button
+        type="button"
+        aria-label={t("清除：{0}", "Clear {0}", [label])}
+        aria-disabled={!value}
+        tabIndex={value ? undefined : -1}
+        onClick={() => {
+          if (value) onChange(null);
+        }}
+      >
         {t("清除", "Clear")}
       </Button>
       {preview && (video
