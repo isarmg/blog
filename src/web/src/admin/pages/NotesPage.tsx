@@ -39,6 +39,8 @@ export function NotesPage() {
   const [draft, setDraft] = useState(""),
     [isPublic, setIsPublic] = useState(true),
     [imagePath, setImagePath] = useState<string | null>(null);
+  const [invalidDraft, setInvalidDraft] = useState(false);
+  const draftInput = useRef<HTMLTextAreaElement>(null);
   const [editing, setEditing] = useState<Note | null>(null),
     [lightbox, setLightbox] = useState<string | null>(null),
     [filename, setFilename] = useState("");
@@ -67,6 +69,7 @@ export function NotesPage() {
     setUploading(false);
     setEditing(null);
     setDraft("");
+    setInvalidDraft(false);
     setImagePath(null);
     setFilename("");
     setIsPublic(true);
@@ -86,6 +89,7 @@ export function NotesPage() {
       return;
     setEditing(item);
     setDraft(item.content);
+    setInvalidDraft(false);
     setImagePath(item.image_path);
     setIsPublic(item.is_public === 1);
     setFilename("");
@@ -145,12 +149,9 @@ export function NotesPage() {
   async function save(retry?: CreationRequest) {
     if (savePending.current || uploadPending.current || (pendingCreation && !retry)) return;
     if (!retry && !isTextLengthValid(draft, 1024)) {
-      setFailure(
-        t(
-          "随笔正文须为 1–1024 个字符",
-          "Note content must contain 1–1024 characters",
-        ),
-      );
+      setFailure("");
+      setInvalidDraft(true);
+      draftInput.current?.focus();
       return;
     }
     const input = {
@@ -326,14 +327,26 @@ export function NotesPage() {
           </h2>
           <FormField label={t("随笔正文", "Note content")}>
             <textarea
+              ref={draftInput}
               className="xcss-input"
               aria-label={t("随笔正文", "Note content")}
+              aria-invalid={invalidDraft || undefined}
+              aria-describedby={invalidDraft ? "xocs-note-content-error" : undefined}
               maxLength={2048}
               required
               value={draft}
-              onChange={(event) => setDraft(event.target.value)}
+              onChange={(event) => {
+                const content = event.target.value;
+                setDraft(content);
+                if (invalidDraft && isTextLengthValid(content, 1024)) setInvalidDraft(false);
+              }}
             />
           </FormField>
+          {invalidDraft && (
+            <p id="xocs-note-content-error" className="xcss-error" role="alert">
+              {t("随笔正文须为 1–1024 个字符", "Note content must contain 1–1024 characters")}
+            </p>
+          )}
           <FilePicker
             label={t("随笔图片", "Note image")}
             filename={filename}
