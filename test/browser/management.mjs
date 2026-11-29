@@ -15,10 +15,14 @@ try {
       page.on('pageerror', error => errors.push(error.message)); page.on('dialog', dialog => dialog.accept());
       await mockApi(page, { authenticated: true });
       let author = 'Original author', letter = { recipient: '', sender: '', content: '', is_public: false }, media = [];
+      let family = {
+        id: 1, bg_cover: null, man_cover: null, woman_cover: null, man_name: 'Reader', woman_name: 'Writer',
+        timing: '2024-01-01', countdown_title: null, countdown_time: null, family_info: 'Original introduction', status: 1,
+      };
       let notes = [{ id: 1, user_id: 1, username: author, content: 'Existing note', image_path: null, is_public: 1, create_time: '2026-10-12 04:05:06' }];
       let news = Array.from({ length: 101 }, (_, index) => ({ id: 101-index, content: `Update ${101-index}`, create_time: '2026-10-12 04:05:06' }));
       let adminArticle = { ...article, username: author, view_status: 0, password_required: 1, tips: 'Old hint' }, failNewsPage = 0, failLetterRead = false;
-      let pendingSiteSave, pendingLetterSave;
+      let pendingSiteSave, pendingLetterSave, pendingFamilySave;
       let delayLetterSave = true;
       let delayNewsPage = 0, delayedNews;
       const sendNews = route => route.fulfill({ json: pageOf(news, new URL(route.request().url())) });
@@ -76,6 +80,14 @@ try {
           assert.equal(method, 'PUT'); const input = request.postDataJSON(); assert.equal(input.create_time, '2026-10-12T06:07:08.000Z');
           const saved = { id: 1, content: input.content, create_time: input.create_time.slice(0,19).replace('T',' ') };
           news = [saved, ...news.filter(item => item.id !== 1)]; return json(saved);
+        }
+        if (pathname === '/api/v1/content/family') return json([family]);
+        if (pathname === '/api/v1/content/family/1') {
+          assert.equal(method, 'PUT');
+          if (!pendingFamilySave) { pendingFamilySave = route; return; }
+          const input = request.postDataJSON();
+          family = { ...family, ...input, status: Number(input.status) };
+          return json(family);
         }
         if (pathname === '/api/v1/content/letter') {
           if (method === 'PUT') {
@@ -262,6 +274,33 @@ try {
       await expect(content).toHaveValue('Edited oldest update'); await page.getByRole('button', { name: 'Try again', exact: true }).click(); await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toBeEnabled();
       await page.getByRole('button', { name: 'Save changes', exact: true }).click(); await expect(page.getByRole('table', { name: 'Article updates', exact: true })).toContainText('Edited oldest update');
       await page.setViewportSize({ width: 1280, height: 900 });
+
+      await page.setViewportSize({ width: 320, height: 568 });
+      await page.goto(`${base}/admin?lang=en#family`);
+      const introduction = page.getByLabel('Introduction', { exact: true });
+      const familySave = page.getByRole('button', { name: /^(Save|Saving…)$/ });
+      await introduction.fill('Keep the edited introduction');
+      await page.getByRole('checkbox', { name: 'Show publicly', exact: true }).focus();
+      await page.keyboard.press('Tab');
+      await expect(familySave).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect.poll(() => Boolean(pendingFamilySave)).toBe(true);
+      await expect(familySave).toBeFocused();
+      await expect(familySave).toBeDisabled();
+      await expect(introduction).toBeDisabled();
+      await expect(page.getByRole('button', { name: 'Delete home details', exact: true })).toBeDisabled();
+      await page.keyboard.press('Enter');
+      await pendingFamilySave.fulfill({ status: 503, json: { code: 'unavailable', retryable: true } });
+      const familyError = page.getByRole('alert').filter({ hasText: 'The service is temporarily unavailable' });
+      await expect(familyError).toBeInViewport({ ratio: 1 });
+      await expect(familySave).toBeFocused();
+      await expect(familySave).toBeInViewport({ ratio: 1 });
+      await expect(introduction).toHaveValue('Keep the edited introduction');
+      await page.keyboard.press('Enter');
+      await expect(page.getByText('Home details saved', { exact: true })).toBeVisible();
+      const familyWrites = mutations.filter(item => item.path === '/api/v1/content/family/1');
+      assert.equal(familyWrites.length, 2);
+      assert.deepEqual(familyWrites[1], familyWrites[0]);
 
       await page.setViewportSize({ width: 320, height: 640 });
       await page.goto(`${base}/admin?lang=en#letter`); await page.getByLabel('Recipient', { exact: true }).fill('Reading friend'); await page.getByLabel('Sender', { exact: true }).fill('Named author');

@@ -1,7 +1,7 @@
 import { isDeleted, isAdminFamily, type AdminFamily } from "../../api/admin-contracts";
 import { publicErrorMessage } from "../../api/client";
 import { t } from "@xcss/web/admin-ui/i18n";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { useAdminApplication } from "@xcss/web/admin-shell";
 import {
   Button,
@@ -46,6 +46,7 @@ export function FamilyPage() {
     [saving, setSaving] = useState(false),
     [failure, setFailure] = useState(""),
     [version, setVersion] = useState(0);
+  const saveFeedback = useRef<HTMLDivElement>(null);
   const savePending = useRef(false);
   useEffect(() => {
     const controller = new AbortController();
@@ -77,6 +78,17 @@ export function FamilyPage() {
       });
     return () => controller.abort();
   }, [client, version]);
+  useLayoutEffect(() => {
+    const area = saveFeedback.current;
+    const focused = document.activeElement;
+    if (
+      failure &&
+      focused?.matches("button[type=submit]:focus-visible") &&
+      area?.contains(focused)
+    ) {
+      area.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+    }
+  }, [failure]);
   function change<K extends keyof typeof emptyFamily>(
     key: K,
     value: (typeof emptyFamily)[K],
@@ -152,9 +164,9 @@ export function FamilyPage() {
           </p>
         </div>
       </PageHeader>
-      {failure && (
+      {!loaded && failure && (
         <ErrorState
-          onRetry={loaded ? undefined : () => setVersion((value) => value + 1)}
+          onRetry={() => setVersion((value) => value + 1)}
         >
           {failure}
         </ErrorState>
@@ -165,8 +177,8 @@ export function FamilyPage() {
         </LoadingState>
       )}
       {loaded && (
-        <fieldset className="xocs-fieldset" disabled={saving}>
-          <form className="editor-form" onSubmit={(event) => void save(event)}>
+        <form className="editor-form xocs-family-form" onSubmit={(event) => void save(event)}>
+          <fieldset className="xocs-fieldset" disabled={saving}>
             <h2>
               {editing
                 ? t("编辑家的资料", "Edit home details")
@@ -256,18 +268,21 @@ export function FamilyPage() {
               />
               {t(" 公开显示", " Show publicly")}
             </label>
+          </fieldset>
+          <div ref={saveFeedback} className="xocs-family-feedback">
+            {failure && <ErrorState>{failure}</ErrorState>}
             <div className="xcss-actions">
-              <Button type="submit">
+              <Button type="submit" aria-disabled={saving} tabIndex={saving ? -1 : undefined}>
                 {saving ? t("保存中…", "Saving…") : t("保存", "Save")}
               </Button>
               {editing && (
-                <Button className="xcss-danger" onClick={() => void remove()}>
+                <Button className="xcss-danger" disabled={saving} onClick={() => void remove()}>
                   {t("删除家的资料", "Delete home details")}
                 </Button>
               )}
             </div>
-          </form>
-        </fieldset>
+          </div>
+        </form>
       )}
     </section>
   );
