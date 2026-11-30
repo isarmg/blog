@@ -146,13 +146,11 @@
 /* Category and search pages keep the original narrow, alternating article stream. */
 .original-public .original-tag-panel{
   display:flex;flex-wrap:wrap;justify-content:center;gap:12px;
-  max-width:780px;margin:0 auto 52px;padding:22px 28px;
-  box-sizing:border-box;background:#fff;
-  box-shadow:0 1px 20px -6px #0005;
+  box-sizing:border-box;
 }
 .original-public .original-tag-panel button{
-  min-width:88px;padding:8px 15px;border:1px solid transparent;
-  background:#e9f8f5;color:#429b91;font-size:.9rem;cursor:pointer;
+  min-width:88px;border:1px solid transparent;
+  background:#e9f8f5;color:#429b91;cursor:pointer;
   transition:transform .2s,box-shadow .2s;
 }
 .original-public .original-tag-panel button:nth-child(4n+2){background:#f3eafb;color:#8660a8}
@@ -160,7 +158,7 @@
 .original-public .original-tag-panel button:nth-child(4n){background:#fff0e8;color:#c77c52}
 .original-public .original-tag-panel button:hover,
 .original-public .original-tag-panel button.active{transform:translateY(-2px);box-shadow:0 3px 10px #0002;border-color:currentColor}
-.original-public .original-label-panel{margin-top:-30px;justify-content:flex-start}
+.original-public .original-label-panel{justify-content:flex-start}
 .original-public .original-label-panel button small{margin-left:4px;opacity:.7}
 .original-public .original-article-list{max-width:780px;margin:0 auto}
 .original-public .original-article-list>h2{font-size:1.35rem;font-weight:500;color:#666;margin:0 0 32px;padding-bottom:12px;border-bottom:1px dashed #ddd}
@@ -299,8 +297,8 @@
 @media(prefers-reduced-motion:reduce){.original-public .message-barrage-item{animation:none;position:relative;left:auto;top:auto!important;margin:7px}}
 
 @media(max-width:650px){
-  .original-public .original-tag-panel{justify-content:flex-start;gap:9px;padding:15px;margin-bottom:34px}
-  .original-public .original-tag-panel button{min-width:0;padding:7px 11px;font-size:.8rem}
+  .original-public .original-tag-panel{justify-content:flex-start;gap:9px}
+  .original-public .original-tag-panel button{min-width:0}
   .original-public .favorite-page{padding-block:18px 55px}
   .original-public .favorite-banner{height:440px}
   .original-public .favorite-banner-overlay{padding:25px}
@@ -319,7 +317,6 @@
 .original-public .article-card-tags span,.original-public .original-list-tags span{padding:3px 7px;background:#f1f1f1;color:#777;font-size:.72rem}
 .original-public .article-card:hover .article-card-tags span,.original-public .original-list-card:hover .original-list-tags span{background:#ffe7d5;color:#a65318}
 .original-public .original-category-panel button small{margin-left:5px;opacity:.75}
-.original-public .original-label-panel{margin-top:-35px}
 .original-public .original-list-excerpt{font-size:.9rem;line-height:1.7;min-height:2.5em}
 .original-public .original-list-body h3{margin:20px 0 10px}
 .original-public .friend-page{margin:auto;padding-block:22px 45px}
