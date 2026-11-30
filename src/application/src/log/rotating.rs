@@ -8,14 +8,14 @@ use std::{
     fs::{File, Metadata, OpenOptions},
     io::{self, Write},
     os::unix::fs::{MetadataExt, OpenOptionsExt},
-    path::{Path, PathBuf},
+    path::Path,
 };
 
 pub struct RotatingLogFile {
     directory: DirectoryLease,
-    stem: String,
     active_name: String,
-    custom_name: bool,
+    archive_prefix: String,
+    archive_suffix: &'static str,
     file: File,
     bytes: u64,
     state: WriteState,
@@ -87,7 +87,7 @@ impl RotatingLogFile {
         {
             return Err(LogError::UnsafeStorage);
         }
-        Self::open_named(path, stem, &format!("{stem}.jsonl"), false, retention)
+        Self::open_named(path, stem, &format!("{stem}.jsonl"), ".jsonl", retention)
     }
 
     /// Use an explicit active filename in an existing private directory.
@@ -114,14 +114,14 @@ impl RotatingLogFile {
         {
             return Err(LogError::UnsafeStorage);
         }
-        Self::open_named(path, name, name, true, retention)
+        Self::open_named(path, name, name, "", retention)
     }
 
     fn open_named(
         path: &Path,
         stem: &str,
         active_name: &str,
-        custom_name: bool,
+        archive_suffix: &'static str,
         retention: LogRetention,
     ) -> Result<Self, LogError> {
         if retention.file_bytes < MAX_RECORD_BYTES as u64
@@ -147,19 +147,14 @@ impl RotatingLogFile {
         // Refuse a configuration that silently strands archives from an older
         // larger policy. Operators must change retention through an explicit
         // cleanup action, rather than normal startup deleting extra files.
+        let archive_prefix = format!("{stem}.");
         let mut entries = rustix::fs::Dir::read_from(&directory.file).map_err(io::Error::from)?;
         while let Some(entry) = entries.read() {
             let entry = entry.map_err(io::Error::from)?;
             let name = entry.file_name().to_str().ok();
             let index = name
-                .and_then(|name| name.strip_prefix(&format!("{stem}.")))
-                .and_then(|name| {
-                    if custom_name {
-                        Some(name)
-                    } else {
-                        name.strip_suffix(".jsonl")
-                    }
-                });
+                .and_then(|name| name.strip_prefix(&archive_prefix))
+                .and_then(|name| name.strip_suffix(archive_suffix));
             if let Some(spelling) = index {
                 let index: u8 = spelling.parse().map_err(LogError::ArchiveIndex)?;
                 if index == 0 || index > retention.archives || spelling != index.to_string() {
@@ -167,16 +162,15 @@ impl RotatingLogFile {
                 }
             }
         }
-        let file = open_private(&directory.file, active_name, false)?;
-        let bytes = file.metadata()?.len();
+        let (file, bytes) = open_private(&directory.file, active_name, false)?;
         if bytes > retention.file_bytes {
             return Err(LogError::InvalidLimits);
         }
         let sink = Self {
             directory,
-            stem: stem.into(),
             active_name: active_name.into(),
-            custom_name,
+            archive_prefix,
+            archive_suffix,
             file,
             bytes,
             state: WriteState::Active,
@@ -236,7 +230,7 @@ impl RotatingLogFile {
         self.file.sync_all()?;
         match unlinkat(
             &self.directory.file,
-            self.archive_path(self.retention.archives),
+            self.archive_name(self.retention.archives),
             AtFlags::empty(),
         ) {
             Ok(()) | Err(rustix::io::Errno::NOENT) => {}
@@ -256,9 +250,9 @@ impl RotatingLogFile {
                 WriteState::MoveArchives { next } => {
                     match renameat(
                         &self.directory.file,
-                        self.archive_path(next),
+                        self.archive_name(next),
                         &self.directory.file,
-                        self.archive_path(next + 1),
+                        self.archive_name(next + 1),
                     ) {
                         Ok(()) | Err(rustix::io::Errno::NOENT) => {}
                         Err(error) => return Err(io::Error::from(error).into()),
@@ -270,14 +264,14 @@ impl RotatingLogFile {
                         &self.directory.file,
                         &self.active_name,
                         &self.directory.file,
-                        self.archive_path(1),
+                        self.archive_name(1),
                     )
                     .map_err(io::Error::from)?;
                     WriteState::CreateActive
                 }
                 WriteState::CreateActive => {
                     // Keep the archived descriptor until creation succeeds.
-                    self.file = open_private(&self.directory.file, &self.active_name, true)?;
+                    (self.file, _) = open_private(&self.directory.file, &self.active_name, true)?;
                     self.bytes = 0;
                     WriteState::SyncDirectory
                 }
@@ -290,17 +284,13 @@ impl RotatingLogFile {
         }
     }
 
-    fn archive_path(&self, index: u8) -> PathBuf {
-        PathBuf::from(if self.custom_name {
-            format!("{}.{index}", self.stem)
-        } else {
-            format!("{}.{index}.jsonl", self.stem)
-        })
+    fn archive_name(&self, index: u8) -> String {
+        format!("{}{index}{}", self.archive_prefix, self.archive_suffix)
     }
     fn archive_metadata(&self, index: u8) -> Result<Option<Metadata>, LogError> {
         match openat(
             &self.directory.file,
-            self.archive_path(index),
+            self.archive_name(index),
             OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC,
             Mode::empty(),
         ) {
@@ -315,7 +305,7 @@ impl RotatingLogFile {
     }
 }
 
-fn open_private(directory: &File, name: &str, create_new: bool) -> Result<File, LogError> {
+fn open_private(directory: &File, name: &str, create_new: bool) -> Result<(File, u64), LogError> {
     let mut flags = OFlags::RDWR
         | OFlags::APPEND
         | OFlags::CREATE
@@ -328,8 +318,9 @@ fn open_private(directory: &File, name: &str, create_new: bool) -> Result<File, 
     let file = File::from(
         openat(directory, name, flags, Mode::RUSR | Mode::WUSR).map_err(io::Error::from)?,
     );
-    require_private(&file.metadata()?)?;
-    Ok(file)
+    let metadata = file.metadata()?;
+    require_private(&metadata)?;
+    Ok((file, metadata.len()))
 }
 fn require_private(metadata: &Metadata) -> Result<(), LogError> {
     if !metadata.is_file()
