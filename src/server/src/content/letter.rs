@@ -124,15 +124,24 @@ pub(super) async fn admin_letter(State(state): State<AppState>) -> ApiResult<Man
     Ok(Json(content.into_managed(stored.is_public == Some(1))))
 }
 
+fn trim_owned(raw: String) -> String {
+    let trimmed = raw.trim();
+    if trimmed.len() == raw.len() {
+        raw
+    } else {
+        trimmed.to_owned()
+    }
+}
+
 pub(super) async fn save_letter(
     State(state): State<AppState>,
     axum::Extension(identity): axum::Extension<AuthenticatedIdentity>,
     crate::ContractJson(input): crate::ContractJson<ManagedLetter>,
 ) -> ApiResult<ManagedLetter> {
     let content = LetterContent::try_from(LetterFields {
-        recipient: input.recipient.trim().to_owned(),
-        sender: input.sender.trim().to_owned(),
-        content: input.content.trim().to_owned(),
+        recipient: trim_owned(input.recipient),
+        sender: trim_owned(input.sender),
+        content: trim_owned(input.content),
     })
     .map_err(|LetterContentError| invalid(INVALID_LETTER))?;
     // At most six JSON bytes per character keeps the validated fields below 128 KiB.

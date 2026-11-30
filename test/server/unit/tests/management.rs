@@ -1142,16 +1142,17 @@ async fn letter_reads_do_not_create_and_private_public_flow_is_isolated() {
             .unwrap(),
         0
     );
-    let response = admin(
-        &app,
-        &session,
-        "PUT",
-        "/api/v1/content/letter",
-        letter(false),
-    )
-    .await;
+    let mut draft = letter(false);
+    for field in ["recipient", "sender", "content"] {
+        let value = draft[field].as_str().unwrap();
+        draft[field] = format!("\u{3000}{value}\t").into();
+    }
+    let response = admin(&app, &session, "PUT", "/api/v1/content/letter", draft).await;
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(body_json(response).await, letter(false));
+    let saved = admin(&app, &session, "GET", "/api/v1/content/letter", Value::Null).await;
+    assert_eq!(saved.status(), StatusCode::OK);
+    assert_eq!(body_json(saved).await, letter(false));
     assert!(public(&app, "/api/v1/letter").await.is_null());
     assert_eq!(
         admin(
