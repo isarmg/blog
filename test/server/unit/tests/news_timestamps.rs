@@ -29,6 +29,7 @@ async fn news_rejects_relative_times_and_invalid_calendar_dates_without_mutation
     let (_directory, app, pool) = setup().await;
     let auth = login(&app).await;
     seed(&pool).await;
+    let overlong = format!("{}2024-02-29", " ".repeat(55));
     let invalid = [
         "now",
         "12:00",
@@ -41,6 +42,7 @@ async fn news_rejects_relative_times_and_invalid_calendar_dates_without_mutation
         "2026-01-01T12:00:60Z",
         "+10000-01-01T00:00:00",
         "0000-01-01T00:00:00+01:00",
+        overlong.as_str(),
     ];
     for time in invalid {
         let response = write(
@@ -140,8 +142,10 @@ async fn news_accepts_absolute_utc_dates_and_blank_edit_preserves_the_saved_time
     let (_directory, app, pool) = setup().await;
     let auth = login(&app).await;
     seed(&pool).await;
+    let padded = format!("{}2024-02-29", " ".repeat(54));
     for (time, expected) in [
         ("2024-02-29", "2024-02-29 00:00:00"),
+        (padded.as_str(), "2024-02-29 00:00:00"),
         ("2024-02-29T12:30", "2024-02-29 12:30:00"),
         ("2024-02-29 12:30:45.999", "2024-02-29 12:30:45"),
         ("2024-03-01T00:30:00+01:00", "2024-02-29 23:30:00"),
@@ -159,7 +163,7 @@ async fn news_accepts_absolute_utc_dates_and_blank_edit_preserves_the_saved_time
         let saved = body_json(response).await;
         assert_eq!(saved["create_time"], expected);
         let path = format!("/api/v1/content/articles/1/news/{}", saved["id"]);
-        for blank in [json!(null), json!(" ")] {
+        for blank in [json!(null), json!(" "), json!("\u{3000}".repeat(22))] {
             let response = write(
                 &app,
                 &auth,

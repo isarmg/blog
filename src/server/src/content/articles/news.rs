@@ -116,26 +116,33 @@ pub(super) async fn admin_update_article_news(
 fn normalize_news_time(raw: Option<String>) -> Result<Option<String>, AppError> {
     use chrono::{DateTime, Datelike, NaiveDate, NaiveDateTime, Timelike, Utc};
 
-    let Some(raw) = raw.filter(|value| !value.trim().is_empty()) else {
+    let Some(raw) = raw else {
         return Ok(None);
     };
+    let value = raw.trim();
+    if value.is_empty() {
+        return Ok(None);
+    }
     if raw.len() > 64 {
         return Err(invalid("日期时间无效"));
     }
-    let value = raw.trim().replacen(' ', "T", 1);
+    let normalized = value
+        .split_once(' ')
+        .map(|(date, rest)| [date, "T", rest].concat());
+    let value = normalized.as_deref().unwrap_or(value);
     // Only absolute calendar input is admitted. SQLite's datetime() also accepts
     // relative values such as "now", which make the same retry hash differently.
-    let parsed = DateTime::parse_from_rfc3339(&value)
+    let parsed = DateTime::parse_from_rfc3339(value)
         .ok()
         .map(|value| value.with_timezone(&Utc))
         .or_else(|| {
             ["%Y-%m-%dT%H:%M:%S%.f", "%Y-%m-%dT%H:%M"]
                 .into_iter()
-                .find_map(|format| NaiveDateTime::parse_from_str(&value, format).ok())
+                .find_map(|format| NaiveDateTime::parse_from_str(value, format).ok())
                 .map(|value| value.and_utc())
         })
         .or_else(|| {
-            NaiveDate::parse_from_str(&value, "%Y-%m-%d")
+            NaiveDate::parse_from_str(value, "%Y-%m-%d")
                 .ok()
                 .and_then(|value| value.and_hms_opt(0, 0, 0))
                 .map(|value| value.and_utc())
