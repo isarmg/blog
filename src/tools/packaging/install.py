@@ -39,7 +39,7 @@ def write(path, value, mode, uid=0, gid=0):
     try:
         os.fchmod(descriptor, mode)
         os.fchown(descriptor, uid, gid)
-        with os.fdopen(os.dup(descriptor), 'wb') as stream:
+        with os.fdopen(descriptor, 'wb', closefd=False) as stream:
             stream.write(value)
             stream.flush()
             os.fsync(stream.fileno())

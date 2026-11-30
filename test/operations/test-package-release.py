@@ -340,6 +340,47 @@ class PackageIntegrity(unittest.TestCase):
         self.assertEqual(self.package.offline_environment(source), retained)
         self.assertEqual(source['BLOG_DATA_DIR'], 'pollution')
 
+    def test_installer_writer_keeps_exclusive_metadata_and_closes_after_sync_failure(self):
+        spec = importlib.util.spec_from_file_location('blog_installer', ROOT / 'src/tools/packaging/install.py')
+        installer = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(installer)
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            target = root / 'payload'
+            uid, gid = os.geteuid(), os.getegid()
+            payload = b'package bytes\x00\xff'
+            previous_umask = os.umask(0o077)
+            try:
+                installer.write(target, payload, 0o640, uid, gid)
+            finally:
+                os.umask(previous_umask)
+            info = target.stat()
+            self.assertEqual((info.st_uid, info.st_gid, info.st_mode & 0o777), (uid, gid, 0o640))
+
+            link = root / 'link'
+            link.symlink_to(target.name)
+            for destination in (target, link):
+                with self.assertRaises(FileExistsError):
+                    installer.write(destination, b'replacement', 0o600, uid, gid)
+            self.assertEqual(target.read_bytes(), payload)
+            self.assertTrue(link.is_symlink())
+
+            failure = OSError(errno.EIO, 'fixture sync failure')
+            failed_target = root / 'failed-sync'
+
+            def fail_sync(descriptor):
+                self.assertFalse(os.get_inheritable(descriptor))
+                self.assertEqual(failed_target.read_bytes(), payload)
+                raise failure
+
+            with patch.object(installer.os, 'fsync', side_effect=fail_sync) as sync:
+                with self.assertRaises(OSError) as raised:
+                    installer.write(failed_target, payload, 0o640, uid, gid)
+            self.assertIs(raised.exception, failure)
+            with self.assertRaises(OSError) as closed:
+                os.fstat(sync.call_args.args[0])
+            self.assertEqual(closed.exception.errno, errno.EBADF)
+
     def test_installation_root_removes_inherited_acls_without_changing_parent(self):
         spec = importlib.util.spec_from_file_location('blog_installer', ROOT / 'src/tools/packaging/install.py')
         installer = importlib.util.module_from_spec(spec)
