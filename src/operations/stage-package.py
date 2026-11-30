@@ -175,6 +175,7 @@ def build(binary, metadata, output, *, kind='candidate'):
         # Cargo hardlinks named executables to deps artifacts; copy bytes into
         # exclusive package files, then verify the complete single-link payload.
         write(stage / 'libexec/blog-setup', setup_bytes, 0o755)
+        del setup_bytes
         for name, value in material.items():
             write(stage / 'share/build' / name, value)
         for name in ('package.py', 'install.py', 'maintenance.py'):

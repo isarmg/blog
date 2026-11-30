@@ -320,6 +320,25 @@ class PackageIntegrity(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, 'executable does not contain the exact compiled Blog identity and digest'):
                         self.package.verify_build_material(root, manifest)
 
+    def test_setup_is_read_after_server_checksum_and_before_identity_errors(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self.fixture(root)
+            manifest = self.package.verify(root)
+            (root / 'libexec/blog-setup').unlink()
+            payload = b'without embedded identity'
+            (root / 'bin/blog').write_bytes(payload)
+            with self.assertRaisesRegex(ValueError, 'packaged server differs from its build receipt'):
+                self.package.verify_build_material(root, manifest)
+
+            receipt_path = root / 'share/build/server.blog-assets.json'
+            receipt = json.loads(receipt_path.read_bytes())
+            receipt['binary_sha256'] = hashlib.sha256(payload).hexdigest()
+            receipt_path.write_text(json.dumps(receipt))
+            with self.assertRaises(FileNotFoundError) as missing:
+                self.package.verify_build_material(root, manifest)
+            self.assertEqual(missing.exception.filename, 'blog-setup')
+
     def test_receipt_must_report_the_compiled_identity_digest(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
