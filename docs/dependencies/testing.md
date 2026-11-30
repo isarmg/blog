@@ -39,6 +39,13 @@ npm run test:browser
 
 示例见[管理布局测试](../../test/browser/admin-layout.mjs)和[界面运行测试](../../test/browser/react-runtime.mjs)。交互前等待应用运行标记或实际可见状态，使用新的 browser context 隔离测试会话。
 
+在 `src/web` 中构建 Web 后，可单独运行后台导航布局、统计重试和无障碍检查。
+
+```sh
+npm run build
+node ../../test/browser/admin-layout.mjs
+```
+
 浏览器的典型生命周期为 `engine.launch()` → `browser.newContext()` → `context.newPage()`；在 `finally` 中关闭 context 和 browser，释放进程与页面资源。
 
 项目同时执行 Chromium 与 Firefox，按场景设置 `locale`、`viewport` 和 `colorScheme`。`page.route()` 拦截 API 并返回 fixture，`page.on('pageerror', ...)` 收集页面错误；监听响应可检查静态资源的 MIME、内容和缓存行为。可复用的 fixture 入口见 [browser-fixtures.mjs](../../test/browser/browser-fixtures.mjs)。
@@ -51,15 +58,15 @@ npm run test:browser
 
 ## @axe-core/playwright
 
-适配器将 axe 规则引擎注入受测页面及相关 frame，提供可链式配置的 `AxeBuilder`。本项目使用默认导入：
+适配器将 axe 规则引擎注入受测页面及相关 frame，提供可链式配置的 `AxeBuilder`。测试通过共享的 `dependencies.mjs` 导入适配器。
 
 ```js
 import assert from 'node:assert/strict';
-import AxeBuilder from '@axe-core/playwright';
+import { AxeBuilder } from './dependencies.mjs';
 
 async function checkAccessibility(page) {
   const { violations } = await new AxeBuilder({ page })
-    .include('.blog-admin-shell')
+    .include('.xcss-admin-shell')
     .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
     .analyze();
   assert.deepEqual(violations, []);
