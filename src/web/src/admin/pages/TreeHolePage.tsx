@@ -1,7 +1,7 @@
 import { isDeleted, isTreePage } from "../../api/admin-contracts";
 import { formatUtcTime } from "../../shared/utc-time";
 import { t } from "@xcss/web/admin-ui/i18n";
-import { useState } from "react";
+import { memo, useState } from "react";
 import { useAdminApplication } from "@xcss/web/admin-shell";
 import {
   Button,
@@ -14,6 +14,8 @@ import {
 import { ImageLightbox } from "../../shared/MediaPreview";
 import { ModerationPhoto } from "../media/ModerationPhoto";
 import { AdminPager, useAdminPage } from "../pagination";
+
+const MessageThumbnail = memo(ModerationPhoto);
 
 export function TreeHolePage() {
   const { client, notify } = useAdminApplication();
@@ -80,7 +82,7 @@ export function TreeHolePage() {
                 </td>
                 <td className="comment-cell">{item.message || t("图片留言", "Image message")}</td>
                 <td>
-                  <ModerationPhoto
+                  <MessageThumbnail
                     src={item.image_path}
                     label={t("查看留言图片", "View message image")}
                     onOpen={setLightbox}
