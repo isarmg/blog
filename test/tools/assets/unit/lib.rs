@@ -307,6 +307,37 @@ fn non_unicode_distribution_is_rejected_before_artifact_publication() -> Result<
 }
 
 #[test]
+fn distribution_protection_matches_path_components() {
+    let root = Path::new("/example/blog");
+    for (output, protected) in [
+        ("/", true),
+        ("/example", true),
+        ("/example/blog", true),
+        ("/example/blog/src", true),
+        ("/example/blog/src/web", true),
+        ("/example/blog/src/web/pkg", true),
+        ("/example/blog/src/web/dist-copy", true),
+        ("/example/blog/src/web/./dist", false),
+        ("/example/blog/src/web/dist/nested", false),
+        ("/example/blog/test/output", true),
+        ("/example/blog/crates/output", true),
+        ("/example/blog/tools/output", true),
+        ("/example/blog/compliance/output", true),
+        ("/example/blog/docs/output", true),
+        ("/example/blog/vendor/output", true),
+        ("/example/blog/test-output", false),
+        ("/example/blog/target/output", false),
+        ("/example/blog-copy/src", false),
+    ] {
+        assert_eq!(
+            validate_distribution(root, Path::new(output)).is_err(),
+            protected,
+            "classify {output}"
+        );
+    }
+}
+
+#[test]
 fn distribution_checks_authored_paths_against_the_physical_product_root() -> Result<()> {
     let fixture = tempfile::tempdir()?;
     let root = fixture.path().join("product");
@@ -331,12 +362,37 @@ fn distribution_checks_authored_paths_against_the_physical_product_root() -> Res
             "an aliased root must still protect {directory}"
         );
     }
-    let options = Options {
+    let mut options = Options {
         root: aliased_root,
         offline: true,
         debug: false,
         dist: Some(root.join("generated")),
     };
     assert_eq!(distribution(&options)?, root.join("generated"));
+
+    options.dist = Some(root.join("src/web/pkg/nested"));
+    assert!(matches!(
+        distribution(&options),
+        Err(DistributionError::AuthoredDirectory)
+    ));
+    assert!(!root.join("src/web").exists());
+
+    fs::create_dir(root.join("generated"))?;
+    fs::create_dir(root.join("src/web"))?;
+    options.dist = Some(root.join("generated/../src/web/pkg"));
+    assert!(matches!(
+        distribution(&options),
+        Err(DistributionError::AuthoredDirectory)
+    ));
+
+    let link = root.join("linked");
+    std::os::unix::fs::symlink(root.join("generated"), &link)?;
+    options.dist = Some(link.join("output"));
+    assert!(matches!(
+        distribution(&options),
+        Err(DistributionError::Source(inventory::InventoryError::InspectPath { path, .. }))
+            if path == link
+    ));
+    assert!(!root.join("generated/output").exists());
     Ok(())
 }

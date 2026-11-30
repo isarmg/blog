@@ -200,20 +200,22 @@ impl Drop for BuildLock {
 
 fn validate_distribution(root: &Path, output: &Path) -> std::result::Result<(), DistributionError> {
     if root.starts_with(output)
-        || output == root.join(layout::WEB)
-        || (output.starts_with(root.join("src"))
-            && !output.starts_with(root.join(layout::WEB).join("dist")))
-        || [
-            "test",
-            "crates",
-            "tools",
-            "compliance",
-            "docs",
-            layout::VENDOR,
-        ]
-        .iter()
-        .any(|directory| output.starts_with(root.join(directory)))
-        || output == root.join(layout::WEB).join("pkg")
+        || output.strip_prefix(root).is_ok_and(|path| {
+            (path.starts_with("src")
+                && !path
+                    .strip_prefix(layout::WEB)
+                    .is_ok_and(|web| web.starts_with("dist")))
+                || [
+                    "test",
+                    "crates",
+                    "tools",
+                    "compliance",
+                    "docs",
+                    layout::VENDOR,
+                ]
+                .iter()
+                .any(|directory| path.starts_with(directory))
+        })
     {
         return Err(DistributionError::AuthoredDirectory);
     }
