@@ -22,6 +22,16 @@ import { AdminPager, useAdminPage } from "../pagination";
 import { shouldConfirmCreation, type CreationRequest } from "../creation-request";
 import { isTextLengthValid } from "../text-length";
 
+type NoteInput = Pick<Note, "content" | "image_path"> & { is_public: boolean };
+
+function isNoteWriteResult(value: unknown, input: NoteInput, id?: number): value is Note {
+  return isNote(value) &&
+    (id === undefined || value.id === id) &&
+    value.content === input.content.trim() &&
+    value.image_path === input.image_path &&
+    value.is_public === Number(input.is_public);
+}
+
 export function NotesPage() {
   const { client, notify } = useAdminApplication();
   const [failure, setFailure] = useState("");
@@ -157,13 +167,9 @@ export function NotesPage() {
         editing
           ? `/api/v1/content/notes/${editing.id}`
           : "/api/v1/content/notes",
+        // A creation replay can return the current row after a later edit.
         (value): value is Note =>
-          isNote(value) &&
-          (retry !== undefined ||
-            ((!editing || value.id === editing.id) &&
-              value.content === input.content.trim() &&
-              value.image_path === input.image_path &&
-              value.is_public === Number(input.is_public))),
+          retry === undefined ? isNoteWriteResult(value, input, editing?.id) : isNote(value),
         {
           method: editing ? "PUT" : "POST",
           headers: creation ? { "Idempotency-Key": creation.key } : undefined,
@@ -201,23 +207,15 @@ export function NotesPage() {
     setSaving(true);
     setFailure("");
     const visible = item.is_public !== 1;
+    const input = { content: item.content, image_path: item.image_path, is_public: visible };
     try {
       const saved = await client.request(
         `/api/v1/content/notes/${item.id}`,
-        (value): value is Note =>
-          isNote(value) &&
-          value.id === item.id &&
-          value.is_public === Number(visible) &&
-          value.content === item.content.trim() &&
-          value.image_path === item.image_path,
+        (value): value is Note => isNoteWriteResult(value, input, item.id),
         {
           method: "PUT",
           signal: controller.signal,
-          body: JSON.stringify({
-            content: item.content,
-            image_path: item.image_path,
-            is_public: visible,
-          }),
+          body: JSON.stringify(input),
         },
       );
       if (controller.signal.aborted) return;
