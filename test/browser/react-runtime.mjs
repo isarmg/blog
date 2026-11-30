@@ -263,6 +263,11 @@ async function verifyHomeSections(page) {
   await verifyArticleCardCorners(cards.nth(1));
   const sidebar = page.locator('.aside-recommended a');
   await expect(sidebar).toHaveCount(5);
+  const covers = page.locator(':is(.aside-featured, .aside-recommended) a[href="/article/2?lang=en"] > img');
+  await expect(covers).toHaveCount(2);
+  for (const image of await covers.all()) await expect(image).toHaveAttribute('src', `${base}${fixtureImage}`);
+  await expect(page.locator('.aside-featured a').first().locator('img')).toHaveCount(0);
+  await expect(sidebar.first().locator('.aside-recommend-cover')).toBeVisible();
   assert.deepEqual(requests.sort(), ['?size=6', '?size=6&recommended=true', '?size=6&sort_id=1']);
   const viewport = page.viewportSize();
   await page.setViewportSize({ width: 320, height: 640 });

@@ -114,6 +114,11 @@ function HomeAside({
   );
   const siteName = site?.web_name || "blog";
   const avatar = safeMediaUrl(site?.avatar);
+  const recommendations = recommendedArticles.map((item) => ({
+    item,
+    href: languageHref(`/article/${item.id}`),
+    cover: safeMediaUrl(item.article_cover),
+  }));
   const avatarName = siteName.trim();
   const initial =
     avatarNameSegmenter?.segment(avatarName).containing(0)?.segment ??
@@ -159,34 +164,24 @@ function HomeAside({
           </button>
         </div>
       </form>
-      {recommendedArticles.length > 0 && (
+      {recommendations.length > 0 && (
         <section className="aside-featured">
           <h2>{t("✧ 推荐位", "✧ Featured")}</h2>
-          {recommendedArticles.slice(0, 2).map((item) => (
-            <a key={item.id} href={languageHref(`/article/${item.id}`)}>
-              {safeMediaUrl(item.article_cover) && (
-                <img
-                  src={safeMediaUrl(item.article_cover) || ""}
-                  alt=""
-                  loading="lazy"
-                />
-              )}
+          {recommendations.slice(0, 2).map(({ item, href, cover }) => (
+            <a key={item.id} href={href}>
+              {cover && <img src={cover} alt="" loading="lazy" />}
               <strong>{item.article_title}</strong>
             </a>
           ))}
         </section>
       )}
-      {recommendedArticles.length > 0 && (
+      {recommendations.length > 0 && (
         <section className="aside-recommended">
           <h2>{t("🔥 推荐文章", "🔥 Recommended articles")}</h2>
-          {recommendedArticles.map((item) => (
-            <a href={languageHref(`/article/${item.id}`)} key={item.id}>
-              {safeMediaUrl(item.article_cover) ? (
-                <img
-                  src={safeMediaUrl(item.article_cover) || ""}
-                  alt=""
-                  loading="lazy"
-                />
+          {recommendations.map(({ item, href, cover }) => (
+            <a href={href} key={item.id}>
+              {cover ? (
+                <img src={cover} alt="" loading="lazy" />
               ) : (
                 <span className="aside-recommend-cover">
                   {t("诗意生活", "A poetic life")}
