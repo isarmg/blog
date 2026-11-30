@@ -1,10 +1,5 @@
-import {
-  isCategories,
-  isHomeSections,
-  type HomeSection,
-  type Category,
-} from "../../api/contracts";
-import { DisplayError, publicErrorMessage, request } from "../../api/client";
+import { isHomeSections, type HomeSection } from "../../api/contracts";
+import { DisplayError, publicErrorMessage } from "../../api/client";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useAdminApplication } from "@xcss/web/admin-shell";
@@ -18,23 +13,20 @@ import {
   Table,
   TextField,
 } from "@xcss/web/admin-ui";
-import { categoryOptions } from "../category-options";
+import { categoryOptions, usePublicCategories } from "../category-options";
 
 type Kind = HomeSection["kind"];
 
 export function HomeSectionsPage() {
   const { client, notify } = useAdminApplication();
   const [rows, setRows] = useState<HomeSection[] | null>(null);
-  const [categories, setCategories] = useState<Category[]>([]);
   const [failure, setFailure] = useState("");
-  const [readFailure, setReadFailure] = useState(""),
-    [categoryFailure, setCategoryFailure] = useState("");
+  const [readFailure, setReadFailure] = useState("");
   const [saving, setSaving] = useState(false);
   const savePending = useRef<AbortController | null>(null);
   const saveButtonId = useId();
   const movedButton = useRef<HTMLButtonElement | null>(null);
-  const [version, setVersion] = useState(0),
-    [categoryVersion, setCategoryVersion] = useState(0);
+  const [version, setVersion] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     setReadFailure("");
@@ -51,21 +43,7 @@ export function HomeSectionsPage() {
       });
     return () => controller.abort();
   }, [client, version]);
-  useEffect(() => {
-    const controller = new AbortController();
-    setCategoryFailure("");
-    void request("/api/v1/categories", isCategories, {
-      signal: controller.signal,
-    })
-      .then((value) => {
-        if (!controller.signal.aborted) setCategories(value);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted)
-          setCategoryFailure(t("分类加载失败", "Unable to load categories"));
-      });
-    return () => controller.abort();
-  }, [categoryVersion]);
+  const { categories, categoryFailure, retryCategories } = usePublicCategories();
   useEffect(
     () => () => {
       savePending.current?.abort();
@@ -174,7 +152,7 @@ export function HomeSectionsPage() {
         </ErrorState>
       )}
       {categoryFailure && (
-        <ErrorState onRetry={() => setCategoryVersion((value) => value + 1)}>
+        <ErrorState onRetry={retryCategories}>
           {categoryFailure}
         </ErrorState>
       )}

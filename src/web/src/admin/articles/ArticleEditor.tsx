@@ -7,8 +7,8 @@ import {
 } from "../../shared/markdown";
 import { imageTypes, uploadMedia, videoTypes } from "../media/upload-media";
 import { articlePasswordError } from "./article-password";
-import { isArticle, isCategories, isEditorLabels, type Category } from "../../api/contracts";
-import { publicErrorMessage, request } from "../../api/client";
+import { isArticle, isEditorLabels } from "../../api/contracts";
+import { publicErrorMessage } from "../../api/client";
 import type { ArticleInput } from "../../api/admin-contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -23,7 +23,7 @@ import {
   TextField,
 } from "@xcss/web/admin-ui";
 import { FilePicker } from "../media/FilePicker";
-import { categoryOptions } from "../category-options";
+import { categoryOptions, usePublicCategories } from "../category-options";
 import { ArticleNewsEditor } from "./ArticleNewsEditor";
 
 const emptyArticle: ArticleInput = {
@@ -43,7 +43,6 @@ export function ArticleEditor({ id }: { id?: number }) {
   const { client, notify } = useAdminApplication();
   const [article, setArticle] = useState<ArticleInput>(emptyArticle);
   const [hasExistingPassword, setHasExistingPassword] = useState(false);
-  const [categories, setCategories] = useState<Category[]>([]);
   const [labels, setLabels] = useState<
     { id: number; sort_id: number; label_name: string }[]
   >([]);
@@ -92,28 +91,12 @@ export function ArticleEditor({ id }: { id?: number }) {
   const [loadFailure, setLoadFailure] = useState(""),
     [loadAttempt, setLoadAttempt] = useState(0);
   const articleReady = loadedId === id;
-  const [categoryFailure, setCategoryFailure] = useState(""),
-    [categoryAttempt, setCategoryAttempt] = useState(0);
   const [labelFailure, setLabelFailure] = useState(""),
     [labelAttempt, setLabelAttempt] = useState(0);
   const creation = useRef<{ key: string; id?: number }>({
     key: crypto.randomUUID(),
   });
-  useEffect(() => {
-    const controller = new AbortController();
-    setCategoryFailure("");
-    void request("/api/v1/categories", isCategories, {
-      signal: controller.signal,
-    })
-      .then((value) => {
-        if (!controller.signal.aborted) setCategories(value);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted)
-          setCategoryFailure(t("分类加载失败", "Unable to load categories"));
-      });
-    return () => controller.abort();
-  }, [categoryAttempt]);
+  const { categories, categoryFailure, retryCategories } = usePublicCategories();
   useEffect(() => {
     const controller = new AbortController();
     setLabelFailure("");
@@ -323,7 +306,7 @@ export function ArticleEditor({ id }: { id?: number }) {
         </div>
       </PageHeader>
       {categoryFailure && (
-        <ErrorState onRetry={() => setCategoryAttempt((value) => value + 1)}>
+        <ErrorState onRetry={retryCategories}>
           {categoryFailure}
         </ErrorState>
       )}
