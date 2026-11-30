@@ -80,26 +80,9 @@ fn validate_maintained_source(repository: &Path, directory: &Path, source: Value
         return Err(InventoryError::Ownership);
     }
     let upstream = &source["upstream"];
-    let mut original = None;
-    for kind in ["receipt", "archive"] {
-        let name = upstream[kind]
-            .as_str()
-            .ok_or(InventoryError::MissingEvidence("original source evidence"))?;
-        relative(Path::new(name))?;
-        let bytes = read(&repository.join(name))?;
-        if upstream[format!("{kind}_sha256")].as_str() != Some(sha(&bytes).as_str()) {
-            return Err(InventoryError::OriginalEvidenceChanged(name.into()));
-        }
-        if kind == "receipt" {
-            original = Some(serde_json::from_slice::<Value>(&bytes).map_err(|source| {
-                InventoryError::Receipt {
-                    path: repository.join(name),
-                    source,
-                }
-            })?);
-        }
-    }
-    let original = original.expect("invariant: original receipt is read before its archive");
+    let original = read_evidence(repository, upstream, "receipt")
+        .and_then(|(path, bytes)| parse_receipt(&path, &bytes))?;
+    drop(read_evidence(repository, upstream, "archive")?);
     if !(original["package"] == upstream["package"]
         && original["version"] == upstream["version"]
         && original["files"]
@@ -114,6 +97,19 @@ fn validate_maintained_source(repository: &Path, directory: &Path, source: Value
         return Err(InventoryError::LicenseChanged);
     }
     Ok(source)
+}
+
+fn read_evidence(repository: &Path, upstream: &Value, kind: &str) -> Result<(PathBuf, Vec<u8>)> {
+    let name = upstream[kind]
+        .as_str()
+        .ok_or(InventoryError::MissingEvidence("original source evidence"))?;
+    relative(Path::new(name))?;
+    let path = repository.join(name);
+    let bytes = read(&path)?;
+    if upstream[format!("{kind}_sha256")].as_str() != Some(sha(&bytes).as_str()) {
+        return Err(InventoryError::OriginalEvidenceChanged(name.into()));
+    }
+    Ok((path, bytes))
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
