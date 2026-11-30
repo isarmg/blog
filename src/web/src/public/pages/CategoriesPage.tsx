@@ -21,23 +21,20 @@ import {
 } from "../browse";
 import { safeHttpUrl } from "../http-url";
 
-function articleExcerpt(
-  value: string | null | undefined,
-  limit = 115,
-): string {
+function articleExcerpt(value: string | null): string {
   if (!value) return "";
-  const plain = value
+  return value
     .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
     .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
     .replace(/<[^>]+>/g, " ")
     .replace(/[#>*_`~|]/g, " ")
     .replace(/\s+/g, " ")
-    .trim();
-  return plain.length > limit ? `${plain.slice(0, limit).trimEnd()}…` : plain;
+    .trim()
+    .replace(/^(.{140}).+$/u, (_, prefix: string) => `${prefix.trimEnd()}…`);
 }
 
 function ArticleListCard({ item }: { item: ArticleSummary }) {
-  const excerpt = articleExcerpt(item.search_snippet || item.excerpt, 140);
+  const excerpt = articleExcerpt(item.search_snippet || item.excerpt);
   return (
     <ArticleCard className="original-list-card" article={item}>
       <ArticleCardCover

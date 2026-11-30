@@ -1894,7 +1894,11 @@ async function correctedPage(browser) {
   const errors = [], reads = [];
   page.on('pageerror', error => errors.push(error.message));
   await mockApi(page, { authenticated: false });
-  const articles = Array.from({ length: 13 }, (_, index) => ({ ...summary, id: index + 1, article_title: `Recovery article ${index + 1}` }));
+  const excerptPrefix = `${'文'.repeat(139)}𠮷`;
+  const articles = Array.from({ length: 13 }, (_, index) => ({
+    ...summary, id: index + 1, article_title: `Recovery article ${index + 1}`,
+    excerpt: index === 12 ? `${excerptPrefix}終` : summary.excerpt,
+  }));
   const literalQuery = 'blog+(news)';
   const highlighted = {
     ...summary, article_title: 'İstanbul Blog+(News)',
@@ -1926,6 +1930,7 @@ async function correctedPage(browser) {
     await expect(page).toHaveURL(`${base}/sort?lang=en&page=2`);
     await expect(page.locator('.original-list-card')).toHaveCount(1);
     await expect(page.locator('.original-list-card')).toContainText('Recovery article 13');
+    await expect(page.locator('.original-list-excerpt')).toHaveText(`${excerptPrefix}…`);
     assert.equal(await page.evaluate(() => history.length), length + 1, 'Correction replaces the bad entry');
     assert.deepEqual(reads, [100000, 2]);
     await page.goBack();
