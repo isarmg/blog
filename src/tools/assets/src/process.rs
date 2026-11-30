@@ -348,47 +348,45 @@ impl Running {
             .stdout
             .take()
             .expect("invariant: child stdout is piped");
-        // These read ends are owned here; their flags do not affect the child's
-        // write ends. Readers must be able to stop even when a daemon keeps a writer.
-        rustix::fs::fcntl_setfl(&stdout, OFlags::NONBLOCK).map_err(|source| {
-            ProcessError::System {
-                operation: "Set command stdout nonblocking",
-                source,
-            }
-        })?;
-        let stdout_sender = sender.clone();
-        let stopping = Arc::clone(&running.stop_readers);
-        running.readers.push(
-            thread::Builder::new()
-                .name("command-stdout".into())
-                .spawn(move || reader(stdout, Stream::Stdout, stdout_sender, stopping))
-                .map_err(|source| ProcessError::Io {
-                    operation: "Start stdout reader",
-                    source,
-                })?,
-        );
+        running.start_reader(stdout, Stream::Stdout, sender.clone())?;
         let stderr = running
             .child
             .stderr
             .take()
             .expect("invariant: child stderr is piped");
-        rustix::fs::fcntl_setfl(&stderr, OFlags::NONBLOCK).map_err(|source| {
+        running.start_reader(stderr, Stream::Stderr, sender)?;
+        Ok(running)
+    }
+
+    fn start_reader(
+        &mut self,
+        pipe: impl Read + AsFd + Send + 'static,
+        stream: Stream,
+        sender: SyncSender<Event>,
+    ) -> Result<()> {
+        let (nonblocking_operation, start_operation) = match stream {
+            Stream::Stdout => ("Set command stdout nonblocking", "Start stdout reader"),
+            Stream::Stderr => ("Set command stderr nonblocking", "Start stderr reader"),
+        };
+        // These read ends are owned here; their flags do not affect the child's
+        // write ends. Readers must be able to stop even when a daemon keeps a writer.
+        rustix::fs::fcntl_setfl(&pipe, OFlags::NONBLOCK).map_err(|source| {
             ProcessError::System {
-                operation: "Set command stderr nonblocking",
+                operation: nonblocking_operation,
                 source,
             }
         })?;
-        let stopping = Arc::clone(&running.stop_readers);
-        running.readers.push(
+        let stopping = Arc::clone(&self.stop_readers);
+        self.readers.push(
             thread::Builder::new()
-                .name("command-stderr".into())
-                .spawn(move || reader(stderr, Stream::Stderr, sender, stopping))
+                .name(format!("command-{}", stream.name()))
+                .spawn(move || reader(pipe, stream, sender, stopping))
                 .map_err(|source| ProcessError::Io {
-                    operation: "Start stderr reader",
+                    operation: start_operation,
                     source,
                 })?,
         );
-        Ok(running)
+        Ok(())
     }
 
     fn stop(&mut self) -> Result<()> {
