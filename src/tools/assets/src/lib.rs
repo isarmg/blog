@@ -11,7 +11,7 @@ mod source_inputs;
 type Result<T> = std::result::Result<T, BuildError>;
 use serde_json::json;
 use std::{
-    env, fs,
+    env, fs, io,
     path::{Path, PathBuf},
     process::Command,
 };
@@ -71,6 +71,18 @@ pub struct Options {
     pub dist: Option<PathBuf>,
 }
 
+/// Probe a path and its parents without following the final component.
+fn first_existing_ancestor(path: &Path) -> std::result::Result<&Path, (&Path, io::Error)> {
+    for ancestor in path.ancestors() {
+        match fs::symlink_metadata(ancestor) {
+            Ok(_) => return Ok(ancestor),
+            Err(source) if source.kind() == io::ErrorKind::NotFound => {}
+            Err(source) => return Err((ancestor, source)),
+        }
+    }
+    unreachable!("invariant: an absolute path has an existing filesystem root");
+}
+
 /// A stable product lock covers compilation and publication.
 /// Its file is never renamed, removed or repaired by a competing producer.
 pub(crate) struct BuildLock {
@@ -88,23 +100,11 @@ impl BuildLock {
                 source,
             })?;
         let directory = root.join("target/.blog-assets");
-        let mut ancestor = directory.as_path();
-        loop {
-            match fs::symlink_metadata(ancestor) {
-                Ok(_) => break,
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                    ancestor = ancestor
-                        .parent()
-                        .expect("invariant: an absolute path has an existing filesystem root");
-                }
-                Err(source) => {
-                    return Err(LockError::Inspect {
-                        path: ancestor.to_path_buf(),
-                        source,
-                    });
-                }
-            }
-        }
+        let ancestor =
+            first_existing_ancestor(&directory).map_err(|(path, source)| LockError::Inspect {
+                path: path.to_owned(),
+                source,
+            })?;
         inventory::physical(ancestor)?;
         fs::create_dir_all(&directory).map_err(|source| LockError::CreateDirectory {
             path: directory.clone(),

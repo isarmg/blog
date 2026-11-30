@@ -153,23 +153,12 @@ pub(super) fn publish_bytes(destination: &Path, bytes: &[u8]) -> Result<()> {
 }
 
 fn create_export_directory(directory: &Path) -> Result<()> {
-    let mut ancestor = directory;
-    loop {
-        match fs::symlink_metadata(ancestor) {
-            Ok(_) => break,
-            Err(source) if source.kind() == io::ErrorKind::NotFound => {
-                ancestor = ancestor
-                    .parent()
-                    .expect("invariant: absolute export path has a filesystem root");
-            }
-            Err(source) => {
-                return Err(NativeBuildError::InspectDestination {
-                    path: ancestor.to_owned(),
-                    source,
-                });
-            }
+    let ancestor = crate::first_existing_ancestor(directory).map_err(|(path, source)| {
+        NativeBuildError::InspectDestination {
+            path: path.to_owned(),
+            source,
         }
-    }
+    })?;
     crate::inventory::physical(ancestor)?;
     fs::create_dir_all(directory).map_err(|source| NativeBuildError::CreateExportDirectory {
         path: directory.to_owned(),

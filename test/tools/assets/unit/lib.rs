@@ -277,6 +277,28 @@ fn unsafe_lock_files_are_rejected_without_repair_or_mutation() -> Result<()> {
 }
 
 #[test]
+fn build_lock_rejects_symlinked_and_non_directory_ancestors() -> Result<()> {
+    let repository = tempfile::tempdir()?;
+    let external = tempfile::tempdir()?;
+    let target = repository.path().join("target");
+    std::os::unix::fs::symlink(external.path(), &target)?;
+    assert!(matches!(
+        BuildLock::acquire(repository.path()),
+        Err(LockError::Source(inventory::InventoryError::InspectPath { path, .. })) if path == target
+    ));
+    assert!(!external.path().join(".blog-assets").exists());
+
+    fs::remove_file(&target)?;
+    fs::write(&target, b"not a directory")?;
+    assert!(matches!(
+        BuildLock::acquire(repository.path()),
+        Err(LockError::Inspect { path, source })
+            if path == target.join(".blog-assets") && source.kind() == std::io::ErrorKind::NotADirectory
+    ));
+    Ok(())
+}
+
+#[test]
 fn library_failures_keep_the_public_thread_safe_error_contract() {
     fn error_type<T: std::error::Error + Send + Sync + 'static>() {}
     error_type::<BuildError>();

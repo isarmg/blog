@@ -37,3 +37,39 @@ fn native_receipt_directory_is_private_independently_of_umask() {
         0o700
     );
 }
+
+#[test]
+fn native_metadata_export_requires_physical_ancestors() -> Result<()> {
+    let fixture = tempfile::tempdir()?;
+    let root = fixture.path();
+    let receipt_dir = root.join("receipt");
+    fs::create_dir_all(receipt_dir.join("nested"))?;
+    fs::write(receipt_dir.join("nested/data.json"), b"metadata")?;
+
+    let export = root.join("new/export");
+    export_metadata(&receipt_dir, &export)?;
+    assert_eq!(fs::read(export.join("nested/data.json"))?, b"metadata");
+
+    let blocked = root.join("blocked");
+    fs::write(&blocked, b"not a directory")?;
+    let output = blocked.join("export");
+    assert!(matches!(
+        export_metadata(&receipt_dir, &output),
+        Err(NativeBuildError::InspectDestination { path, source })
+            if path == output && source.kind() == io::ErrorKind::NotADirectory
+    ));
+
+    let redirected = root.join("redirected");
+    let external = root.join("external");
+    fs::create_dir(&redirected)?;
+    fs::create_dir(&external)?;
+    let symlink = redirected.join("nested");
+    std::os::unix::fs::symlink(&external, &symlink)?;
+    assert!(matches!(
+        export_metadata(&receipt_dir, &redirected),
+        Err(NativeBuildError::Inventory(crate::inventory::InventoryError::InspectPath { path, .. }))
+            if path == symlink
+    ));
+    assert!(!external.join("data.json").exists());
+    Ok(())
+}
