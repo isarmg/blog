@@ -14,20 +14,30 @@ import {
 } from "../browse";
 import { safeHttpUrl } from "../http-url";
 
-type ToolboxTab = "friends" | "music" | "favorites";
+const toolboxTabs = [
+  {
+    id: "favorites", kind: "favorites",
+    title: () => t("收藏夹", "Favorites"),
+    description: () => t("将本网站添加到您的收藏夹吧", "Add this site to your favorites"),
+  },
+  {
+    id: "music", kind: "funny",
+    title: () => t("音乐", "Music"),
+    description: () => t("一曲肝肠断，天涯何处觅知音", "Music brings kindred spirits together"),
+  },
+  {
+    id: "friends", kind: "friendUrl",
+    title: () => t("友人帐", "Friends"),
+    description: () => t("看看朋友们的网站", "Explore our friends’ websites"),
+  },
+] as const;
 
 export function ToolboxPage() {
   const { params, navigate } = useBrowseParams();
   const tabParam = params.get("tab");
-  const tab = tabParam === "friends" || tabParam === "music" ? tabParam : "favorites";
+  const { id: tab, kind } = toolboxTabs.find(({ id }) => id === tabParam) ?? toolboxTabs[0];
   const page = browsePage(params);
   const setPage = (value: number) => navigate({ page: pageParam(value) });
-  const kind =
-    tab === "favorites"
-      ? "favorites"
-      : tab === "friends"
-        ? "friendUrl"
-        : "funny";
   const data = useBrowseData(
     `/api/v1/links/page?kind=${kind}&page=${page}&size=24`,
     isLinkPage,
@@ -39,9 +49,6 @@ export function ToolboxPage() {
   const hasPages = page > 1 || Boolean(result && result.total > result.size);
   const site = useSiteInfo();
   useCorrectedPage(result, page, navigate);
-  function selectTab(next: ToolboxTab) {
-    if (next !== tab) navigate({ tab: next, page: null });
-  }
   const inspiration = t("♥️青出于蓝", "♥️ Inspiration");
   const friendLinks = t("🥇友情链接", "🥇 Friend links");
   const groups: Record<string, Link[]> = Object.create(null);
@@ -65,42 +72,22 @@ export function ToolboxPage() {
             <small>{t("记录", "Articles")}</small>
             <h1>{t("百宝箱", "Toolbox")}</h1>
             <div className="favorite-feature-links">
-              <button
-                className={tab === "favorites" ? "active" : ""}
-                aria-pressed={tab === "favorites"}
-                onClick={() => selectTab("favorites")}
-              >
-                <strong>{t("收藏夹", "Favorites")}</strong>
-                <span>
-                  {t(
-                    "将本网站添加到您的收藏夹吧",
-                    "Add this site to your favorites",
-                  )}
-                </span>
-              </button>
-              <button
-                className={tab === "music" ? "active" : ""}
-                aria-pressed={tab === "music"}
-                onClick={() => selectTab("music")}
-              >
-                <strong>{t("音乐", "Music")}</strong>
-                <span>
-                  {t(
-                    "一曲肝肠断，天涯何处觅知音",
-                    "Music brings kindred spirits together",
-                  )}
-                </span>
-              </button>
-              <button
-                className={tab === "friends" ? "active" : ""}
-                aria-pressed={tab === "friends"}
-                onClick={() => selectTab("friends")}
-              >
-                <strong>{t("友人帐", "Friends")}</strong>
-                <span>
-                  {t("看看朋友们的网站", "Explore our friends’ websites")}
-                </span>
-              </button>
+              {toolboxTabs.map(({ id, title, description }) => {
+                const active = tab === id;
+                return (
+                  <button
+                    key={id}
+                    className={active ? "active" : ""}
+                    aria-pressed={active}
+                    onClick={() => {
+                      if (!active) navigate({ tab: id, page: null });
+                    }}
+                  >
+                    <strong>{title()}</strong>
+                    <span>{description()}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </section>

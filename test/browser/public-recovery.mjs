@@ -1309,6 +1309,9 @@ async function toolboxGroups(browser) {
     const toolbox = `${base}/favorite?lang=en&source=sidebar`;
     const fragment = '#retained-fragment';
     await page.goto(toolbox + fragment);
+    const activeTab = page.locator('.favorite-feature-links').getByRole('button', { pressed: true });
+    await expect(page.locator('.favorite-feature-links button > strong')).toHaveText(['Favorites', 'Music', 'Friends']);
+    await expect(activeTab).toHaveAccessibleName(/^Favorites\b/);
     const groups = page.locator('.favorite-link-group h2');
     const favorites = ['2', '10', 'constructor', '__proto__', 'My favorites', longGroup];
     await expect(groups).toHaveText(favorites);
@@ -1325,6 +1328,7 @@ async function toolboxGroups(browser) {
 
     await page.getByRole('button', { name: /^Friends\b/ }).click();
     await expect(page).toHaveURL(`${toolbox}&tab=friends${fragment}`);
+    await expect(activeTab).toHaveAccessibleName(/^Friends\b/);
     await expect(groups).toHaveText(['♥️ Inspiration', '🥇 Friend links', '2', '10', 'constructor', '__proto__', longGroup]);
     await expect(page.locator('.friend-site-info')).toContainText(longTitle);
     await expect(page.locator('.favorite-link-card')).toHaveCount(24);
@@ -1339,6 +1343,7 @@ async function toolboxGroups(browser) {
     await expect(page.getByText('friendUrl 1', { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: /^Music\b/ }).click();
+    await expect(activeTab).toHaveAccessibleName(/^Music\b/);
     const nextTrack = page.getByRole('button', { name: 'funny 2 constructor', exact: true });
     await expect(nextTrack).toBeVisible();
     await expect(page.locator('.music-layout h2').first()).toHaveText(longTitle);
@@ -1384,6 +1389,13 @@ async function toolboxGroups(browser) {
     await expect(page).toHaveURL(`${toolbox}&tab=friends&page=2${fragment}`);
     await expect(page.getByText('friendUrl 25', { exact: true })).toBeVisible();
     assert.deepEqual(reads, [['friendUrl', 100_000], ['friendUrl', 2]]);
+
+    const fallback = `${toolbox}&tab=unknown${fragment}`;
+    await page.goto(fallback);
+    await expect(groups).toHaveText(favorites);
+    await expect(activeTab).toHaveAccessibleName(/^Favorites\b/);
+    await activeTab.press('Enter');
+    await expect(page).toHaveURL(fallback);
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 }
