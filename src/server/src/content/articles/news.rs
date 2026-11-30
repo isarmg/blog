@@ -42,10 +42,12 @@ pub(super) async fn admin_article_news(
     Query(query): Query<PageQuery>,
 ) -> ApiResult<PageResult<ArticleNews>> {
     let pagination = query.admin_bounds();
-    let mut transaction = state.pool.begin().await?;
-    article_author(&mut transaction, id).await?;
-    let count =
-        sqlx::query_scalar("SELECT COUNT(*) FROM wei_yan WHERE type='news' AND source=?").bind(id);
+    let transaction = state.pool.begin().await?;
+    let count = sqlx::query_scalar(
+        "SELECT (SELECT COUNT(*) FROM wei_yan WHERE type='news' AND source=article.id)
+         FROM article WHERE id=? AND deleted=0",
+    )
+    .bind(id);
     let rows = sqlx::query_as(
         "SELECT id,content,create_time FROM wei_yan WHERE type='news' AND source=?
          ORDER BY create_time DESC,id DESC LIMIT ? OFFSET ?",

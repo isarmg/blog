@@ -1079,6 +1079,52 @@ async fn news_pagination_reaches_history_beyond_public_limit_and_scopes_updates(
 }
 
 #[tokio::test]
+async fn admin_news_distinguishes_empty_history_from_an_unavailable_article() {
+    let (_directory, app, pool) = setup().await;
+    let session = login(&app).await;
+    sqlx::raw_sql(
+        "INSERT INTO article(id,user_id,sort_id,label_id,article_title,article_content,view_status,password,deleted) VALUES
+         (1,1,1,1,'Empty','Body',1,NULL,0),(2,1,1,1,'Protected','Body',0,'fixture',0),
+         (3,1,1,1,'Deleted','Body',1,NULL,1);
+         INSERT INTO wei_yan(id,content,type,source,is_public,create_time) VALUES
+         (1,'Private update','news',2,0,'2026-10-12 00:00:00'),
+         (2,'Deleted article update','news',3,1,'2026-10-12 00:00:00'),
+         (3,'Orphan update','news',4,1,'2026-10-12 00:00:00');",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    for (id, expected) in [
+        (1, Some(json!({"items":[],"total":0,"page":1,"size":20}))),
+        (
+            2,
+            Some(json!({
+                "items":[{"id":1,"content":"Private update","create_time":"2026-10-12 00:00:00"}],
+                "total":1,"page":1,"size":20,
+            })),
+        ),
+        (3, None),
+        (4, None),
+    ] {
+        let response = admin(
+            &app,
+            &session,
+            "GET",
+            &format!("/api/v1/content/articles/{id}/news"),
+            Value::Null,
+        )
+        .await;
+        if let Some(expected) = expected {
+            assert_eq!(response.status(), StatusCode::OK, "article {id}");
+            assert_eq!(body_json(response).await, expected);
+        } else {
+            assert_eq!(response.status(), StatusCode::NOT_FOUND, "article {id}");
+            assert_eq!(body_json(response).await["code"], "not_found");
+        }
+    }
+}
+
+#[tokio::test]
 async fn letter_reads_do_not_create_and_private_public_flow_is_isolated() {
     let (_directory, app, pool) = setup().await;
     let session = login(&app).await;

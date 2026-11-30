@@ -1,5 +1,5 @@
 //! Use a single SQLite snapshot for page counts and rows.
-use crate::AppError;
+use crate::{AppError, absent};
 use serde::{Deserialize, Serialize};
 use sqlx::{
     FromRow, Sqlite, SqliteTransaction,
@@ -42,6 +42,7 @@ pub(super) struct PageBounds {
 
 impl PageBounds {
     // Count matches the unpaginated rows in the caller’s snapshot.
+    // A parent-scoped count omits its row if the parent is unavailable.
     // The row query takes LIMIT and OFFSET last.
     pub(super) async fn fetch<T>(
         self,
@@ -52,7 +53,10 @@ impl PageBounds {
     where
         T: for<'row> FromRow<'row, SqliteRow> + Send + Unpin,
     {
-        let total = count.fetch_one(&mut *transaction).await?;
+        let total = count
+            .fetch_optional(&mut *transaction)
+            .await?
+            .ok_or_else(absent)?;
         let offset = (self.page - 1) * self.size;
         let items = if offset < total {
             rows.bind(self.size)
