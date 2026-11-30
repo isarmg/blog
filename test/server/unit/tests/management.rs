@@ -414,8 +414,6 @@ async fn link_kinds_are_parsed_at_request_boundaries_before_database_writes() {
     let all = admin(&app, &session, "GET", "/api/v1/content/links", Value::Null).await;
     assert_eq!(all.status(), StatusCode::OK);
     assert_eq!(body_json(all).await["total"], 4);
-    let classes = public(&app, "/api/v1/links/classes").await;
-    assert_eq!(classes, json!([{"classify":photo_class,"count":1}]));
     let filter_path = |classify: &str| {
         let query = url::form_urlencoded::Serializer::new(String::new())
             .append_pair("kind", "lovePhoto")
@@ -460,6 +458,20 @@ async fn link_kinds_are_parsed_at_request_boundaries_before_database_writes() {
             .unwrap();
     assert_eq!(rows.len(), 4);
     assert_eq!(rows[0], ("favorites".into(), "favorites".into()));
+    sqlx::query(
+        "INSERT INTO resource_path(classify,type,status) VALUES
+         (NULL,'lovePhoto',1),('','lovePhoto',1),('旅行','lovePhoto',1),(' ','lovePhoto',1),
+         (?,'lovePhoto',1),('Hidden','lovePhoto',0),('Other kind','funny',1)",
+    )
+    .bind(&photo_class)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let classes = public(&app, "/api/v1/links/classes").await;
+    assert_eq!(
+        classes,
+        json!([{"classify":photo_class,"count":2},{"classify":" ","count":1},{"classify":"旅行","count":1}]),
+    );
 }
 
 #[tokio::test]

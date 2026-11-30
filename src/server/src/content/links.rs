@@ -91,7 +91,7 @@ pub(super) async fn link_classes(
     Query(query): Query<LinkQuery>,
 ) -> ApiResult<Vec<LinkClass>> {
     let kind = query.kind.unwrap_or(LinkKind::LovePhoto);
-    Ok(Json(sqlx::query_as::<_,LinkClass>("SELECT classify,COUNT(*) AS count FROM resource_path WHERE type=? AND status=1 AND classify IS NOT NULL AND classify<>'' GROUP BY classify ORDER BY MAX(id) DESC")
+    Ok(Json(sqlx::query_as::<_,LinkClass>("SELECT classify,COUNT(*) AS count FROM resource_path WHERE type=? AND status=1 AND classify<>'' GROUP BY classify ORDER BY MAX(id) DESC")
         .bind(kind.as_str()).fetch_all(&state.pool).await?))
 }
 
