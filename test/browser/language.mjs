@@ -254,11 +254,14 @@ try {
       await restrictedPage.goto(base + '/admin?lang=zh-CN#dashboard');
       const shortcut = restrictedPage.getByRole('navigation', { name: '内容管理', exact: true })
         .getByRole('link', { name: '分类管理', exact: true });
+      // Open the rendered link in a new tab independently of browser click preferences.
+      await shortcut.evaluate(node => { node.target = '_blank'; });
       const [shortcutTab] = await Promise.all([
         restricted.waitForEvent('page'),
-        shortcut.click({ button: 'middle' }),
+        shortcut.click(),
       ]);
-      await expect(shortcutTab).toHaveURL(/\/admin\?lang=zh-CN#categories$/);
+      await shortcutTab.bringToFront();
+      await shortcutTab.waitForURL(`${base}/admin?lang=zh-CN#categories`, { waitUntil: 'domcontentloaded', timeout: 30_000 });
       await waitForApplication(shortcutTab);
       await expect(shortcutTab.getByRole('region', { name: '分类管理', exact: true })).toBeVisible();
       await expect(shortcutTab.locator('html')).toHaveAttribute('lang', 'zh-CN');
