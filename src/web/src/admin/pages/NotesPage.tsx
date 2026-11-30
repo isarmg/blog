@@ -15,6 +15,7 @@ import {
   Table,
 } from "@xcss/web/admin-ui";
 import { FilePicker } from "../media/FilePicker";
+import { ModerationPhoto } from "../media/ModerationPhoto";
 import { ImageLightbox, safeImageUrl } from "../../shared/MediaPreview";
 import { imageMimeTypes, imageTypes, requestMediaUpload } from "../media/upload-media";
 import { AdminPager, useAdminPage } from "../pagination";
@@ -429,18 +430,11 @@ export function NotesPage() {
                 </td>
                 <td className="comment-cell">{item.content}</td>
                 <td>
-                  {safeImageUrl(item.image_path) && (
-                    <button
-                      type="button"
-                      className="moderation-photo"
-                      onClick={() => setLightbox(safeImageUrl(item.image_path))}
-                    >
-                      <img
-                        src={safeImageUrl(item.image_path)!}
-                        alt={t("查看随笔图片", "View note image")}
-                      />
-                    </button>
-                  )}
+                  <ModerationPhoto
+                    src={item.image_path}
+                    label={t("查看随笔图片", "View note image")}
+                    onOpen={setLightbox}
+                  />
                 </td>
                 <td>
                   {item.is_public ? t("公开", "Public") : t("私密", "Private")}

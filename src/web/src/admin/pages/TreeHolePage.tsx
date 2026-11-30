@@ -11,7 +11,8 @@ import {
   PageHeader,
   Table,
 } from "@xcss/web/admin-ui";
-import { ImageLightbox, safeImageUrl } from "../../shared/MediaPreview";
+import { ImageLightbox } from "../../shared/MediaPreview";
+import { ModerationPhoto } from "../media/ModerationPhoto";
 import { AdminPager, useAdminPage } from "../pagination";
 
 export function TreeHolePage() {
@@ -79,18 +80,11 @@ export function TreeHolePage() {
                 </td>
                 <td className="comment-cell">{item.message || t("图片留言", "Image message")}</td>
                 <td>
-                  {safeImageUrl(item.image_path) && (
-                    <button
-                      type="button"
-                      className="moderation-photo"
-                      onClick={() => setLightbox(safeImageUrl(item.image_path))}
-                    >
-                      <img
-                        src={safeImageUrl(item.image_path) || ""}
-                        alt={t("查看留言图片", "View message image")}
-                      />
-                    </button>
-                  )}
+                  <ModerationPhoto
+                    src={item.image_path}
+                    label={t("查看留言图片", "View message image")}
+                    onOpen={setLightbox}
+                  />
                 </td>
                 <td>{formatUtcTime(item.create_time) || "—"}</td>
                 <td>
