@@ -28,7 +28,10 @@ spec.loader.exec_module(stager)
 class Staging(unittest.TestCase):
     def test_release_source_archive_compares_exact_git_blob_bytes(self):
         script = (ROOT / 'src/operations/package-linux-x86_64.sh').read_text()
-        verifier = script.split("<<'SOURCE'\n", 1)[1].split('\nSOURCE\n', 1)[0]
+        archive_start = script.index('git -C "$original_source" archive ')
+        archive_end = script.index('\nSOURCE\n', archive_start) + len('\nSOURCE\n')
+        pipeline = script[archive_start:archive_end]
+        verifier = pipeline.split("<<'SOURCE'\n", 1)[1].split('\nSOURCE\n', 1)[0]
         with tempfile.TemporaryDirectory() as temporary:
             work = Path(temporary)
             repository = work / 'repository'
@@ -50,10 +53,13 @@ class Staging(unittest.TestCase):
             git('archive', '--output', archive, 'HEAD')
 
             def extract(destination):
-                return subprocess.run(
-                    [sys.executable, '-I', '-B', '-', repository, 'HEAD', archive, destination],
-                    input=verifier, text=True, capture_output=True, check=False, timeout=10,
-                )
+                with archive.open('rb') as stream:
+                    descriptor = stream.fileno()
+                    return subprocess.run(
+                        [sys.executable, '-I', '-B', '-', repository, 'HEAD', str(descriptor), destination],
+                        input=verifier, pass_fds=(descriptor,), text=True, capture_output=True,
+                        check=False, timeout=10,
+                    )
 
             destination = work / 'verified'
             result = extract(destination)
@@ -61,6 +67,30 @@ class Staging(unittest.TestCase):
             self.assertEqual((destination / 'empty').read_bytes(), b'')
             self.assertEqual((destination / 'runner').read_bytes(), payload)
             self.assertEqual((destination / 'runner').stat().st_mode & 0o777, 0o755)
+
+            for name, git_override, status in (
+                ('pipe', '', 0),
+                ('failed-producer', 'git() { command git "$@"; return 17; }\n', 17),
+            ):
+                with self.subTest(name=name):
+                    destination = work / name
+                    (destination / 'source').mkdir(parents=True)
+                    run = (script[:script.index('source_root=')]
+                           + 'original_source=$1\nwork=$2\nsource_revision=HEAD\n'
+                           + git_override + pipeline + 'printf "continued\\n"\n')
+                    result = subprocess.run(['bash', '-c', run, 'fixture', repository, destination],
+                                            text=True, capture_output=True, check=False, timeout=10)
+                    self.assertEqual(result.returncode, status, result.stderr)
+                    self.assertEqual(result.stdout, '' if status else 'continued\n')
+                    self.assertEqual((destination / 'source/runner').read_bytes(), payload)
+
+            with tarfile.open(archive, 'r:') as source:
+                cutoff = source.getmember('runner').offset_data + len(payload) - 1
+            archive.write_bytes(archive.read_bytes()[:cutoff])
+            result = extract(work / 'truncated')
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse((work / 'truncated/runner').exists())
+
             runner.write_bytes(payload.replace(b'data', b'edit'))
             with tarfile.open(archive, 'w') as tampered:
                 tampered.add(repository / 'empty', 'empty')

@@ -27,14 +27,14 @@ trap 'rm -rf -- "$work"' EXIT
 # working tree that supplies the source-bound identity or packaging inputs.
 original_source="$source_root"
 mkdir -m 0700 "$work/source"
-git -C "$original_source" archive --format=tar --output="$work/source.tar" "$source_revision"
-python3 - "$original_source" "$source_revision" "$work/source.tar" "$work/source" <<'SOURCE'
+git -C "$original_source" archive --format=tar "$source_revision" |
+  python3 - "$original_source" "$source_revision" 3 "$work/source" 3<&0 <<'SOURCE'
 from pathlib import Path, PurePosixPath
 import subprocess
 import sys
 import tarfile
 
-repository, revision, archive, destination = sys.argv[1:]
+repository, revision, archive_fd, destination = sys.argv[1:]
 git = ['git', '-C', repository]
 raw = subprocess.check_output([*git, 'ls-tree', '-rz', '--full-tree', revision])
 expected = {}
@@ -48,10 +48,11 @@ for record in raw.split(b'\0'):
     expected[name.decode('utf-8')] = (mode, object_id)
 seen = set()
 with (
-    tarfile.open(archive, 'r:') as source,
+    open(int(archive_fd), 'rb') as stream,
+    tarfile.open(fileobj=stream, mode='r|') as source,
     subprocess.Popen([*git, 'cat-file', '--batch'], stdin=subprocess.PIPE, stdout=subprocess.PIPE) as objects,
 ):
-    for item in source.getmembers():
+    for item in source:
         relative = PurePosixPath(item.name)
         if relative.is_absolute() or '..' in relative.parts:
             raise SystemExit('Unsafe source archive path')
@@ -75,6 +76,9 @@ with (
         target.write_bytes(content)
         target.chmod(0o755 if mode == b'100755' else 0o644)
         seen.add(item.name)
+    # Tar parsing can stop at the end marker before Git has written all padding.
+    while stream.read(64 * 1024):
+        pass
     objects.stdin.close()
     if objects.wait() != 0:
         raise SystemExit('Could not read source commit objects')
