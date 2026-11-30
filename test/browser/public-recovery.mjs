@@ -1220,7 +1220,7 @@ async function loveTimerLayout(browser) {
   await page.clock.setFixedTime(new Date('2026-10-08T21:43:57Z'));
   await mockApi(page, { authenticated: false });
   await page.route('**/api/v1/family', route => route.fulfill({ json: [{
-    id: 1, man_name: 'Lin', woman_name: 'Yu', timing: '2014-05-10T00:00:00Z',
+    id: 1, man_name: 'Lin', woman_name: 'Yu', timing: '2014-05-31T00:00:00Z',
     bg_cover: null, man_cover: null, woman_cover: null, family_info: null,
     countdown_title: countdownTitle, countdown_time: '2026-12-31T00:00:00Z',
   }] }));
@@ -1230,6 +1230,9 @@ async function loveTimerLayout(browser) {
     const clock = timer.locator('.love-clock');
     const countdown = timer.locator('.love-countdown');
     await expect(clock.locator('[data-unit]')).toHaveCount(6);
+    await expect(clock.locator('[data-unit=months]')).toHaveText('4months');
+    await expect(clock.locator('[data-unit=days]')).toHaveText('8days');
+    await expect(clock.locator('[data-unit=hours]')).toHaveText('21hours');
     await expect(clock.locator('[data-unit=minutes]')).toHaveText('43minutes');
     await expect(clock.locator('[data-unit=seconds]')).toHaveText('57seconds');
     await expect(countdown.locator('span')).toHaveText(`${countdownTitle}：`);
@@ -1253,7 +1256,12 @@ async function loveTimerLayout(browser) {
     }
     await page.clock.setFixedTime(new Date('2026-10-09T21:43:58Z'));
     await expect(clock.locator('[data-unit=seconds]')).toHaveText('58seconds');
+    await expect(clock.locator('[data-unit=days]')).toHaveText('9days');
     await expect(countdown.locator('strong')).toHaveText('83 days to go');
+    await page.clock.setFixedTime(new Date('2026-10-31T00:00:00Z'));
+    await expect(clock.locator('[data-unit=months]')).toHaveText('5months');
+    await expect(clock.locator('[data-unit=days]')).toHaveText('0days');
+    await expect(clock.locator('[data-unit=hours]')).toHaveText('0hours');
   } finally { await page.close(); }
 }
 

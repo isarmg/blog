@@ -25,22 +25,15 @@ export function timeTogether(since: number, now: number) {
     (end.getUTCFullYear() - start.getUTCFullYear()) * 12 +
     end.getUTCMonth() -
     start.getUTCMonth();
-  if (anniversary(months).getTime() > now) months--;
-  let cursor = anniversary(months),
-    days = 0;
-  for (;;) {
-    const next = new Date(cursor);
-    next.setUTCDate(next.getUTCDate() + 1);
-    if (next.getTime() > now) break;
-    cursor = next;
-    days++;
-  }
-  const seconds = Math.floor((now - cursor.getTime()) / 1000);
+  let anchor = anniversary(months).getTime();
+  if (anchor > now) anchor = anniversary(--months).getTime();
+  // After the calendar anniversary, a UTC day is exactly 86,400 seconds.
+  const seconds = Math.floor((now - anchor) / 1000);
   return {
     years: Math.floor(months / 12),
     months: months % 12,
-    days,
-    hours: Math.floor(seconds / 3600),
+    days: Math.floor(seconds / 86400),
+    hours: Math.floor(seconds / 3600) % 24,
     minutes: Math.floor(seconds / 60) % 60,
     seconds: seconds % 60,
   };
