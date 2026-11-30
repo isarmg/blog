@@ -21,6 +21,14 @@ import { isTextLengthValid } from "../text-length";
 
 type UpdateCreation = CreationRequest & Readonly<{ content: string; date: string }>;
 
+function editableUpdate({ id, content, create_time }: NewsEntry) {
+  const timestamp = parseUtcDate(create_time);
+  const date = Number.isFinite(timestamp)
+    ? new Date(timestamp).toISOString().slice(0, 19)
+    : "";
+  return { id, content, date };
+}
+
 export function ArticleNewsEditor({ id }: { id: number }) {
   const { client, notify } = useAdminApplication();
   const path = `/api/v1/content/articles/${id}/news`;
@@ -32,7 +40,7 @@ export function ArticleNewsEditor({ id }: { id: number }) {
   );
   const [content, setContent] = useState(""),
     [date, setDate] = useState(""),
-    [editing, setEditing] = useState<NewsEntry | null>(null),
+    [editing, setEditing] = useState<ReturnType<typeof editableUpdate> | null>(null),
     [failure, setFailure] = useState("");
   const [saving, setSaving] = useState(false);
   const [pendingCreation, setPendingCreation] = useState<UpdateCreation | null>(null);
@@ -40,15 +48,9 @@ export function ArticleNewsEditor({ id }: { id: number }) {
   const editorHeading = useRef<HTMLHeadingElement>(null);
   const savePending = useRef<AbortController | null>(null);
   const ready = data !== null;
-  function fieldDate(value: string | null) {
-    const timestamp = parseUtcDate(value);
-    return Number.isFinite(timestamp)
-      ? new Date(timestamp).toISOString().slice(0, 19)
-      : "";
-  }
   const dirty =
     content !== (editing?.content ?? "") ||
-    date !== (editing ? fieldDate(editing.create_time) : "");
+    date !== (editing?.date ?? "");
   function reset() {
     setContent("");
     setDate("");
@@ -77,9 +79,10 @@ export function ArticleNewsEditor({ id }: { id: number }) {
         ))
     )
       return;
-    setEditing(item);
-    setContent(item.content);
-    setDate(fieldDate(item.create_time));
+    const original = editableUpdate(item);
+    setEditing(original);
+    setContent(original.content);
+    setDate(original.date);
     setFailure("");
     editorForm.current?.focus({ preventScroll: true });
     editorHeading.current?.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
@@ -122,7 +125,7 @@ export function ArticleNewsEditor({ id }: { id: number }) {
       if (controller.signal.aborted || savePending.current !== controller)
         return;
       setPendingCreation(null);
-      if (retry && (content !== retry.content || date !== retry.date)) setEditing(saved);
+      if (retry && (content !== retry.content || date !== retry.date)) setEditing(editableUpdate(saved));
       else reset();
       setCurrentPage(1);
       notify(
