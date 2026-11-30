@@ -273,12 +273,7 @@ html:has(.original-public dialog[data-preserve-scrollbar]:modal) { scrollbar-gut
 .original-public .article-table-scroll { overflow-x: auto; overflow-wrap: normal; }
 .original-public :is(.article-table-scroll, .article-code-panel > pre):focus-visible { outline: 3px solid var(--public-accent); outline-offset: 4px; }
 .original-public .reading-card a { color: var(--public-accent); }
-.original-public .article-end-info { color: var(--public-muted); overflow-wrap: anywhere; }
-.original-public .article-end-info :is(a, button) { color: var(--public-accent); }
-.original-public .article-end-info :is(a, blockquote) { background: var(--public-soft); }
 .original-public .article-end-info blockquote { --xcss-server-corner-extent: var(--xcss-server-corner-panel, 42px); }
-.original-public .article-news { background: var(--public-soft); border-color: var(--public-border); overflow-wrap: anywhere; }
-.original-public .article-news :is(h2, time) { color: var(--public-accent); }
 .original-public :is(.article-copyright-dialog, .push-dialog) {
   position: fixed;
   inset: 0;
