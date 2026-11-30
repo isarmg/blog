@@ -278,6 +278,12 @@ html:has(.original-public dialog[data-preserve-scrollbar]:modal) { scrollbar-gut
 .original-public .article-news { background: var(--public-soft); border-color: var(--public-border); overflow-wrap: anywhere; }
 .original-public .article-news :is(h2, time) { color: var(--public-accent); }
 .original-public :is(.article-copyright-dialog, .push-dialog) {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  overflow: auto;
+  border: 0;
   box-sizing: border-box;
   padding: clamp(24px, 4vw, 35px);
   background: var(--public-surface);
