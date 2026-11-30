@@ -58,11 +58,17 @@ impl TryFrom<String> for ShortContent {
     type Error = ShortContentError;
 
     fn try_from(raw: String) -> Result<Self, Self::Error> {
+        const MAX_CHARACTERS: usize = 1024;
         let content = raw.trim();
-        if content.is_empty() || content.chars().count() > 1024 {
+        let bytes = content.len();
+        // A Unicode scalar takes one to four UTF-8 bytes.
+        if bytes == 0
+            || bytes > MAX_CHARACTERS * char::MAX.len_utf8()
+            || (bytes > MAX_CHARACTERS && content.chars().count() > MAX_CHARACTERS)
+        {
             return Err(ShortContentError);
         }
-        Ok(Self(if content.len() == raw.len() {
+        Ok(Self(if bytes == raw.len() {
             raw
         } else {
             content.to_owned()

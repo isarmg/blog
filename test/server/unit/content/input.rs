@@ -26,12 +26,22 @@ fn idempotency_keys_preserve_valid_headers_and_reject_malformed_values() {
 
 #[test]
 fn short_content_is_normalized_and_bounded_when_deserialized() {
-    for text in [" hello ".to_owned(), "文".repeat(1024)] {
+    for text in [
+        " hello ".to_owned(),
+        "a".repeat(1024),
+        "文".repeat(1024),
+        format!("\u{3000}{}\t", "🙂".repeat(1024)),
+    ] {
         let parsed: ShortContent = serde_json::from_value(serde_json::json!(text)).unwrap();
         assert_eq!(parsed.as_str(), text.trim());
         assert_eq!(serde_json::to_value(parsed).unwrap(), text.trim());
     }
-    for text in [" \n ".to_owned(), "文".repeat(1025)] {
+    for text in [
+        " \n ".to_owned(),
+        "a".repeat(1025),
+        "文".repeat(1025),
+        "🙂".repeat(1025),
+    ] {
         assert!(serde_json::from_value::<ShortContent>(serde_json::json!(text)).is_err());
     }
 }
