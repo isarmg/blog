@@ -13,10 +13,14 @@ export function ArticleCard({ className, article, children }: {
   children: ReactNode;
 }) {
   const card = useRef<HTMLAnchorElement>(null);
+  const surface = useRef<SVGPathElement>(null);
+  const outline = useRef<SVGPathElement>(null);
 
   useLayoutEffect(() => {
     const element = card.current;
-    if (!element || !CSS.supports("clip-path", 'path(evenodd, "M0 0H1V1Z")')) return;
+    const surfacePath = surface.current;
+    const outlinePath = outline.current;
+    if (!element || !surfacePath || !outlinePath || !CSS.supports("clip-path", 'path("M0 0H1V1Z")')) return;
 
     const observer = new ResizeObserver(([entry]) => {
       const box = entry.borderBoxSize?.[0];
@@ -29,8 +33,9 @@ export function ArticleCard({ className, article, children }: {
       const contour = createServerCornerGeometry({ width, height, extent, tolerance: 0.02 });
       const inside = offsetServerCornerPath(contour, -border);
       element.style.setProperty("--article-card-clip", `path("${contour.path}")`);
-      element.style.setProperty("--article-card-outline", `path(evenodd, "${contour.path}${inside}")`);
-      element.style.setProperty("--article-card-outline-inset", `${-border}px`);
+      element.style.setProperty("--article-card-frame-inset", `${-border}px`);
+      surfacePath.setAttribute("d", contour.path);
+      outlinePath.setAttribute("d", `${contour.path}${inside}`);
       element.setAttribute("data-article-card-contour", "");
     });
     observer.observe(element, { box: "border-box" });
@@ -47,7 +52,13 @@ export function ArticleCard({ className, article, children }: {
         ? t("需要访问密码", "Access password required")
         : undefined}
     >
+      <svg className="article-card-surface" aria-hidden="true" focusable="false">
+        <path ref={surface} />
+      </svg>
       {children}
+      <svg className="article-card-outline" aria-hidden="true" focusable="false">
+        <path ref={outline} fillRule="evenodd" />
+      </svg>
     </a>
   );
 }

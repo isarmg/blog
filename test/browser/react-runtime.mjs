@@ -10,15 +10,19 @@ async function verifyArticleCardCorners(card) {
   await expect(card).toHaveCSS('clip-path', /^path\("M.+Z"\)$/i);
   const paint = await card.evaluate(element => {
     const contour = getComputedStyle(element);
-    const outline = getComputedStyle(element, '::after');
-    return { clip: contour.clipPath, mask: contour.maskImage, border: contour.borderImageSource,
-      outline: outline.clipPath, color: outline.backgroundColor };
+    const surface = element.querySelector('.article-card-surface > path');
+    const outline = element.querySelector('.article-card-outline > path');
+    return { clip: element.style.getPropertyValue('--article-card-clip'), mask: contour.maskImage, border: contour.borderImageSource,
+      background: contour.backgroundColor, surface: surface.getAttribute('d'),
+      outline: outline.getAttribute('d'), rule: getComputedStyle(outline).fillRule };
   });
   assert.equal(paint.mask, 'none');
   assert.equal(paint.border, 'none');
-  const outside = paint.outline.match(/^path\(evenodd, "(M[^Z]+Z)\s*M.+Z"\)$/i)?.[1];
-  assert.equal(`path("${outside}")`, paint.clip, 'The white outline uses the full G3 contour');
-  assert.notEqual(paint.color, 'rgba(0, 0, 0, 0)');
+  assert.equal(paint.background, 'rgba(0, 0, 0, 0)', 'The card surface is painted by the SVG');
+  const outside = paint.outline.match(/^(M[^Z]+Z)\s*M.+Z$/i)?.[1];
+  assert.equal(outside, paint.surface, 'The outline and surface share the full G3 contour');
+  assert.equal(`path("${outside}")`, paint.clip);
+  assert.equal(paint.rule, 'evenodd');
 
   await card.scrollIntoViewIfNeeded();
   const hit = await card.evaluate(element => {
@@ -31,13 +35,13 @@ async function verifyArticleCardCorners(card) {
 
 async function verifyArticleCardPaint(browser, cover = null) {
   const page = await browser.newPage({
-    locale: 'zh-CN', viewport: { width: 389, height: 800 }, deviceScaleFactor: 2, reducedMotion: 'reduce',
+    locale: 'zh-CN', viewport: { width: 389, height: 800 }, deviceScaleFactor: 3, reducedMotion: 'reduce',
   });
   try {
     await mockApi(page, { authenticated: false });
     if (cover) {
       await page.route(`**${cover}`, route => route.fulfill({ contentType: 'image/svg+xml',
-        body: '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="100%" height="100%" fill="#30596a"/></svg>' }));
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="100%" height="100%" fill="#e4eef2"/></svg>' }));
       await page.route('**/api/v1/articles?*', route =>
         route.fulfill({ json: pageOf([{ ...summary, article_cover: cover }], new URL(route.request().url())) }));
     }
@@ -53,17 +57,18 @@ async function verifyArticleCardPaint(browser, cover = null) {
     }
     const { right, top, bottom } = await card.evaluate(element => element.getBoundingClientRect().toJSON());
     const clip = { x: Math.floor(right) - 28, y: Math.floor(top) - 4, width: 32, height: Math.ceil(bottom - top) + 9 };
-    // Keep the card's actual edge color and make it distinguishable from all adjacent surfaces.
-    await page.addStyleTag({ content: `.public-site.original-public {
-      background: #385064; --haze-panel: #456074; --haze-banner: #54778b;
-    } .public-header { visibility: hidden; }` });
+    await page.addStyleTag({ content: '.public-header, .public-tools { visibility: hidden; }' });
     const settlePaint = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     await settlePaint();
     const visible = await page.screenshot({ clip });
+    // Comparing the same pixels without the outline distinguishes it from a pale cover.
+    await card.locator('.article-card-outline').evaluate(element => { element.style.visibility = 'hidden'; });
+    await settlePaint();
+    const withoutOutline = await page.screenshot({ clip });
     await card.evaluate(element => { element.style.visibility = 'hidden'; });
     await settlePaint();
     const backdrop = await page.screenshot({ clip });
-    const pixels = await page.evaluate(async ({ visible, backdrop, clip, right, top, bottom }) => {
+    const pixels = await page.evaluate(async ({ visible, withoutOutline, backdrop, clip, right, top, bottom }) => {
       async function decode(base64) {
         const png = Uint8Array.from(atob(base64), character => character.charCodeAt(0));
         const image = await createImageBitmap(new Blob([png], { type: 'image/png' }));
@@ -73,7 +78,7 @@ async function verifyArticleCardPaint(browser, cover = null) {
         image.close();
         return context.getImageData(0, 0, canvas.width, canvas.height);
       }
-      const [paint, background] = await Promise.all([decode(visible), decode(backdrop)]);
+      const [paint, coverAndSurface, background] = await Promise.all([decode(visible), decode(withoutOutline), decode(backdrop)]);
       const scale = paint.width / clip.width;
       const fromRight = distance => Math.floor((right - clip.x - distance) * scale);
       const fromTop = distance => Math.round((top - clip.y + distance) * scale);
@@ -81,14 +86,18 @@ async function verifyArticleCardPaint(browser, cover = null) {
       const index = (x, y) => (y * paint.width + x) * 4;
       const rgb = (data, x, y) => data.slice(index(x, y), index(x, y) + 3);
       const range = (start, end) => Array.from({ length: end - start + 1 }, (_, i) => start + i);
-      const whiteAcross = (firstRow, lastRow) => range(fromRight(24), fromRight(4)).every(x =>
-        range(firstRow, lastRow).some(y => rgb(paint.data, x, y).every(channel => channel >= 220)));
+      const outlineAcross = (firstRow, lastRow, contrast) => range(fromRight(24), fromRight(4)).every(x =>
+        range(firstRow, lastRow).some(y => {
+          const i = index(x, y);
+          return paint.data[i] >= 245 && paint.data[i] - coverAndSurface.data[i] >= contrast;
+        }));
       const exterior = range(fromRight(7), fromRight(-2)).flatMap(x =>
         range(fromBottom(7), fromBottom(-2)).map(y =>
           Math.max(...rgb(paint.data, x, y).map((channel, i) => Math.abs(channel - background.data[index(x, y) + i])))));
-      return { topEdge: whiteAcross(fromTop(0), fromTop(44)),
-        bottomEdge: whiteAcross(fromBottom(44), fromBottom(0)), exteriorDelta: Math.max(...exterior) };
-    }, { visible: visible.toString('base64'), backdrop: backdrop.toString('base64'), clip, right, top, bottom });
+      return { topEdge: outlineAcross(fromTop(0), fromTop(44), 12),
+        bottomEdge: outlineAcross(fromBottom(44), fromBottom(0), 4), exteriorDelta: Math.max(...exterior) };
+    }, { visible: visible.toString('base64'), withoutOutline: withoutOutline.toString('base64'),
+      backdrop: backdrop.toString('base64'), clip, right, top, bottom });
     assert.ok(pixels.topEdge, 'White paint follows the full sampled upper-right curve');
     assert.ok(pixels.bottomEdge, 'White paint follows the full sampled lower-right curve');
     assert.ok(pixels.exteriorDelta <= 2, `Card paint must not leak into the cut-off lower-right corner (RGB delta ${pixels.exteriorDelta})`);
