@@ -25,14 +25,21 @@ fn invalid_utf8_arguments_return_a_cli_error() {
 #[test]
 fn asset_cli_distinguishes_flags_and_single_values() {
     for (options, expected) in [
-        ("--offline --offline", None),
-        ("--dist", Some("--dist requires a value")),
-        ("--dist a --dist b", Some("Duplicate option --dist")),
-        ("--no-install", Some("Unknown option --no-install")),
+        (&["--offline", "--offline"][..], None),
+        (&["--dist", "--debug"], None),
+        (&["--dist", "网页目录 / 示例"], None),
+        (&["--dist", ""], None),
+        (&["--dist"], Some("--dist requires a value")),
+        (&["--dist", "a", "--dist"], Some("--dist requires a value")),
+        (
+            &["--dist", "a", "--dist", "b"],
+            Some("Duplicate option --dist"),
+        ),
+        (&["--no-install"], Some("Unknown option --no-install")),
     ] {
         let output = Command::new(env!("CARGO_BIN_EXE_blog-assets"))
             .arg("help")
-            .args(options.split_whitespace())
+            .args(options)
             .output()
             .unwrap();
         assert_eq!(output.status.success(), expected.is_none());

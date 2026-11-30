@@ -48,7 +48,7 @@ fn run() -> Result<()> {
         String::from_utf8(argument.into_vec()).context("command-line arguments must be UTF-8")
     });
     let command = args.next().transpose()?.unwrap_or_else(|| "help".into());
-    let mut values = BTreeMap::<String, Vec<String>>::new();
+    let mut values = BTreeMap::<String, Option<String>>::new();
     while let Some(key) = args.next().transpose()? {
         match key.as_str() {
             "--offline" | "--debug" | "--web-only" | "--rust-only" => {
@@ -63,13 +63,13 @@ fn run() -> Result<()> {
                 if values.contains_key(&key) {
                     bail!("Duplicate option {key}");
                 }
-                values.entry(key).or_default().push(value);
+                values.insert(key, Some(value));
             }
             _ if key.starts_with("--") => bail!("Unknown option {key}"),
             _ => bail!("Unexpected argument {key:?}"),
         }
     }
-    let value = |name: &str| values.get(name).and_then(|v| v.first()).cloned();
+    let value = |name: &str| values.get(name).and_then(Option::as_deref);
     let root = value("--product-root")
         .map_or_else(env::current_dir, |path| Ok(PathBuf::from(path)))?
         .canonicalize()?;
@@ -86,9 +86,7 @@ fn run() -> Result<()> {
             blog_assets::build(&options)?;
         }
         "server" => {
-            let mode = value("--mode").unwrap_or_else(|| "development".into());
-            let config = value("--config");
-            let revision = value("--source-revision");
+            let mode = value("--mode").unwrap_or("development");
             let selection = match (
                 values.contains_key("--web-only"),
                 values.contains_key("--rust-only"),
@@ -101,10 +99,10 @@ fn run() -> Result<()> {
             let output = blog_assets::server_build::build(
                 &options,
                 blog_assets::server_build::BuildRequest {
-                    config_path: config.as_deref(),
+                    config_path: value("--config"),
                     mode: mode.parse()?,
                     selection,
-                    requested_revision: revision.as_deref(),
+                    requested_revision: value("--source-revision"),
                 },
             )?;
             println!("{}", output.display());
