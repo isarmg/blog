@@ -2,21 +2,34 @@
 use super::AppError;
 use crate::{PRODUCT_ID, schema};
 use axum::{
-    Json,
+    body::Bytes,
     extract::State,
-    http::{StatusCode, header},
+    http::{HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
 };
 use sqlx::SqlitePool;
+use std::sync::LazyLock;
 
 pub(super) async fn health(State(pool): State<SqlitePool>) -> Response {
-    match sqlx::query("SELECT 1")
-        .execute(&pool)
-        .await
-    {
-        Ok(_) => {
-            Json(serde_json::json!({"status":"ready","application":PRODUCT_ID,"schema_identity":schema::current_identity()})).into_response()
-        }
+    static HEALTH_BODY: LazyLock<Bytes> = LazyLock::new(|| {
+        let payload = serde_json::json!({
+            "status":"ready",
+            "application": PRODUCT_ID,
+            "schema_identity": schema::current_identity(),
+        });
+        serde_json::to_vec(&payload)
+            .expect("invariant: compiled health response serializes")
+            .into()
+    });
+    match sqlx::query("SELECT 1").execute(&pool).await {
+        Ok(_) => (
+            [(
+                header::CONTENT_TYPE,
+                HeaderValue::from_static("application/json"),
+            )],
+            HEALTH_BODY.clone(),
+        )
+            .into_response(),
         Err(error) => AppError::DatabaseUnavailable(error).into_response(),
     }
 }

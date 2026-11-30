@@ -120,3 +120,59 @@ async fn database_readiness_reports_closed_pool_without_exposing_a_diagnostic() 
         }
     }
 }
+
+#[tokio::test]
+async fn database_health_checks_the_pool_after_a_successful_probe() {
+    use axum::{
+        body::{Body, to_bytes},
+        http::{Method, header},
+    };
+    use tower::ServiceExt as _;
+
+    let (_fixture, app, pool) = crate::tests::setup().await;
+    let path = "/api/v1/health";
+    let expected = serde_json::to_vec(&serde_json::json!({
+        "status":"ready",
+        "application": crate::PRODUCT_ID,
+        "schema_identity": crate::schema::current_identity(),
+    }))
+    .unwrap();
+    for method in [Method::GET, Method::HEAD, Method::GET] {
+        let expected_body = if method == Method::HEAD {
+            &[]
+        } else {
+            expected.as_slice()
+        };
+        let request = Request::builder()
+            .method(method)
+            .uri(path)
+            .body(Body::empty())
+            .unwrap();
+        let response = app.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.headers()[header::CONTENT_TYPE], "application/json");
+        assert_eq!(
+            response.headers()[header::CONTENT_LENGTH],
+            expected.len().to_string()
+        );
+        assert_eq!(
+            to_bytes(response.into_body(), 4096).await.unwrap(),
+            expected_body
+        );
+    }
+
+    pool.close().await;
+    let request = Request::get(path)
+        .header("x-request-id", "database-health-check")
+        .body(Body::empty())
+        .unwrap();
+    let response = app.oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(response.headers()[header::CONTENT_TYPE], "application/json");
+    assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
+    let bytes = to_bytes(response.into_body(), 4096).await.unwrap();
+    let error: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(error["code"], "service_unavailable");
+    assert_eq!(error["message"], "数据库暂时不可用");
+    assert_eq!(error["request_id"], "database-health-check");
+}
