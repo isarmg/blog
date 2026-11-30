@@ -12,6 +12,46 @@ try {
     const browser = await engine.launch();
     try {
       const page = await browser.newPage({ locale: 'en', viewport: { width: 1280, height: 900 } }), errors = [], mutations = [];
+      // Disposable Firefox timing control for the existing author viewport assertions.
+      if (engine === firefox) await page.addInitScript(() => {
+        if (location.pathname !== '/admin') return;
+        const trace = window.__blogAuthorViewportTiming = [];
+        const control = node => {
+          if (!(node instanceof Element)) return node === document ? '#document' : null;
+          const label = node.tagName === 'BUTTON' ? node.textContent : node.closest('label')?.firstElementChild?.textContent;
+          return [node.tagName, label?.trim().slice(0, 48)];
+        };
+        const record = (kind, ...details) => {
+          if (location.hash !== '#site' && kind !== 'resize' && kind !== 'hash' && kind !== 'hook') return;
+          if (trace.length >= 64) trace.shift();
+          trace.push([Math.round(performance.now()), kind, window.scrollY, control(document.activeElement), ...details]);
+        };
+        const capture = { capture: true, passive: true };
+        for (const type of ['keydown', 'keyup']) {
+          document.addEventListener(type, event => {
+            if (event.key === 'Tab' || event.key === 'Enter') record(type, event.key, control(event.target));
+          }, capture);
+        }
+        for (const type of ['focusin', 'focusout']) {
+          document.addEventListener(type, event => record(type, control(event.target), control(event.relatedTarget)), capture);
+        }
+        document.addEventListener('submit', event => record('submit', control(event.submitter)), capture);
+        document.addEventListener('scroll', event => record('scroll', control(event.target),
+          event.target instanceof Element ? event.target.scrollTop : window.scrollY), capture);
+        window.addEventListener('resize', () => record('resize', innerWidth, innerHeight), { passive: true });
+        window.addEventListener('hashchange', () => record('hash', location.hash), { passive: true });
+        for (const type of ['loading', 'loadingdone', 'loadingerror']) document.fonts.addEventListener(type, () => record(type));
+        const native = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
+        if (typeof native?.value === 'function') {
+          Object.defineProperty(Element.prototype, 'scrollIntoView', { ...native, value(...args) {
+            const target = this === document.getElementById('xocs-site-author-error')?.parentElement;
+            if (target) record('author-reveal-call', args[0]);
+            try { return Reflect.apply(native.value, this, args); }
+            finally { if (target) record('author-reveal-return'); }
+          } });
+        }
+        record('hook', typeof native?.value === 'function');
+      });
       page.on('pageerror', error => errors.push(error.message)); page.on('dialog', dialog => dialog.accept());
       await mockApi(page, { authenticated: true });
       let author = 'Original author', letter = { recipient: '', sender: '', content: '', is_public: false }, media = [];
@@ -156,6 +196,7 @@ try {
               return {
                 field: box(field), alert: box(alert), group: box(alert?.parentElement ?? field?.closest('label')?.parentElement),
                 viewport: [document.documentElement.clientWidth, document.documentElement.clientHeight],
+                timeline: window.__blogAuthorViewportTiming,
                 root: root && {
                   tag: root.tagName, offset: [root.scrollLeft, root.scrollTop],
                   client: [root.clientWidth, root.clientHeight], extent: [root.scrollWidth, root.scrollHeight],
