@@ -11,6 +11,14 @@ export default defineConfig({
   build: {
     manifest: true,
     license: { fileName: "assets/THIRD_PARTY_LICENSES.md" },
+    modulePreload: {
+      resolveDependencies(filename, dependencies) {
+        // WebKit can retain a failed editor self-preload through a document reload.
+        return filename.startsWith("assets/ArticleEditor-")
+          ? dependencies.filter(dependency => dependency !== filename)
+          : dependencies;
+      },
+    },
   },
   resolve: { alias: { "@blog-fonts": fileURLToPath(fontDirectory) } },
   plugins: [

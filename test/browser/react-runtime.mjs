@@ -623,6 +623,7 @@ try {
       const region = page.getByRole('region', { name: 'Articles', exact: true });
       await expect(region).toBeVisible();
       await expect(region.getByText(summary.article_title, { exact: true })).toBeVisible();
+      assert.ok(!['ArticleEditor', 'markdown'].some(loadedModule));
       await page.getByRole('button', { name: 'Add article', exact: true }).click();
       await expect(page).toHaveTitle('Add article · blog');
       await page.getByLabel('Markdown content', { exact: true }).fill('## Draft preview');
@@ -630,6 +631,7 @@ try {
       await expect(page.locator('.editor-markdown-preview')).toContainText('Draft preview');
 
       assert.ok(loadedModule('AdminApp'));
+      assert.ok(loadedModule('ArticleEditor'));
       assert.ok(!['HomePage', 'ArticlePage', 'ToolboxPage'].some(loadedModule));
       assert.ok(modules.every(response => response.ok() || response.status() === 304));
       assert.deepEqual(errors, []);
