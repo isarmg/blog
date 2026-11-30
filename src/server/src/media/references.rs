@@ -1,7 +1,7 @@
 //! References in saved content that retain managed media, including drafts.
 use linkify::{LinkFinder, LinkKind};
 use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
-use sqlx::{Row, SqliteConnection};
+use sqlx::{Row, SqliteTransaction};
 use std::sync::LazyLock;
 use url::Url;
 
@@ -245,12 +245,13 @@ fn contains_reference(value: &str, path: &str) -> bool {
 }
 
 pub(super) async fn referenced(
-    connection: &mut SqliteConnection,
+    transaction: &mut SqliteTransaction<'_>,
     filename: &MediaFilename,
 ) -> Result<bool, AppError> {
     // Inspect saved content, including drafts, so removing an unused upload
     // cannot break an article, profile, album, note or letter. Anonymous comment
     // and guestbook text renders as text nodes and does not retain media.
+    const BATCH_SIZE: usize = 8;
     const QUERIES: &[&str] = &[
         "SELECT id,coalesce(article_cover,'')||char(0)||coalesce(video_url,'')||char(0)||coalesce(article_content,'')||char(0)||coalesce(tips,'') AS value FROM article NOT INDEXED WHERE deleted=0",
         "SELECT id,coalesce(background_image,'')||char(0)||coalesce(avatar,'')||char(0)||coalesce(random_cover,'')||char(0)||coalesce(notices,'')||char(0)||coalesce(media,'') AS value FROM web_info",
@@ -268,19 +269,26 @@ pub(super) async fn referenced(
         // Encoded references are checked in bounded individual rows.
         // The article feed indexes order by date, so using them here would sort
         // the remaining corpus on every batch. Walk its rowid range instead.
+        let sql = format!(
+            "SELECT id,value FROM ({query}) WHERE id>? AND (instr(value,?)>0 OR instr(value,'%')>0 OR instr(value,'&')>0 OR instr(value,char(92))>0) ORDER BY id LIMIT {BATCH_SIZE}"
+        );
         let mut after = i64::MIN;
         loop {
-            let rows = sqlx::query(sqlx::AssertSqlSafe(format!("SELECT id,value FROM ({query}) WHERE id>? AND (instr(value,?)>0 OR instr(value,'%')>0 OR instr(value,'&')>0 OR instr(value,char(92))>0) ORDER BY id LIMIT 8")))
-                .bind(after).bind(filename.as_str()).fetch_all(&mut *connection).await?;
-            if rows.is_empty() {
-                break;
-            }
+            let rows = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
+                .bind(after)
+                .bind(filename.as_str())
+                .fetch_all(&mut **transaction)
+                .await?;
+            let exhausted = rows.len() < BATCH_SIZE;
             for row in rows {
                 after = row.try_get("id")?;
                 let value: String = row.try_get("value")?;
                 if contains_reference(&value, &path) {
                     return Ok(true);
                 }
+            }
+            if exhausted {
+                break;
             }
         }
     }
