@@ -282,9 +282,9 @@
 .original-public .article-copy-code:hover{background:#ffffff30}
 .original-public .article-markdown img[role=button]{max-width:100%;height:auto;cursor:zoom-in}
 .original-public .article-copy-status{display:block;margin:8px 0;color:#397b70}
-.original-public .love-page{margin:-65px -20px 0;background:#f8f8f9;min-height:80vh}
-.original-public .love-pair{display:flex;align-items:center;justify-content:center;gap:clamp(18px,7vw,85px);font-size:1.45rem;text-align:center}
-.original-public .love-pair span{display:grid;justify-items:center;gap:12px}.original-public .love-pair img{width:110px;height:110px;border:4px solid #fff;border-radius:50%;object-fit:cover;box-shadow:0 5px 20px #0004}.original-public .love-pair strong{font-size:3.5rem;color:#ff879a}
+.original-public .love-page{min-height:80vh}
+.original-public .love-pair{justify-content:center;font-size:1.45rem}
+.original-public .love-pair span{display:grid;justify-items:center;gap:12px}
 .original-public .love-content{max-width:1100px;margin:auto;padding:35px 20px 80px}
 .original-public .love-timer{text-align:center;padding:15px 10px 35px}.original-public .love-timer h1{font-size:1.25rem;font-weight:400}.original-public .love-timer p{font-size:1.35rem}.original-public .love-timer strong{color:#ee798f;font-size:1.7rem}.original-public .love-timer small{color:#8c6c79}
 .original-public .love-tabs button{border:0;padding:20px 10px;background:#fff;box-shadow:0 1px 20px -6px #0005;cursor:pointer;font:inherit;color:#57616b}
@@ -293,7 +293,7 @@
 .original-public .push-dialog{position:fixed;inset:0;margin:auto;width:min(650px,calc(100% - 40px));height:fit-content;max-height:90vh;overflow:auto;padding:26px 30px 32px;border:0;background:#fff;color:#555;text-align:center;box-shadow:0 15px 45px #0004}
 .original-public .push-dialog h2{margin:0 0 15px;font-size:1.25rem;color:#777}.original-public .push-dialog h3{font-size:1.6rem;margin:10px 0 18px}.original-public .push-dialog img{display:block;width:100%;max-height:340px;object-fit:cover}
 .original-public .push-dialog>a{display:inline-block;margin-top:22px;padding:10px 32px;border-radius:30px;background:var(--blog-green);color:#fff;text-decoration:none}
-@media(max-width:650px){.original-public .love-page{margin:-50px -16px 0}.original-public .love-hero{min-height:330px}.original-public .love-pair img{width:72px;height:72px}.original-public .love-tabs{grid-template-columns:1fr;gap:9px}.original-public .love-tabs button{padding:12px 7px}}
+@media(max-width:650px){.original-public .love-tabs{grid-template-columns:1fr;gap:9px}.original-public .love-tabs button{padding:12px 7px}}
 @media(prefers-reduced-motion:reduce){.original-public .message-barrage-item{animation:none;position:relative;left:auto;top:auto!important;margin:7px}}
 
 @media(max-width:650px){
@@ -434,7 +434,6 @@
 .original-public .travel-content>h2{text-align:center;font-weight:700;color:#111}
 .original-public.page-message .public-header.plain-header,.original-public.page-love .public-header.plain-header{background:#17222baa;color:#fff}
 .original-public.page-message .public-main.extra-main,.original-public.page-love .public-main.extra-main{max-width:none;padding:0;margin:0}
-.original-public.page-love .love-page{margin:0}
 .original-public.page-message .message-form-wrap{width:min(320px,100%);padding:0}
 .original-public.page-message .message-form-wrap h1{font-size:1.35rem;letter-spacing:.12em;margin-bottom:17px}
 .original-public.page-message .message-form-wrap form{background:#1116;backdrop-filter:blur(3px)}
