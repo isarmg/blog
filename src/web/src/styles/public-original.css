@@ -340,16 +340,10 @@
 @media(max-width:900px){.original-public .home-layout{grid-template-columns:minmax(0,1fr)}.original-public .home-aside{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.original-public .friend-page{padding-block:15px}.original-public .friend-site-info>div p{display:block}.original-public .friend-site-info b{display:block}}
 
-/* The public journal follows an alternating timeline. */
-.original-public .wall-list{position:relative;display:block;padding:50px 0 20px}
-.original-public .wall-list::before{content:"";position:absolute;top:15px;bottom:15px;left:50%;width:4px;transform:translateX(-50%);border-radius:4px;background:#8ed5cb}
-.original-public .wall-list>.wall-card{position:relative;width:calc(50% - 34px);box-sizing:border-box;margin:0 0 22px;padding:18px 22px;border:0;box-shadow:0 4px 17px #142f3b16;background:#eaf7ff}
-.original-public .wall-list>.wall-card:nth-of-type(even){margin-left:calc(50% + 34px);background:#fff2eb}
-.original-public .wall-list>.wall-card:nth-of-type(3n){background:#f2f1ff}
-.original-public .wall-list>.wall-card::before{content:"";position:absolute;top:18px;right:-43px;width:14px;height:14px;border:4px solid #74b6e8;border-radius:50%;background:#fff;box-sizing:content-box}
-.original-public .wall-list>.wall-card:nth-of-type(even)::before{right:auto;left:-43px;border-color:#efaa98}
-.original-public .wall-list>.wall-card small{font-size:.78rem;color:#6c8390}
-.original-public .wall-list>.wall-card p{margin:9px 0 0;color:#2f3d43}
+.original-public .wall-list{position:relative}
+.original-public .wall-list>.wall-card{position:relative;box-sizing:border-box}
+.original-public .wall-list>.wall-card small{font-size:.78rem}
+.original-public .wall-list>.wall-card p{margin:9px 0 0}
 .original-public .wall-list>.pager{position:relative;display:flex;justify-content:center;gap:14px;clear:both;padding-top:24px}
 .original-public .travel-photo-empty{grid-column:1/-1;padding:42px 20px;border:1px dashed #cddedc;background:#fff;color:#859b9b;text-align:center}
 /* The message form sits over the same full-height background as its moving notes. */
@@ -367,7 +361,7 @@
 .original-public .message-form-wrap input::placeholder{color:#fff}
 .original-public .message-form-wrap button{background:#fff2;border:1px solid #fff;padding:8px 18px}
 .original-public .message-comment-wrap{margin-top:45px}
-@media(max-width:650px){.original-public .wall-list::before{left:16px}.original-public .wall-list>.wall-card,.original-public .wall-list>.wall-card:nth-of-type(even){width:calc(100% - 45px);margin-left:45px}.original-public .wall-list>.wall-card::before,.original-public .wall-list>.wall-card:nth-of-type(even)::before{left:-39px;right:auto}.original-public .message-hero{min-height:80vh}.original-public .message-form-wrap{padding:5px}}
+@media(max-width:650px){.original-public .message-hero{min-height:80vh}.original-public .message-form-wrap{padding:5px}}
 
 /* Keep the visitor navigation and tools in the public visual language. */
 .original-public .public-mobile-title{display:none}
@@ -434,10 +428,8 @@
 .original-public.page-menory .public-main.extra-main{padding-top:0}
 .original-public.page-jotting .compact-hero h1,.original-public.page-menory .compact-hero h1{font-size:1.2rem;text-align:left}
 .original-public.page-jotting .hero-center,.original-public.page-menory .hero-center{width:min(1150px,100%);max-width:1150px;text-align:left}
-.original-public.page-jotting .wall-layout{max-width:900px;min-height:500px;margin:-60px auto 0;position:relative;z-index:2;padding:25px;background:#fff}
+.original-public.page-jotting .wall-layout{min-height:500px;position:relative;z-index:2}
 .original-public.page-jotting .wall-list{padding-top:10px}
-.original-public.page-jotting .wall-list::before,.original-public.page-jotting .wall-list>.wall-card::before{display:none}
-.original-public.page-jotting .wall-list>.wall-card,.original-public.page-jotting .wall-list>.wall-card:nth-of-type(even){width:100%;margin:0 0 18px;background:#fff;border-bottom:1px solid #eee;box-shadow:none}
 .original-public .journey-page{max-width:1150px;min-height:550px;margin:0 auto;padding:45px 0 70px}
 .original-public .journey-page>header{display:grid;gap:2px;padding-left:12px;border-left:4px solid #111;color:#111}
 .original-public .journey-page>header strong{font-size:.95rem;font-weight:500}
@@ -461,7 +453,7 @@
 @media(max-width:1260px){.original-public .public-main{padding-left:22px;padding-right:22px}.original-public .home-layout{grid-template-columns:280px minmax(0,1fr)}}
 @media(max-width:1050px){.original-public .article-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.original-public .home-layout{grid-template-columns:1fr}.original-public .journey-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.original-public .journey-item:nth-child(5n+1){grid-column:auto}}
 @media(max-width:900px){.original-public .home-aside{order:1;grid-template-columns:repeat(2,minmax(0,1fr))}.original-public .home-content{order:2}.original-public .journey-page{padding:35px 22px}}
-@media(max-width:650px){.original-public .home-hero{height:420px;min-height:0}.original-public .public-main{padding-left:16px;padding-right:16px}.original-public .home-aside{grid-template-columns:1fr}.original-public .journey-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.original-public .journey-item{padding-top:16px}.original-public .travel-page{padding-top:10px}.original-public .travel-content{padding:25px 8px}.original-public .page-jotting .wall-layout{padding:16px}.original-public .public-header .brand{width:70px}}
+@media(max-width:650px){.original-public .home-hero{height:420px;min-height:0}.original-public .public-main{padding-left:16px;padding-right:16px}.original-public .home-aside{grid-template-columns:1fr}.original-public .journey-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.original-public .journey-item{padding-top:16px}.original-public .travel-page{padding-top:10px}.original-public .travel-content{padding:25px 8px}.original-public .public-header .brand{width:70px}}
 
 /* Public surface extents are retained while the shared renderer uses G4 geometry. */
 .original-public .home-aside>section,.original-public .aside-search { --xcss-server-corner-extent: var(--xcss-server-corner-panel, 42px); }
