@@ -19,12 +19,14 @@ import { FilePicker } from "../media/FilePicker";
 import { imageTypes, requestMediaUpload } from "../media/upload-media";
 import { AdminPager, useAdminPage } from "../pagination";
 
+type ResourceOperation = { kind: "upload" } | { kind: "delete"; id: number };
+
 export function ResourcesPage() {
-  const [saving, setSaving] = useState(false);
-  const savePending = useRef(false);
+  const [operation, setOperation] = useState<ResourceOperation | null>(null);
+  const pending = useRef<AbortController | null>(null);
+  const uploading = operation?.kind === "upload";
+  const deleting = operation?.kind === "delete" ? operation.id : null;
   const fileInput = useRef<HTMLInputElement | null>(null);
-  const [deleting, setDeleting] = useState<number | null>(null);
-  const deletePending = useRef<AbortController | null>(null);
   const { client, notify } = useAdminApplication();
   const [failure, setFailure] = useState<{
     action: "upload" | "delete";
@@ -44,10 +46,30 @@ export function ResourcesPage() {
   );
   const [file, setFile] = useState<File | null>(null);
   const [uploaded, setUploaded] = useState("");
+  useEffect(() => {
+    setOperation(null);
+    return () => {
+      pending.current?.abort();
+      pending.current = null;
+    };
+  }, [client]);
+
+  function startOperation(next: ResourceOperation) {
+    const controller = new AbortController();
+    pending.current = controller;
+    setOperation(next);
+    setFailure(null);
+    return controller;
+  }
+  function finishOperation(controller: AbortController) {
+    if (pending.current !== controller) return;
+    pending.current = null;
+    setOperation(null);
+  }
+
   async function upload(event: FormEvent) {
     event.preventDefault();
-    if (savePending.current || deletePending.current) return;
-    if (!file) return;
+    if (!file || pending.current) return;
     if (file.size > 10 * 1024 * 1024) {
       setFailure({
         action: "upload",
@@ -55,38 +77,29 @@ export function ResourcesPage() {
       });
       return;
     }
-    savePending.current = true;
-    setSaving(true);
-    setFailure(null);
+    const controller = startOperation({ kind: "upload" });
     try {
-      const result = await requestMediaUpload(client, "image", file);
+      const result = await requestMediaUpload(client, "image", file, controller.signal);
+      if (controller.signal.aborted) return;
       setUploaded(result.path);
       setFile(null);
       if (fileInput.current) fileInput.current.value = "";
       reload();
       notify(t("图片已上传", "Image uploaded"));
     } catch (reason) {
-      setFailure({
-        action: "upload",
-        message: publicErrorMessage(reason, t("上传失败", "Upload failed")),
-      });
+      if (!controller.signal.aborted)
+        setFailure({
+          action: "upload",
+          message: publicErrorMessage(reason, t("上传失败", "Upload failed")),
+        });
     } finally {
-      savePending.current = false;
-      setSaving(false);
+      finishOperation(controller);
     }
   }
-  useEffect(
-    () => () => {
-      deletePending.current?.abort();
-      deletePending.current = null;
-    },
-    [client],
-  );
   async function remove(item: Resource) {
     if (
       !item.path ||
-      savePending.current ||
-      deletePending.current ||
+      pending.current ||
       !window.confirm(
         t(
           "确定删除这个文件及其图片数据？",
@@ -95,13 +108,9 @@ export function ResourcesPage() {
       )
     )
       return;
-    const id = item.id;
-    const controller = new AbortController();
-    deletePending.current = controller;
-    setDeleting(id);
-    setFailure(null);
+    const controller = startOperation({ kind: "delete", id: item.id });
     try {
-      await client.request(`/api/v1/content/resources/${id}`, isDeleted, {
+      await client.request(`/api/v1/content/resources/${item.id}`, isDeleted, {
         method: "DELETE",
         signal: controller.signal,
         body: JSON.stringify({ path: item.path }),
@@ -128,10 +137,7 @@ export function ResourcesPage() {
                 ),
         });
     } finally {
-      if (deletePending.current === controller) {
-        deletePending.current = null;
-        setDeleting(null);
-      }
+      finishOperation(controller);
     }
   }
   return (
@@ -153,7 +159,7 @@ export function ResourcesPage() {
       {loadFailure && <ErrorState onRetry={reload}>{loadFailure}</ErrorState>}
       <fieldset
         className="xocs-fieldset"
-        disabled={saving || deleting !== null}
+        disabled={operation !== null}
       >
         <form className="inline-form" onSubmit={(event) => void upload(event)}>
           <FilePicker
@@ -166,8 +172,8 @@ export function ResourcesPage() {
             accept={imageTypes}
             onChange={(event) => setFile(event.target.files?.[0] || null)}
           />
-          <Button type="submit" disabled={!file || saving}>
-            {saving ? t("上传中…", "Uploading…") : t("上传", "Upload")}
+          <Button type="submit" disabled={!file || uploading}>
+            {uploading ? t("上传中…", "Uploading…") : t("上传", "Upload")}
           </Button>
         </form>
       </fieldset>
@@ -213,7 +219,7 @@ export function ResourcesPage() {
                 <td>
                   <Button
                     className="xcss-danger"
-                    disabled={!item.path || saving || deleting !== null}
+                    disabled={!item.path || operation !== null}
                     title={
                       !item.path
                         ? t(
@@ -245,7 +251,7 @@ export function ResourcesPage() {
       <AdminPager
         pagination={pagination}
         onPage={setCurrentPage}
-        disabled={saving || deleting !== null}
+        disabled={operation !== null}
       />
     </section>
   );

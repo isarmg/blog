@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { chromium, firefox, expect } from './dependencies.mjs';
 import { preview } from '../tools/assets/test-preview.mjs';
-import { article, mockApi, pageOf, summary } from './browser-fixtures.mjs';
+import { article, fixtureImageBytes, mockApi, pageOf, summary } from './browser-fixtures.mjs';
 import { expectSvgCorner, paintedSurfaceColor } from './painted-surface.mjs';
 
 const server = await preview();
@@ -89,6 +89,69 @@ async function checkResourceEditor(page) {
   await expect(page.locator('.editor-form').getByRole('combobox', { name: 'Type', exact: true })).toBeFocused();
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.unroute(pattern);
+}
+
+async function checkFileUploadDeparture(page) {
+  const listPath = '**/api/v1/content/resources?*';
+  const uploadPath = '**/api/v1/content/upload';
+  const files = Array.from({ length: 21 }, (_, index) => ({
+    id: index + 1, original_name: `Existing file ${index + 1}`, path: `/media/existing-${index + 1}.png`,
+    resource_type: 'image', size: 12, status: 1, create_time: null,
+  }));
+  const reads = [], uploads = [];
+  await page.route(listPath, route => {
+    const url = new URL(route.request().url());
+    reads.push(url.search);
+    return route.fulfill({ json: pageOf(files, url) });
+  });
+  await page.route(uploadPath, route => {
+    const request = route.request();
+    const name = decodeURIComponent(request.headers()['x-file-name']);
+    assert.equal(request.method(), 'POST');
+    assert.equal(request.headers()['content-type'], 'image/png');
+    assert.deepEqual(request.postDataBuffer(), fixtureImageBytes);
+    uploads.push(name);
+    const id = files.length + 1, path = `/media/${String(id).padStart(64, '0')}.png`;
+    const size = fixtureImageBytes.length;
+    files.unshift({ id, original_name: name, path, resource_type: 'image', size, status: 1, create_time: null });
+    return route.fulfill({ json: { id, path, mime_type: 'image/png', size } });
+  });
+  try {
+    await page.goto(`${base}admin?lang=en&scenario=upload#resources`);
+    const nav = page.getByRole('navigation', { name: 'Administration navigation', exact: true });
+    const list = page.getByRole('table', { name: 'File list', exact: true });
+    await expect(list).toContainText('Existing file 1');
+    await page.evaluate(() => { window.asyncHold = { path: '/api/v1/content/upload', method: 'POST' }; window.asyncHeld = null; });
+    async function upload(name) {
+      const chooser = page.waitForEvent('filechooser');
+      await page.getByRole('button', { name: /^Choose file: Upload image/ }).click();
+      await (await chooser).setFiles({ name, mimeType: 'image/png', buffer: fixtureImageBytes });
+      await page.getByRole('button', { name: 'Upload', exact: true }).click();
+    }
+    await upload('accepted-file.png');
+    await expect.poll(() => page.evaluate(() => Boolean(window.asyncHeld))).toBe(true);
+    await expect(page.getByRole('button', { name: 'Uploading…', exact: true })).toBeDisabled();
+    await expect(list.getByRole('button', { name: 'Delete', exact: true }).first()).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Next page', exact: true })).toBeDisabled();
+    await nav.getByRole('button', { name: 'Overview', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.asyncHeld.signal?.aborted)).toBe(true);
+    await page.evaluate(() => window.asyncHeld.release());
+    await settle(page);
+    await expect(page.getByText('Image uploaded', { exact: true })).toHaveCount(0);
+    assert.equal(reads.length, 1);
+
+    await nav.getByRole('button', { name: 'Files', exact: true }).click();
+    await expect(list).toContainText('accepted-file.png');
+    await upload('fresh-file.png');
+    await expect(list).toContainText('fresh-file.png');
+    await expect(page.getByText('Image uploaded', { exact: true })).toBeVisible();
+    assert.deepEqual(uploads, ['accepted-file.png', 'fresh-file.png']);
+    assert.deepEqual(reads, Array(3).fill('?page=1&size=20'));
+  } finally {
+    await page.unroute(listPath);
+    await page.unroute(uploadPath);
+  }
 }
 
 async function checkFriendApproval(page) {
@@ -424,6 +487,7 @@ try {
       }));
 
       await checkResourceEditor(page);
+      await checkFileUploadDeparture(page);
       await checkFriendApproval(page);
       await checkHomeSectionSaveFocus(page);
       for (const [kind, field, record] of cases) {
