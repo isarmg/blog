@@ -3,10 +3,11 @@ import { safeMediaUrl } from "../../shared/site-media";
 import { formatUtcTime } from "../../shared/utc-time";
 import type { Article } from "../../api/contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
 import { languageHref } from "../../shared/language";
 import { PublicComments } from "../PublicComments";
 import { ArticleNews } from "./ArticleNews";
+import { ReadingLayout } from "./ReadingLayout";
 import { ImageLightbox, PublicDialog, type ImagePreview } from "../../shared/MediaPreview";
 
 function ArticleVideo({ url, poster }: { url: string; poster: string | null }) {
@@ -16,8 +17,6 @@ function ArticleVideo({ url, poster }: { url: string; poster: string | null }) {
 
 export function ReadingArticle({ article, focusAfterUnlock = false }: { article: Article; focusAfterUnlock?: boolean }) {
   const readingRef = useRef<HTMLElement | null>(null);
-  const [progress, setProgress] = useState(0);
-  const [active, setActive] = useState("");
   const [copyrightOpen, setCopyrightOpen] = useState(false);
   const [lightbox, setLightbox] = useState<ImagePreview | null>(null);
   const [copyStatus, setCopyStatus] = useState("");
@@ -108,107 +107,9 @@ export function ReadingArticle({ article, focusAfterUnlock = false }: { article:
       setLightbox({ src, alt: target.alt });
     }
   }
-  useEffect(() => {
-    const card = readingRef.current;
-    if (!card) return;
-    const headings = Array.from(card.querySelectorAll(".article-markdown :is(h2, h3, h4)[id]"));
-    const hash = window.location.hash;
-    if (window.scrollY === 0 && hash) {
-      let fragment = hash.slice(1);
-      try {
-        fragment = decodeURIComponent(fragment);
-      } catch {
-        // A malformed encoding remains a literal fragment.
-      }
-      const target = headings.find((heading) => heading.id === fragment);
-      if (target) {
-        // An early fragment lookup can miss the body, and font swaps can move its headings.
-        void document.fonts.ready.then(() => {
-          if (target.isConnected && window.scrollY === 0 && window.location.hash === hash) {
-            target.scrollIntoView();
-          }
-        });
-      }
-    }
-    let frame = 0;
-    const update = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const start = card.getBoundingClientRect().top + window.scrollY;
-        const end = Math.max(
-          start + 1,
-          start + card.offsetHeight - window.innerHeight,
-        );
-        setProgress(
-          Math.round(
-            Math.min(
-              100,
-              Math.max(0, ((window.scrollY - start) / (end - start)) * 100),
-            ),
-          ),
-        );
-        let current = "";
-        for (const heading of headings) {
-          if (heading.getBoundingClientRect().top <= 150)
-            current = heading.id;
-        }
-        setActive(current);
-      });
-    };
-    update();
-    window.addEventListener("scroll", update, { passive: true });
-    window.addEventListener("resize", update);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", update);
-      window.removeEventListener("resize", update);
-    };
-  }, [rendered]);
-  const outline = (
-    <ol>
-      {rendered.headings.map((heading) => (
-        <li key={heading.id} className={`toc-level-${heading.level}`}>
-          <a
-            className={active === heading.id ? "active" : ""}
-            href={`#${heading.id}`}
-          >
-            {heading.title}
-          </a>
-        </li>
-      ))}
-    </ol>
-  );
   return (
     <>
-      <div
-        className="reading-progress"
-        role="progressbar"
-        aria-label={t("阅读进度", "Reading progress")}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={progress}
-      >
-        <span style={{ width: `${progress}%` }} />
-      </div>
-      <div className="reading-layout">
-        {rendered.headings.length > 0 && (
-          <aside
-            className="reading-toc"
-            aria-label={t("文章目录", "Article contents")}
-          >
-            <nav>
-              <h3>{t("目录", "Contents")}</h3>
-              {outline}
-            </nav>
-            <details>
-              <summary>
-                {t("文章目录 · ", "Contents · ")}
-                {progress}%
-              </summary>
-              {outline}
-            </details>
-          </aside>
-        )}
+      <ReadingLayout readingRef={readingRef} headings={rendered.headings}>
         <article
           className="reading-card reading-article"
           ref={readingRef}
@@ -264,7 +165,7 @@ export function ReadingArticle({ article, focusAfterUnlock = false }: { article:
             <PublicComments articleId={article.id} />
           )}
         </article>
-      </div>
+      </ReadingLayout>
       {copyrightOpen && (
         <PublicDialog className="article-copyright-dialog" label={t("版权声明", "Copyright notice")}
           onClose={() => setCopyrightOpen(false)}>

@@ -252,6 +252,7 @@ async function readingLayout(browser) {
   await page.route('**/api/v1/articles/1', route => route.fulfill({ json: { ...article, article_content: content } }));
   const reading = page.locator('.reading-article');
   const toc = page.getByRole('complementary', { name: 'Article contents', exact: true });
+  const progress = page.getByRole('progressbar', { name: 'Reading progress', exact: true });
   const articleUrl = `${base}/article/1?lang=en`;
   const heading = page.getByRole('heading', { name: 'Section 4', exact: true });
   async function expectBelowHeader(locator) {
@@ -332,6 +333,7 @@ async function readingLayout(browser) {
       await expect(heading).toBeFocused();
       assert.ok(await heading.evaluate(node => node.matches(':focus-visible')));
       await expect(section).toHaveCSS('color', 'rgb(38, 55, 66)');
+      await expect.poll(async () => Number(await progress.getAttribute('aria-valuenow'))).toBeGreaterThan(0);
       await expectBelowHeader(heading);
       if (desktop) await expectBelowHeader(nav);
       await page.keyboard.press('Tab');
