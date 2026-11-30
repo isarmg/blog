@@ -197,7 +197,6 @@ html:has(.original-public dialog[data-preserve-scrollbar]:modal) { scrollbar-gut
 .original-public .journey-page > header { color: var(--public-ink); border-color: var(--public-ink); }
 .original-public .journey-grid { --journey-gap: clamp(24px, 3vw, 52px); --journey-row-gap: 34px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--journey-row-gap) var(--journey-gap); margin-top: 32px; }
 .original-public .journey-item { position: relative; display: grid; align-content: start; gap: 8px; min-width: 0; padding-top: 0; color: var(--public-ink); }
-.original-public .journey-item:nth-child(5n+1) { grid-column: auto; }
 .original-public .journey-image { position: relative; display: block; height: auto; aspect-ratio: 3/2; overflow: visible; background: transparent; }
 .original-public .journey-picture { display: grid; place-items: center; width: 100%; height: 100%; overflow: hidden; background: var(--public-border); }
 .original-public .journey-picture img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; }

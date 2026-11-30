@@ -1,6 +1,6 @@
 import { isNewsPage, isDeleted } from "../../api/admin-contracts";
 import { parseUtcDate, utcDateTimeInput } from "../../shared/utc-time";
-import { formatArticleNewsTime } from "../../shared/article-news-time";
+import { formatUtcTime } from "../../shared/utc-time";
 import { isNewsEntry, type NewsEntry } from "../../api/contracts";
 import { publicErrorMessage } from "../../api/client";
 import { t } from "@xcss/web/admin-ui/i18n";
@@ -279,7 +279,7 @@ export function ArticleNewsEditor({ id }: { id: number }) {
           <tbody>
             {data.items.map((item) => (
               <tr key={item.id}>
-                <td>{formatArticleNewsTime(item.create_time) || "—"}</td>
+                <td>{formatUtcTime(item.create_time) || "—"}</td>
                 <td className="comment-cell">{item.content}</td>
                 <td>
                   <div className="xcss-actions">

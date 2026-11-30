@@ -1,4 +1,4 @@
-import { formatArticleNewsTime } from "../../shared/article-news-time";
+import { formatUtcTime } from "../../shared/utc-time";
 import { isNews, type NewsEntry } from "../../api/contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useEffect, useState } from "react";
@@ -36,7 +36,7 @@ export function ArticleNews({ articleId }: { articleId: number }) {
           {items.map((item) => (
             <li key={item.id}>
               <time>
-                {formatArticleNewsTime(item.create_time) ||
+                {formatUtcTime(item.create_time) ||
                   t("最近", "Recently")}
               </time>
               <p>{item.content}</p>
