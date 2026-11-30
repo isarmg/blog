@@ -566,6 +566,7 @@ try {
       const page = await browser.newPage({ locale: 'en', viewport: { width: 1024, height: 800 } });
       const errors = [];
       const modules = [];
+      const loadedModule = name => modules.some(response => new URL(response.url()).pathname.startsWith(`/assets/${name}-`));
       page.on('pageerror', error => errors.push(error.message));
       page.on('response', response => {
         if (/\/assets\/.*\.js$/.test(new URL(response.url()).pathname)) modules.push(response);
@@ -573,6 +574,9 @@ try {
       await mockApi(page, { authenticated: true });
 
       await verifyHomeSections(page);
+      assert.ok(loadedModule('HomePage'));
+      assert.ok(!['ArticlePage', 'SearchPage', 'AdminApp', 'markdown'].some(loadedModule),
+        'The homepage loads only the code for its own route');
       await verifyArticleCardPaint(browser);
       await verifyArticleCardPaint(browser, '/__test-media/contour-cover.svg');
       await verifyStaticArticleTitles(browser);
@@ -584,8 +588,8 @@ try {
       await expect(homeHeading).not.toBeInViewport();
       await verifyReturnToTop(page, page.locator('.public-header .brand'));
       await verifyNavigationCorners(page);
-      assert.ok(modules.some(response => /\/assets\/PublicApp-/.test(response.url())));
-      assert.ok(modules.every(response => !/\/assets\/AdminApp-/.test(response.url())));
+      assert.ok(loadedModule('ToolboxPage'));
+      assert.ok(!loadedModule('AdminApp'));
 
       await page.setViewportSize({ width: 1366, height: 900 });
       await page.goto(`${base}/?lang=zh-CN`);
@@ -609,6 +613,7 @@ try {
       await waitForApplication(page);
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(article.article_title);
       await expect(page.locator('.article-markdown')).toContainText('中文正文');
+      assert.ok(loadedModule('ArticlePage') && loadedModule('markdown'));
       await expect(page.getByRole('button', { name: 'Copy code', exact: true })).toBeVisible();
       await verifyGuestbookReply(page);
 
@@ -624,8 +629,8 @@ try {
       await page.getByRole('button', { name: 'Preview content', exact: true }).click();
       await expect(page.locator('.editor-markdown-preview')).toContainText('Draft preview');
 
-      assert.ok(modules.some(response => /\/assets\/AdminApp-/.test(response.url())));
-      assert.ok(modules.every(response => !/\/assets\/PublicApp-/.test(response.url())));
+      assert.ok(loadedModule('AdminApp'));
+      assert.ok(!['HomePage', 'ArticlePage', 'ToolboxPage'].some(loadedModule));
       assert.ok(modules.every(response => response.ok() || response.status() === 304));
       assert.deepEqual(errors, []);
       console.log(`${engine.name()}: React routes, admin navigation and Markdown preview passed`);

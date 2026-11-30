@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { expect } from './dependencies.mjs';
 
 const applicationModule = /\/assets\/main-[^/]+\.js(?:\?|$)/u;
-const routeModule = /\/assets\/(?:PublicApp|AdminApp)-[^/]+\.js(?:\?|$)/u;
+const routeModule = /\/assets\/(?:[A-Z][^/]+Page|AdminApp)-[^/]+\.js(?:\?|$)/u;
 
 // Exercise the application module loader, including recovery by a user action.
 // Consumers supply their real built page and any API fixtures it needs.

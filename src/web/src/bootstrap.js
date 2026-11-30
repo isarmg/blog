@@ -1,16 +1,14 @@
 import { startApplication } from '../runtime/startup.js';
 import '../runtime/startup.css';
-
-const pageModules = {
-  admin: () => import('./admin/AdminApp.tsx'),
-  public: () => import('./public/PublicApp.tsx'),
-};
+import { loadPublicPage } from './public/routes.ts';
 
 void startApplication(async () => {
-  const area = window.location.pathname.startsWith('/admin') ? 'admin' : 'public';
-  const [{ mountApplication }, { default: Page }] = await Promise.all([
+  const { pathname } = window.location;
+  const [{ mountApplication }, Page] = await Promise.all([
     import('./main.tsx'),
-    pageModules[area](),
+    pathname.startsWith('/admin')
+      ? import('./admin/AdminApp.tsx').then(module => module.default)
+      : loadPublicPage(pathname),
   ]);
   if (document.documentElement.dataset.blogStartup === 'pending') {
     mountApplication(Page);

@@ -13,7 +13,13 @@ type ArticleView =
   | { kind: "password"; tips: string | null }
   | { kind: "failure"; message: string; retry: ReadStep };
 
-export function ArticlePage({ articleId }: { articleId: string }) {
+export function createArticlePage(articleId: string) {
+  return function ArticleRoute() {
+    return <ArticlePage articleId={articleId} />;
+  };
+}
+
+function ArticlePage({ articleId }: { articleId: string }) {
   const path = `/api/v1/articles/${articleId}`;
   const [view, setView] = useState<ArticleView>({ kind: "loading" });
   const [attempt, setAttempt] = useState<{ step: ReadStep }>({ step: "detail" });
