@@ -36,16 +36,15 @@ def blocks(text: str) -> str:
     return ''.join(lines)
 
 
-def prose(text: str) -> str:
-    """Mask comments, fenced blocks and inline code, preserving line numbers."""
-    return re.sub(r'(`+)([^`]|(?!\1)`)*?\1', lambda m: re.sub(r'[^\n]', ' ', m[0]), blocks(text))
+def mask_inline_code(text: str) -> str:
+    return re.sub(r'(`+)([^`]|(?!\1)`)*?\1', lambda m: re.sub(r'[^\n]', ' ', m[0]), text)
 
 
 def anchors(text: str) -> set[str]:
     # Keep inline code in headings: its content contributes to GitHub's slug.
     visible = blocks(text)
     lines = re.sub(r'(`+)(.*?)\1', r'\2', visible).splitlines()
-    result = set(re.findall(r'<a\s[^>]*(?:id|name)=[\'\"]([^\'\"]+)[\'\"]', prose(visible), re.I))
+    result = set(re.findall(r'<a\s[^>]*(?:id|name)=[\'\"]([^\'\"]+)[\'\"]', mask_inline_code(visible), re.I))
     counts: dict[str, int] = {}
     headings = set()
     for index, line in enumerate(lines):
@@ -100,7 +99,7 @@ def destination(text: str, start: int) -> str | None:
 
 
 def links(text: str) -> list[tuple[int, str]]:
-    text = prose(text)
+    text = mask_inline_code(blocks(text))
     references = {}
     definition = re.compile(r'^ {0,3}\[([^\]]+)\]:\s*(?:<([^>]+)>|(\S+))', re.M)
     for match in definition.finditer(text):
@@ -126,16 +125,14 @@ def documents(root: Path) -> list[Path]:
     paths.extend((root / 'docs').rglob('*.md'))
     paths.extend((root / 'deploy').rglob('*.md'))
     paths.extend((root / 'src/tools').rglob('*.md'))
-    paths.extend(root / name for name in (
-        'src/interface/README.md', 'src/interface/dom/README.md', 'src/interface/macros/README.md'))
     return sorted(path for path in set(paths) if path.is_file())
 
 
-def check_links(root: Path) -> tuple[list[str], int]:
+def check_links(root: Path, pages: list[Path]) -> tuple[list[str], int]:
     errors = []
     count = 0
     anchor_cache: dict[Path, set[str]] = {}
-    for path in documents(root):
+    for path in pages:
         for line, raw in links(path.read_text()):
             value = re.sub(r'\\([\\`*{}\[\]()#+.!_> -])', r'\1', html.unescape(raw))
             url = urlsplit(value)
@@ -256,14 +253,15 @@ def check_inputs(root: Path) -> tuple[list[str], int]:
 
 
 def main() -> int:
-    link_errors, link_count = check_links(ROOT)
+    pages = documents(ROOT)
+    link_errors, link_count = check_links(ROOT, pages)
     input_errors, input_count = check_inputs(ROOT)
     errors = link_errors + input_errors
     for error in errors:
         print(f'check-docs: {error}', file=sys.stderr)
     if errors:
         return 1
-    print(f'Documentation: {len(documents(ROOT))} pages, {link_count} local links, {input_count} Rust/package inputs checked.')
+    print(f'Documentation: {len(pages)} pages, {link_count} local links, {input_count} Rust/package inputs checked.')
     return 0
 
 
