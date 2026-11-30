@@ -3,7 +3,7 @@ import { safeMediaUrl, siteMediaFields, type SiteMediaKey } from "../../shared/s
 import { isSite, type AdminSite } from "../../api/admin-contracts";
 import { publicErrorMessage } from "../../api/client";
 import { t } from "@xcss/web/admin-ui/i18n";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { memo, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useAdminApplication } from "@xcss/web/admin-shell";
 import {
   Button,
@@ -18,19 +18,20 @@ import { isTextLengthValid } from "../text-length";
 
 type SiteMediaFieldKey = SiteMediaKey | "background_image" | "avatar";
 
-function SiteMediaField({ label, value, video, onChange, onUpload }: {
+const SiteMediaField = memo(function SiteMediaField({ field, label, value, onChange, onUpload }: {
+  field: SiteMediaFieldKey;
   label: string;
   value: string | null;
-  video: boolean;
-  onChange: (value: string | null) => void;
-  onUpload: (file: File | undefined) => void;
+  onChange: (field: SiteMediaFieldKey, value: string | null) => void;
+  onUpload: (field: SiteMediaFieldKey, file: File | undefined) => void;
 }) {
+  const video = field === "toolbox_video";
   const preview = safeMediaUrl(value);
   const description = t("{0}预览", "{0} preview", [label]);
   return (
     <div className="site-media-field">
       <FormField label={label}>
-        <TextField maxLength={2048} value={value ?? ""} onChange={event => onChange(event.target.value || null)} />
+        <TextField maxLength={2048} value={value ?? ""} onChange={event => onChange(field, event.target.value || null)} />
       </FormField>
       <FilePicker
         label={t("上传：{0}", "Upload {0}", [label])}
@@ -38,7 +39,7 @@ function SiteMediaField({ label, value, video, onChange, onUpload }: {
         onChange={event => {
           const file = event.currentTarget.files?.[0];
           event.currentTarget.value = "";
-          onUpload(file);
+          onUpload(field, file);
         }}
       />
       <Button
@@ -47,7 +48,7 @@ function SiteMediaField({ label, value, video, onChange, onUpload }: {
         aria-disabled={!value}
         tabIndex={value ? undefined : -1}
         onClick={() => {
-          if (value) onChange(null);
+          if (value) onChange(field, null);
         }}
       >
         {t("清除", "Clear")}
@@ -57,7 +58,7 @@ function SiteMediaField({ label, value, video, onChange, onUpload }: {
         : <img className="site-media-preview" src={preview} alt={description} loading="lazy" />)}
     </div>
   );
-}
+});
 
 export function SiteSettingsPage() {
   const { client, notify } = useAdminApplication();
@@ -125,15 +126,15 @@ export function SiteSettingsPage() {
   function change(key: Exclude<keyof AdminSite, "media">, value: string) {
     setSite((current) => (current ? { ...current, [key]: value } : current));
   }
-  function changeMedia(key: SiteMediaFieldKey, value: string | null) {
+  const changeMedia = useCallback((key: SiteMediaFieldKey, value: string | null) => {
     setSite(current => {
       if (!current) return current;
       if (key === "background_image" || key === "avatar") return { ...current, [key]: value };
       return { ...current, media: { ...current.media, [key]: value } };
     });
-  }
+  }, []);
 
-  async function upload(key: SiteMediaFieldKey, file: File | undefined) {
+  const upload = useCallback(async (key: SiteMediaFieldKey, file: File | undefined) => {
     if (!file || uploadPending.current || savePending.current) return;
     const controller = new AbortController();
     uploadPending.current = controller;
@@ -150,7 +151,7 @@ export function SiteSettingsPage() {
         setUploading(false);
       }
     }
-  }
+  }, [client, changeMedia]);
   function cancelUpload() {
     uploadPending.current?.abort();
     uploadPending.current = null;
@@ -159,8 +160,8 @@ export function SiteSettingsPage() {
   function mediaField(key: SiteMediaFieldKey, zh: string, en: string) {
     if (!site) return null;
     const value = key === "background_image" || key === "avatar" ? site[key] : site.media[key];
-    return <SiteMediaField key={key} label={t(zh, en)} value={value} video={key === "toolbox_video"}
-      onChange={value => changeMedia(key, value)} onUpload={file => void upload(key, file)} />;
+    return <SiteMediaField key={key} field={key} label={t(zh, en)} value={value}
+      onChange={changeMedia} onUpload={upload} />;
   }
   const busy = saving || uploading;
   return (
