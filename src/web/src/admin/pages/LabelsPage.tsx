@@ -8,7 +8,7 @@ import {
 } from "../../api/contracts";
 import { publicErrorMessage } from "../../api/client";
 import { t } from "@xcss/web/admin-ui/i18n";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useAdminApplication } from "@xcss/web/admin-shell";
 import {
   Button,
@@ -64,8 +64,14 @@ export function LabelsPage() {
       ? categoryResult
       : null;
   const categories = currentCategories?.data ?? null;
-  const canSave =
-    categories?.some((category) => category.id === sortId) ?? false;
+  const categoryNames = useMemo(() => {
+    const names = new Map<number, string>();
+    for (const category of categories ?? []) {
+      if (!names.has(category.id)) names.set(category.id, category.sort_name);
+    }
+    return names;
+  }, [categories]);
+  const canSave = categoryNames.has(sortId);
   useEffect(() => {
     const controller = new AbortController();
     void client
@@ -312,9 +318,7 @@ export function LabelsPage() {
                   <td className="xcss-title-cell">{item.label_description || "—"}</td>
                   <td>
                     <span className="xocs-taxonomy-name">
-                      {categories?.find(
-                        (category) => category.id === item.sort_id,
-                      )?.sort_name || item.sort_id}
+                      {categoryNames.get(item.sort_id) || item.sort_id}
                     </span>
                   </td>
                   <td>
