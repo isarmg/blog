@@ -24,33 +24,37 @@ const emptyFamily = {
   family_info: "",
   status: true,
 };
-function familyForm(item: AdminFamily) {
+function familyEditor(item?: AdminFamily) {
+  if (!item) return { id: null, form: emptyFamily };
   return {
-    bg_cover: item.bg_cover || "",
-    man_cover: item.man_cover || "",
-    woman_cover: item.woman_cover || "",
-    man_name: item.man_name || "",
-    woman_name: item.woman_name || "",
-    timing: item.timing || "",
-    countdown_title: item.countdown_title || "",
-    countdown_time: item.countdown_time || "",
-    family_info: item.family_info || "",
-    status: item.status === 1,
+    id: item.id,
+    form: {
+      bg_cover: item.bg_cover || "",
+      man_cover: item.man_cover || "",
+      woman_cover: item.woman_cover || "",
+      man_name: item.man_name || "",
+      woman_name: item.woman_name || "",
+      timing: item.timing || "",
+      countdown_title: item.countdown_title || "",
+      countdown_time: item.countdown_time || "",
+      family_info: item.family_info || "",
+      status: item.status === 1,
+    },
   };
 }
 export function FamilyPage() {
   const { client, notify } = useAdminApplication();
-  const [form, setForm] = useState(emptyFamily),
-    [editing, setEditing] = useState<number | null>(null);
-  const [loaded, setLoaded] = useState(false),
-    [saving, setSaving] = useState(false),
+  const [editor, setEditor] = useState<ReturnType<typeof familyEditor> | null>(null);
+  const form = editor?.form;
+  const editing = editor?.id;
+  const [saving, setSaving] = useState(false),
     [failure, setFailure] = useState(""),
     [version, setVersion] = useState(0);
   const saveFeedback = useRef<HTMLDivElement>(null);
   const savePending = useRef(false);
   useEffect(() => {
     const controller = new AbortController();
-    setLoaded(false);
+    setEditor(null);
     setFailure("");
     void client
       .request(
@@ -60,12 +64,7 @@ export function FamilyPage() {
         { signal: controller.signal },
       )
       .then((value) => {
-        if (!controller.signal.aborted) {
-          const home = value[0];
-          setEditing(home?.id ?? null);
-          setForm(home ? familyForm(home) : emptyFamily);
-          setLoaded(true);
-        }
+        if (!controller.signal.aborted) setEditor(familyEditor(value[0]));
       })
       .catch((reason) => {
         if (!controller.signal.aborted)
@@ -93,11 +92,14 @@ export function FamilyPage() {
     key: K,
     value: (typeof emptyFamily)[K],
   ) {
-    setForm((current) => ({ ...current, [key]: value }));
+    setEditor((current) => current && {
+      ...current,
+      form: { ...current.form, [key]: value },
+    });
   }
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (!loaded || savePending.current) return;
+    if (!form || savePending.current) return;
     savePending.current = true;
     setSaving(true);
     setFailure("");
@@ -118,8 +120,7 @@ export function FamilyPage() {
         isAdminFamily,
         { method: editing ? "PUT" : "POST", body: JSON.stringify(payload) },
       );
-      setEditing(home.id);
-      setForm(familyForm(home));
+      setEditor(familyEditor(home));
       notify(t("家的资料已保存", "Home details saved"));
     } catch (reason) {
       setFailure(publicErrorMessage(reason, t("保存失败", "Unable to save")));
@@ -164,19 +165,19 @@ export function FamilyPage() {
           </p>
         </div>
       </PageHeader>
-      {!loaded && failure && (
+      {!form && failure && (
         <ErrorState
           onRetry={() => setVersion((value) => value + 1)}
         >
           {failure}
         </ErrorState>
       )}
-      {!loaded && !failure && (
+      {!form && !failure && (
         <LoadingState>
           {t("正在加载家的资料…", "Loading home details…")}
         </LoadingState>
       )}
-      {loaded && (
+      {form && (
         <form className="editor-form xocs-family-form" onSubmit={(event) => void save(event)}>
           <fieldset className="xocs-fieldset" disabled={saving}>
             <h2>
