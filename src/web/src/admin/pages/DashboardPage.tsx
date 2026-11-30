@@ -73,20 +73,18 @@ export function DashboardPage() {
         !failure && <LoadingState />
       )}
       <div className="xocs-dashboard-sections">
-        {adminGroups
-          .filter((group) => group.id !== "overview")
-          .map((group) => (
-            <section className="xcss-content-panel" key={group.id}>
-              <h2>{group.title}</h2>
-              <nav aria-label={group.title}>
-                {group.pages.map((item) => (
-                  <a key={item.id} href={`#${item.id}`}>
-                    {item.label}
-                  </a>
-                ))}
-              </nav>
-            </section>
-          ))}
+        {adminGroups.map((group) => (
+          <section className="xcss-content-panel" key={group.id}>
+            <h2>{group.title}</h2>
+            <nav aria-label={group.title}>
+              {group.pages.map((item) => (
+                <a key={item.id} href={`#${item.id}`}>
+                  {item.label}
+                </a>
+              ))}
+            </nav>
+          </section>
+        ))}
       </div>
     </section>
   );

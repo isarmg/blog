@@ -5,34 +5,32 @@ import { Button } from "@xcss/web/admin-ui";
 import { t } from "@xcss/web/admin-ui/i18n";
 
 export const adminGroups = [
-  { id: 'overview', label: t('总览', 'Overview'), title: t('总览', 'Overview'), pages: [
-    { id: 'dashboard', label: t('总览', 'Overview') },
-  ] },
-  { id: 'content', label: t('内容', 'Content'), title: t('内容管理', 'Content management'), pages: [
+  { id: 'content', title: t('内容管理', 'Content management'), pages: [
     { id: 'articles', label: t('文章管理', 'Articles') },
     { id: 'categories', label: t('分类管理', 'Categories') },
     { id: 'labels', label: t('标签管理', 'Tags') },
     { id: 'notes', label: t('随笔管理', 'Notes') },
     { id: 'letter', label: t('信笺管理', 'Letter') },
   ] },
-  { id: 'community', label: t('社区', 'Community'), title: t('社区管理', 'Community management'), pages: [
+  { id: 'community', title: t('社区管理', 'Community management'), pages: [
     { id: 'comments', label: t('评论管理', 'Comments') },
     { id: 'tree-hole', label: t('留言板管理', 'Message board') },
   ] },
-  { id: 'resources', label: t('资源', 'Resources'), title: t('资源管理', 'Resource management'), pages: [
+  { id: 'resources', title: t('资源管理', 'Resource management'), pages: [
     { id: 'resources', label: t('文件管理', 'Files') },
     { id: 'links', label: t('内容资源', 'Content resources') },
     { id: 'family', label: t('恋爱笔记', 'Love journal') },
   ] },
-  { id: 'settings', label: t('设置', 'Settings'), title: t('网站设置', 'Site settings'), pages: [
+  { id: 'settings', title: t('网站设置', 'Site settings'), pages: [
     { id: 'site', label: t('网站设置', 'Site settings') },
     { id: 'home', label: t('首页栏目', 'Home sections') },
   ] },
-] as const;
+];
 
-const adminPages = adminGroups.flatMap(group =>
-  group.pages.map(({ id, label }) => ({ id: String(id), label })),
-);
+const adminPages = [
+  { id: 'dashboard', label: t('总览', 'Overview') },
+  ...adminGroups.flatMap(group => group.pages),
+];
 
 export function AdminWorkspace({
   page,
