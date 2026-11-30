@@ -28,13 +28,32 @@ function Highlight({ text, pattern }: { text: string; pattern: RegExp | null }) 
   return <>{parts}</>;
 }
 
+function SearchForm({ term, onSearch }: { term: string; onSearch: (term: string) => void }) {
+  const [draft, setDraft] = useState(term);
+  useEffect(() => setDraft(term), [term]);
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    onSearch(draft.trim());
+  }
+  return (
+    <form className="search-form" onSubmit={submit}>
+      <input
+        aria-label={t("搜索标题或正文", "Search titles or content")}
+        value={draft}
+        maxLength={200}
+        placeholder={t("搜索标题或正文", "Search titles or content")}
+        onChange={(event) => setDraft(event.target.value)}
+      />
+      <button type="submit">{t("搜索", "Search")}</button>
+    </form>
+  );
+}
+
 export function SearchPage() {
   const { params, navigate } = useBrowseParams();
   const term = (params.get("q") || "").trim(),
     page = browsePage(params),
     setPage = (value: number) => navigate({ page: pageParam(value) });
-  const [draft, setDraft] = useState(term);
-  useEffect(() => setDraft(term), [term]);
   const data = useBrowseData(
     term
       ? `/api/v1/articles?search=${encodeURIComponent(term)}&page=${page}&size=12`
@@ -50,9 +69,7 @@ export function SearchPage() {
     [matchTerm],
   );
   useCorrectedPage(result, page, navigate);
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    const next = draft.trim();
+  function search(next: string) {
     if (next === term && page === 1) data.retry();
     navigate({ q: next || null, page: null });
   }
@@ -64,16 +81,7 @@ export function SearchPage() {
         "Find familiar stories in these words.",
       )}
     >
-      <form className="search-form" onSubmit={submit}>
-        <input
-          aria-label={t("搜索标题或正文", "Search titles or content")}
-          value={draft}
-          maxLength={200}
-          placeholder={t("搜索标题或正文", "Search titles or content")}
-          onChange={(event) => setDraft(event.target.value)}
-        />
-        <button type="submit">{t("搜索", "Search")}</button>
-      </form>
+      <SearchForm term={term} onSearch={search} />
       <BrowseError error={data.error} {...retryProps} />
       {data.busy && <p role="status">{t("正在搜索…", "Searching…")}</p>}
       {term && result && (
