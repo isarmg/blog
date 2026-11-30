@@ -6,7 +6,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "rea
 import { request } from "../api/client";
 import {
   LanguageControl,
-  languageHref,
+  explicitLinkLocale,
   clearValidation,
   localizeValidation,
 } from "../shared/language";
@@ -246,14 +246,16 @@ export function PublicChrome({
     document.title = !home && title ? `${title} · ${siteName}` : siteName;
   }, [home, title, siteName]);
   const pathname = window.location.pathname;
+  const locale = explicitLinkLocale();
+  const navigationQuery = locale ? `?lang=${locale}` : "";
   const pageCover = pathname === "/menory"
     ? info?.media.journey_background
     : pathname === "/jotting" ? info?.media.journal_background : undefined;
-  const fallbackCover = useMemo(
-    () => randomCover(info?.random_cover),
-    [info?.random_cover],
-  );
-  const heroBackground = mediaBackground(cover || pageCover || info?.background_image || fallbackCover);
+  const randomCovers = plainHeader ? undefined : info?.random_cover;
+  const fallbackCover = useMemo(() => randomCover(randomCovers), [randomCovers]);
+  const heroBackground = plainHeader
+    ? undefined
+    : mediaBackground(cover || pageCover || info?.background_image || fallbackCover);
   // The article layout is available before the metadata arrives.
   const articleHero = articleMeta !== undefined;
   const heroVariant = home ? "home-hero" : articleHero ? "article-hero" : "compact-hero";
@@ -262,7 +264,7 @@ export function PublicChrome({
       onInvalidCapture={localizeValidation}
       onInputCapture={clearValidation}
       onChangeCapture={clearValidation}
-      className={`public-site original-public page-${window.location.pathname.slice(1).replace(/[^a-zA-Z0-9_-]/g, "") || "home"}${dark ? " theme-dark" : ""}`}
+      className={`public-site original-public page-${pathname.slice(1).replace(/[^a-zA-Z0-9_-]/g, "") || "home"}${dark ? " theme-dark" : ""}`}
     >
       <header
         className={`public-header${scrolled || menuOpen || plainHeader ? " entered" : ""}${plainHeader ? " plain-header" : ""}${headerHidden && !menuOpen ? " header-hidden" : ""}`}
@@ -273,7 +275,7 @@ export function PublicChrome({
           }
         }}
       >
-        <a ref={brand} className="brand" href={languageHref("/")} aria-label={t("{0} 首页", "{0} home", [siteName])}>
+        <a ref={brand} className="brand" href={`/${navigationQuery}`} aria-label={t("{0} 首页", "{0} home", [siteName])}>
           {logo ? <img src={logo} alt={siteName} /> : siteName}
         </a>
         <div className={menuOpen ? "public-nav-frame open" : "public-nav-frame"}>
@@ -284,10 +286,8 @@ export function PublicChrome({
             {links.map(([icon, label, href]) => (
               <a
                 key={href}
-                href={languageHref(href)}
-                aria-current={
-                  window.location.pathname === href ? "page" : undefined
-                }
+                href={href + navigationQuery}
+                aria-current={pathname === href ? "page" : undefined}
               >
                 <span aria-hidden="true">{icon}</span> {label}
               </a>

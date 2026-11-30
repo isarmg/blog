@@ -30,6 +30,10 @@ export function LanguageControl() {
   );
 }
 
+export function explicitLinkLocale() {
+  if (new URLSearchParams(window.location.search).has("lang")) return getLocale();
+}
+
 /** Carry an explicit choice across local pages when storage is unavailable. */
 export function languageHref(href: string): string {
   const url = new URL(href, window.location.href);
@@ -38,8 +42,8 @@ export function languageHref(href: string): string {
     !["http:", "https:"].includes(url.protocol)
   )
     return href;
-  if (new URL(window.location.href).searchParams.has("lang"))
-    url.searchParams.set("lang", getLocale());
+  const locale = explicitLinkLocale();
+  if (locale) url.searchParams.set("lang", locale);
   return url.pathname + url.search + url.hash;
 }
 
