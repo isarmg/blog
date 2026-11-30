@@ -1,6 +1,6 @@
 import { formatUtcTime } from "../shared/utc-time";
 import { t } from "@xcss/web/admin-ui/i18n";
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { publicErrorMessage, request, writeRejectionStatus } from "../api/client";
 import {
   type Page,
@@ -158,6 +158,30 @@ function CommentReplies({
 }
 
 type CommentProps = { articleId?: number; kind?: CommentKind; title?: string };
+type LoadedComments = { data: Page<PublicComment>; refresh: number };
+
+const CommentList = memo(function CommentList({ comments, path, onReply }: {
+  comments: LoadedComments;
+  path: string;
+  onReply: (item: PublicComment) => void;
+}) {
+  if (comments.data.items.length === 0) {
+    return <p className="muted">{t("还没有评论。", "No comments yet.")}</p>;
+  }
+  return comments.data.items.map((item) => (
+    <div className="comment-floor" key={item.id}>
+      <CommentEntry item={item} onReply={onReply} />
+      {item.reply_count > 0 && (
+        <CommentReplies
+          key={`${comments.refresh}:${item.reply_count}`}
+          path={`${path}/${item.id}/replies`}
+          onReply={onReply}
+        />
+      )}
+    </div>
+  ));
+});
+
 export function PublicComments(props: CommentProps) {
   return (
     <CommentThread
@@ -167,7 +191,7 @@ export function PublicComments(props: CommentProps) {
   );
 }
 
-export function CommentThread({
+function CommentThread({
   articleId,
   kind = "article",
   title,
@@ -183,10 +207,7 @@ export function CommentThread({
   const pendingRef = useRef(saved.submission);
   const editor = useRef<HTMLTextAreaElement>(null);
   const restoreEditorAfterClear = useRef(false);
-  const [loadedComments, setLoadedComments] = useState<{
-    data: Page<PublicComment>;
-    refresh: number;
-  } | null>(null);
+  const [loadedComments, setLoadedComments] = useState<LoadedComments | null>(null);
   const [draft, setDraft] = useState(saved.submission?.content ?? ""),
     [replyTo, setReplyTo] = useState<PublicComment | null>(null);
   const [failure, setFailure] = useState(""),
@@ -333,11 +354,11 @@ export function CommentThread({
     setFailure("");
     setStorageFailure(false);
   }
-  const chooseReply = (item: PublicComment | null) => {
+  const chooseReply = useCallback((item: PublicComment | null) => {
     if (busy || pending || (item && storageFailure)) return;
     setReplyTo(item);
     editor.current?.focus();
-  };
+  }, [busy, pending, storageFailure]);
   const comments = loadedComments?.data ?? null;
   const visibleComments = loadedComments?.data.page === page ? loadedComments : null;
   return (
@@ -376,20 +397,8 @@ export function CommentThread({
           )}
         </p>
       )}
-      {visibleComments?.data.items.map((item) => (
-        <div className="comment-floor" key={item.id}>
-          <CommentEntry item={item} onReply={chooseReply} />
-          {item.reply_count > 0 && (
-            <CommentReplies
-              key={`${visibleComments.refresh}:${item.reply_count}`}
-              path={`${path}/${item.id}/replies`}
-              onReply={chooseReply}
-            />
-          )}
-        </div>
-      ))}
-      {visibleComments?.data.items.length === 0 && (
-        <p className="muted">{t("还没有评论。", "No comments yet.")}</p>
+      {visibleComments && (
+        <CommentList comments={visibleComments} path={path} onReply={chooseReply} />
       )}
       {comments && (comments.total > 10 || page > 1) && (
         <nav className="pager" aria-label={t("评论分页", "Comment pages")}>
