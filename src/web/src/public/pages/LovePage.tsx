@@ -15,6 +15,7 @@ import { publicErrorMessage, request } from "../../api/client";
 import { ImageLightbox, safeImageUrl, type ImagePreview } from "../../shared/MediaPreview";
 import { BrowsePager, useBrowseFocus } from "../BrowsePager";
 import { useBrowseData } from "../browse";
+import { NotePhotoButton } from "../NotePhotoButton";
 import { PhotoGrid, usePhotoPageFocus, type PhotoItem } from "../PhotoGallery";
 import { PublicChrome, useSiteInfo } from "../PublicChrome";
 import { PublicComments } from "../PublicComments";
@@ -629,33 +630,21 @@ export function LovePage() {
                     )}
                     {notes && (
                       <div className="love-moments-grid">
-                        {notes.items.map((item) => {
-                          const image = safeImageUrl(item.image_path);
-                          return (
-                            <article className="love-moment-card" key={item.id}>
-                              <small>
-                                {item.username || t("站长", "Site owner")} ·{" "}
-                                {formatUtcTime(item.create_time) ||
-                                  t("最近", "Recently")}
-                              </small>
-                              <p>{item.content}</p>
-                              {image && (
-                                <button
-                                  type="button"
-                                  className="wall-photo-button"
-                                  onClick={() => setLightbox({ src: image })}
-                                  aria-label={t("放大图片", "Enlarge image")}
-                                >
-                                  <img
-                                    src={image}
-                                    alt={t("随笔图片", "Note image")}
-                                    loading="lazy"
-                                  />
-                                </button>
-                              )}
-                            </article>
-                          );
-                        })}
+                        {notes.items.map((item) => (
+                          <article className="love-moment-card" key={item.id}>
+                            <small>
+                              {item.username || t("站长", "Site owner")} ·{" "}
+                              {formatUtcTime(item.create_time) ||
+                                t("最近", "Recently")}
+                            </small>
+                            <p>{item.content}</p>
+                            <NotePhotoButton
+                              src={item.image_path}
+                              alt={t("随笔图片", "Note image")}
+                              onPreview={setLightbox}
+                            />
+                          </article>
+                        ))}
                         {notes.items.length === 0 && (
                           <div className="public-empty-state">
                             <span aria-hidden="true">✎</span>

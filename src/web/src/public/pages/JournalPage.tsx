@@ -2,8 +2,9 @@ import { formatUtcTime } from "../../shared/utc-time";
 import { isNotePage } from "../../api/contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useState } from "react";
-import { ImageLightbox, safeImageUrl } from "../../shared/MediaPreview";
+import { ImageLightbox, type ImagePreview } from "../../shared/MediaPreview";
 import { BrowseError, BrowsePager, useBrowseFocus } from "../BrowsePager";
+import { NotePhotoButton } from "../NotePhotoButton";
 import { PublicChrome } from "../PublicChrome";
 import { useBrowseParams, browsePage, pageParam, useBrowseData, useCorrectedPage } from "../browse";
 
@@ -11,7 +12,7 @@ export function JournalPage() {
   const { params, navigate } = useBrowseParams();
   const page = browsePage(params),
     setPage = (value: number) => navigate({ page: pageParam(value) });
-  const [lightbox, setLightbox] = useState<string | null>(null);
+  const [lightbox, setLightbox] = useState<ImagePreview | null>(null);
   const data = useBrowseData(
     `/api/v1/notes/page?page=${page}`,
     isNotePage,
@@ -39,20 +40,11 @@ export function JournalPage() {
                 {formatUtcTime(item.create_time) || t("最近", "Recently")}
               </small>
               <p>{item.content}</p>
-              {safeImageUrl(item.image_path) && (
-                <button
-                  type="button"
-                  className="wall-photo-button"
-                  onClick={() => setLightbox(safeImageUrl(item.image_path))}
-                  aria-label={t("放大图片", "Enlarge image")}
-                >
-                  <img
-                    src={safeImageUrl(item.image_path)!}
-                    alt={t("动态图片", "Post image")}
-                    loading="lazy"
-                  />
-                </button>
-              )}
+              <NotePhotoButton
+                src={item.image_path}
+                alt={t("动态图片", "Post image")}
+                onPreview={setLightbox}
+              />
             </article>
           ))}
           {result?.total === 0 && (
@@ -76,7 +68,7 @@ export function JournalPage() {
           />
         </section>
       </div>
-      <ImageLightbox src={lightbox} onClose={() => setLightbox(null)} />
+      <ImageLightbox src={lightbox?.src ?? null} onClose={() => setLightbox(null)} />
     </PublicChrome>
   );
 }

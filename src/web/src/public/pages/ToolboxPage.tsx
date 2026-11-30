@@ -1,7 +1,7 @@
 import { mediaBackground, safeMediaUrl } from "../../shared/site-media";
 import { isLinkPage, type Link } from "../../api/contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BrowseError, BrowsePager, useBrowseFocus } from "../BrowsePager";
 import { PublicChrome, useSiteInfo } from "../PublicChrome";
 import { languageHref } from "../../shared/language";
@@ -234,7 +234,12 @@ function MusicBody({ items }: { items: Link[] }) {
   const [selected, setSelected] = useState(0);
   const player = useRef<HTMLAudioElement>(null);
   const restorePlayerFocus = useRef(false);
-  const playable = items.filter((item) => safeHttpUrl(item.url));
+  const playable = useMemo(() => items.flatMap(({ id, title, classify, url, cover }) => {
+    const src = safeHttpUrl(url);
+    return src ? [{ id, title, classify, src, cover }] : [];
+  }), [items]);
+  const track = playable[selected];
+  const cover = track ? safeHttpUrl(track.cover) : null;
   useLayoutEffect(() => {
     if (!restorePlayerFocus.current) return;
     restorePlayerFocus.current = false;
@@ -246,21 +251,15 @@ function MusicBody({ items }: { items: Link[] }) {
     <div className="music-layout">
       <div className="wall-card">
         <h2>
-          {playable[selected]?.title || t("选择一首曲目", "Select a track")}
+          {track?.title || t("选择一首曲目", "Select a track")}
         </h2>
-        {playable[selected]?.cover && safeHttpUrl(playable[selected].cover) && (
-          <img
-            className="music-cover"
-            src={safeHttpUrl(playable[selected].cover) || ""}
-            alt=""
-          />
-        )}
-        {playable[selected] && (
+        {cover && <img className="music-cover" src={cover} alt="" />}
+        {track && (
           <audio
-            key={playable[selected].id}
+            key={track.id}
             ref={player}
             controls
-            src={safeHttpUrl(playable[selected].url) || undefined}
+            src={track.src}
             onEnded={(event) => {
               if (selected + 1 >= playable.length) return;
               restorePlayerFocus.current = document.activeElement === event.currentTarget;

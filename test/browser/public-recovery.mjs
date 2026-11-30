@@ -1118,6 +1118,13 @@ async function loveNotesRecovery(browser) {
     await page.keyboard.press('Tab');
     await expect(image).toBeFocused();
     await expect(next).toBeDisabled();
+    await expect(image.locator('img')).toHaveAccessibleName('Note image');
+    await page.keyboard.press('Enter');
+    const preview = page.getByRole('dialog', { name: 'View image', exact: true });
+    await expect(preview.getByRole('img')).toHaveAttribute('src', `${base}${fixtureImage}`);
+    await page.keyboard.press('Escape');
+    await expect(preview).toHaveCount(0);
+    await expect(image).toBeFocused();
 
     respond = null;
     await photos.click();
@@ -1228,8 +1235,9 @@ async function toolboxGroups(browser) {
     const links = Array.from({ length: 25 }, (_, index) => ({
       id: index + 1, title: index === (kind === 'funny' ? 0 : 23) ? longTitle : `${kind} ${index + 1}`,
       classify: index === 23 ? longGroup : classes[index % classes.length],
-      cover: index === 23 && kind === 'favorites' ? fixtureImage : null,
-      url: kind === 'funny' ? audioPath : null, introduction: index === 23 ? longIntroduction : null,
+      cover: (index === 23 && kind === 'favorites') || (index === 0 && kind === 'funny') ? fixtureImage : null,
+      url: kind === 'funny' ? (index === 4 ? 'data:audio/wav,unsupported' : audioPath) : null,
+      introduction: index === 23 ? longIntroduction : null,
       link_type: kind, create_time: null,
     }));
     return route.fulfill({ json: pageOf(links, url) });
@@ -1289,6 +1297,9 @@ async function toolboxGroups(browser) {
     await expect(nextTrack).toBeVisible();
     await expect(page.locator('.music-layout h2').first()).toHaveText(longTitle);
     const player = page.locator('audio');
+    const trackCover = page.locator('.music-cover');
+    await expect(trackCover).toHaveAttribute('src', `${base}${fixtureImage}`);
+    await expect(page.getByRole('button', { name: 'funny 5', exact: true })).toHaveCount(0);
     await expect(player).toHaveAttribute('src', `${base}${audioPath}`);
     await expectViewportWidth();
     const playerBox = await player.boundingBox();
@@ -1298,6 +1309,7 @@ async function toolboxGroups(browser) {
     await nextTrack.press('Enter');
     await expect(nextTrack).toBeFocused();
     await expect(page.locator('.music-layout h2').first()).toHaveText('funny 2');
+    await expect(trackCover).toHaveCount(0);
     await expect(nextTrack).toHaveCSS('background-color', 'rgb(24, 38, 48)');
     await expect(nextTrack).toHaveCSS('color', 'rgb(145, 221, 204)');
     await expect(nextTrack.locator('small')).toHaveCSS('color', 'rgb(182, 201, 206)');
@@ -1892,14 +1904,16 @@ async function journalMetadata(browser) {
   const author = 'InternationalArchiveOfFieldRecordingsAndSoundDesign';
   await mockApi(page, { authenticated: false });
   const note = {
-    id: 1, user_id: 1, username: author, content: 'A public journal entry.', image_path: null,
+    id: 1, user_id: 1, username: author, content: 'A public journal entry.', image_path: fixtureImage,
     is_public: 1, create_time: '2026-10-08T21:03:07Z', like_count: 0,
   };
+  const entries = [note, { ...note, id: 2, image_path: 'data:image/png,unsupported' }];
   await page.route('**/api/v1/notes/page?*', route =>
-    route.fulfill({ json: pageOf([note], new URL(route.request().url())) }));
+    route.fulfill({ json: pageOf(entries, new URL(route.request().url())) }));
   try {
     await page.goto(`${base}/jotting?lang=en`);
-    const card = page.locator('.wall-reading-layout .wall-card');
+    const cards = page.locator('.wall-reading-layout .wall-card');
+    const card = cards.first();
     await expect(card.locator('small')).toHaveText(`${author} · 2026-10-08 21:03:07 UTC`);
     await page.evaluate(() => document.fonts.ready);
     await expect.poll(() => card.evaluate(node => {
@@ -1910,6 +1924,15 @@ async function journalMetadata(browser) {
       return text.left >= bounds.left && text.right <= bounds.right && text.bottom <= bounds.bottom &&
         document.documentElement.scrollWidth === innerWidth;
     })).toBe(true);
+    const image = cards.getByRole('button', { name: 'Enlarge image', exact: true });
+    await expect(image).toHaveCount(1);
+    await expect(image.locator('img')).toHaveAccessibleName('Post image');
+    await image.press('Enter');
+    const preview = page.getByRole('dialog', { name: 'View image', exact: true });
+    await expect(preview.getByRole('img')).toHaveAttribute('src', `${base}${fixtureImage}`);
+    await page.keyboard.press('Escape');
+    await expect(preview).toHaveCount(0);
+    await expect(image).toBeFocused();
   } finally { await page.close(); }
 }
 
