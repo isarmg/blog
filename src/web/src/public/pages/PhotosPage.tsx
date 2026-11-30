@@ -4,10 +4,7 @@ import { t } from "@xcss/web/admin-ui/i18n";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ImageLightbox, type ImagePreview } from "../../shared/MediaPreview";
 import { PublicChrome } from "../PublicChrome";
-import {
-  PhotoGrid, mergePhotoPage, readPhotoPage, usePhotoPageFocus,
-  type PhotoItem, type PhotoPageSummary,
-} from "../PhotoGallery";
+import { PhotoGrid, usePhotoPages } from "../PhotoGallery";
 
 export function PhotosPage() {
   const [classes, setClasses] = useState<LinkClass[]>([]);
@@ -139,49 +136,7 @@ function PhotoCollection({
   classify: string | null;
   onPreview: (preview: ImagePreview) => void;
 }) {
-  const [page, setPage] = useState(1);
-  const [result, setResult] = useState<PhotoPageSummary | null>(null);
-  const [items, setItems] = useState<PhotoItem[]>([]);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(true),
-    [attempt, setAttempt] = useState(0);
-  const loading = useRef(false),
-    loadedPage = useRef(0);
-  const { pageAction, endMessage, recordPageActionFocus } = usePhotoPageFocus(result);
-  useEffect(() => {
-    if (classify === null) return;
-    const controller = new AbortController();
-    loading.current = true;
-    setBusy(true);
-    void readPhotoPage(page, classify, controller.signal)
-      .then(({ items: incoming, summary }) => {
-        if (!controller.signal.aborted) {
-          loadedPage.current = page;
-          recordPageActionFocus();
-          setResult(summary);
-          setError("");
-          setItems((current) => mergePhotoPage(current, incoming, page));
-        }
-      })
-      .catch(() => {
-        if (!controller.signal.aborted)
-          setError(t("相册加载失败", "Unable to load photos"));
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          loading.current = false;
-          setBusy(false);
-        }
-      });
-    return () => controller.abort();
-  }, [classify, page, attempt, recordPageActionFocus]);
-  function loadMore() {
-    if (busy || loading.current) return;
-    loading.current = true;
-    setBusy(true);
-    setPage(loadedPage.current + 1);
-    setAttempt((value) => value + 1);
-  }
+  const { result, items, error, busy, pageAction, endMessage, loadMore, retry } = usePhotoPages(classify);
   return (
     <>
       {busy && !result && !error && (
@@ -198,7 +153,7 @@ function PhotoCollection({
           type="button"
           aria-disabled={busy}
           tabIndex={busy ? -1 : undefined}
-          onClick={loadMore}
+          onClick={error ? retry : loadMore}
         >
           {error ? t("重试", "Try again") : t("下一页", "Next page")}
         </button>

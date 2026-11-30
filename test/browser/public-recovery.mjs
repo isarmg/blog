@@ -886,6 +886,7 @@ async function lovePhotoRecovery(browser) {
   const page = await browser.newPage({ locale: 'en', viewport: { width: 1280, height: 900 } });
   const album = 'GoldenHourAroundTheAlpineValleys';
   let failClasses, failPhotos, classReads, shortPage = false;
+  let heldPage, lastPhotoClass;
   const photoReads = [];
   const photo = id => ({
     id, title: id === 23 ? null : `Photo ${id}`, classify: album,
@@ -899,10 +900,17 @@ async function lovePhotoRecovery(browser) {
       ? route.fulfill({ status: 409, json: { code: 'conflict', retryable: false } })
       : route.fulfill({ json: [{ classify: album, count: photos.length }] });
   });
-  await page.route('**/api/v1/links/page?kind=lovePhoto&*', route => {
+  await page.route('**/api/v1/links/page?kind=lovePhoto&*', async route => {
     const url = new URL(route.request().url());
     const result = pageOf(photos, url);
+    lastPhotoClass = url.searchParams.get('classify');
     photoReads.push(result.page);
+    if (heldPage && result.page === 2) {
+      const hold = heldPage;
+      heldPage = null;
+      await hold;
+      if (route.request().failure()) return;
+    }
     if (shortPage && result.page === 2) return route.fulfill({ json: { ...result, items: [], total: 100 } });
     return failPhotos && result.page === 2 ? unavailable(route) : route.fulfill({ json: result });
   });
@@ -935,6 +943,26 @@ async function lovePhotoRecovery(browser) {
       assert.deepEqual(photoReads, photoFailure ? [1, 2, 2] : [1]);
     }
 
+    photoReads.length = 0;
+    await page.goto(`${base}/love?lang=en`);
+    await expect(gallery).toHaveCount(12);
+    const { promise, resolve } = Promise.withResolvers();
+    heldPage = promise;
+    const pageTwo = page.waitForRequest('**/api/v1/links/page?kind=lovePhoto&page=2&size=12');
+    const tabs = page.getByRole('navigation', { name: 'Love journal content', exact: true });
+    try {
+      await more.click();
+      const pending = await pageTwo;
+      const canceled = page.waitForEvent('requestfailed', (request) => request === pending);
+      await tabs.getByRole('button', { name: /^Moments/ }).click();
+      await canceled;
+    } finally {
+      resolve();
+    }
+    await tabs.getByRole('button', { name: /^Photos/ }).click();
+    await expect(gallery).toHaveCount(13);
+    assert.deepEqual(photoReads, [1, 2, 2], 'Returning to Photos resumes the interrupted page');
+
     photos = Array.from({ length: 23 }, (_, index) => photo(23 - index));
     photoReads.length = 0;
     await page.goto(`${base}/love?lang=en`);
@@ -965,6 +993,14 @@ async function lovePhotoRecovery(browser) {
     await expect(page.locator('#love-panel')).toHaveAttribute('aria-busy', 'false');
     await expect(more).toHaveCount(0);
     assert.deepEqual(photoReads, [1, 2], 'An empty category page ends browsing even with a stale larger total');
+    assert.equal(lastPhotoClass, album);
+
+    const all = page.getByRole('button', { name: /^All \d+$/ });
+    await all.click();
+    await expect(all).toHaveAttribute('aria-pressed', 'true');
+    await expect(gallery).toHaveCount(12);
+    assert.deepEqual(photoReads, [1, 2, 1]);
+    assert.equal(lastPhotoClass, null);
 
     await page.setViewportSize({ width: 320, height: 700 });
     const filter = page.getByRole('button', { name: new RegExp(`^${album} `) });
@@ -1000,6 +1036,11 @@ async function lovePhotoRecovery(browser) {
       await page.keyboard.press('Escape');
       await expect(image).toBeFocused();
     }
+
+    photos = [];
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'No photos in this collection yet', exact: true })).toBeVisible();
+    await expect(more).toHaveCount(0);
   } finally { await page.close(); }
 }
 

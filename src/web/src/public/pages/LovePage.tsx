@@ -15,10 +15,7 @@ import { ImageLightbox, safeImageUrl, type ImagePreview } from "../../shared/Med
 import { BrowsePager, useBrowseFocus } from "../BrowsePager";
 import { useBrowseData } from "../browse";
 import { NotePhotoButton } from "../NotePhotoButton";
-import {
-  PhotoGrid, mergePhotoPage, readPhotoPage, usePhotoPageFocus,
-  type PhotoItem, type PhotoPageSummary,
-} from "../PhotoGallery";
+import { PhotoGrid, usePhotoPages } from "../PhotoGallery";
 import { PublicChrome, useSiteInfo } from "../PublicChrome";
 import { PublicComments } from "../PublicComments";
 import { ReferencePetals } from "../ReferencePetals";
@@ -94,16 +91,9 @@ export function LovePage() {
   const [classFailure, setClassFailure] = useState("");
   const [classAttempt, setClassAttempt] = useState(0);
   const [classify, setClassify] = useState("");
-  const [photoPage, setPhotoPage] = useState(1);
-  const [photos, setPhotos] = useState<PhotoItem[]>([]);
-  const [photoResult, setPhotoResult] = useState<PhotoPageSummary | null>(null);
-  const [allPhotoTotal, setAllPhotoTotal] = useState<number | null>(null);
-  const [photoBusy, setPhotoBusy] = useState(true);
-  const [photoFailure, setPhotoFailure] = useState("");
-  const [photoAttempt, setPhotoAttempt] = useState(0);
-  const photoLoading = useRef(false),
-    loadedPhotoPage = useRef(0);
-  const { pageAction, endMessage, recordPageActionFocus } = usePhotoPageFocus(photoResult);
+  const photoPages = usePhotoPages(classify, { active: tab === "photos", detailedErrors: true });
+  const { items: photos, busy: photoBusy, pageAction, endMessage } = photoPages;
+  const photoFailure = photoBusy ? "" : photoPages.error;
   const photoHeading = useRef<HTMLHeadingElement>(null);
   const photoRetry = useRef<HTMLButtonElement>(null);
   const [lightbox, setLightbox] = useState<ImagePreview | null>(null);
@@ -151,41 +141,6 @@ export function LovePage() {
       });
     return () => controller.abort();
   }, [classAttempt]);
-  useEffect(() => {
-    if (tab !== "photos") {
-      photoLoading.current = false;
-      return;
-    }
-    const controller = new AbortController();
-    photoLoading.current = true;
-    setPhotoBusy(true);
-    setPhotoFailure("");
-    void readPhotoPage(photoPage, classify, controller.signal)
-      .then(({ items: incoming, summary }) => {
-        if (controller.signal.aborted) return;
-        loadedPhotoPage.current = photoPage;
-        recordPageActionFocus();
-        setPhotoResult(summary);
-        if (!classify) setAllPhotoTotal(summary.total);
-        setPhotos((current) => mergePhotoPage(current, incoming, photoPage));
-      })
-      .catch((reason) => {
-        if (!controller.signal.aborted)
-          setPhotoFailure(
-            publicErrorMessage(
-              reason,
-              t("相册加载失败", "Unable to load photos"),
-            ),
-          );
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          photoLoading.current = false;
-          setPhotoBusy(false);
-        }
-      });
-    return () => controller.abort();
-  }, [tab, classify, photoPage, photoAttempt, recordPageActionFocus]);
   useLayoutEffect(() => {
     const focused = document.activeElement;
     if (!focused?.matches(":focus-visible")) return;
@@ -222,18 +177,8 @@ export function LovePage() {
     ];
   function chooseClass(value: string) {
     if (value === classify) return;
-    loadedPhotoPage.current = 0;
     setClassify(value);
-    setPhotoPage(1);
-    setPhotos([]);
-    setPhotoResult(null);
-  }
-  function loadMorePhotos() {
-    if (photoLoading.current) return;
-    photoLoading.current = true;
-    setPhotoBusy(true);
-    setPhotoPage(loadedPhotoPage.current + 1);
-    setPhotoAttempt((value) => value + 1);
+    photoPages.reset();
   }
   const retryPhotoFailures: MouseEventHandler<HTMLButtonElement> = (event) => {
     if (event.currentTarget.matches(":focus-visible")) {
@@ -241,11 +186,7 @@ export function LovePage() {
       destination?.focus();
     }
     if (classFailure) setClassAttempt((value) => value + 1);
-    if (photoFailure && !photoLoading.current) {
-      photoLoading.current = true;
-      setPhotoBusy(true);
-      setPhotoAttempt((value) => value + 1);
-    }
+    if (photoFailure) photoPages.retry();
   };
   function showTab(value: Tab) {
     if (value === "notes" && tab !== value) noteData.retry();
@@ -260,7 +201,7 @@ export function LovePage() {
 
   const heroCover = safeImageUrl(love?.bg_cover);
   const letterBackground = mediaBackground(site?.media.love_letter_background);
-  const photoTotal = photoResult?.total ?? null;
+  const photoTotal = photoPages.result?.total ?? null;
   return (
     <PublicChrome site={site} plainHeader title={t("恋爱笔记", "Love journal")}>
       <ReferencePetals />
@@ -395,7 +336,7 @@ export function LovePage() {
                     >
                       {t("全部", "All")}{" "}
                       <small>
-                        {allPhotoTotal ??
+                        {photoPages.allTotal ??
                           (classes.length
                             ? classes.reduce((sum, item) => sum + item.count, 0)
                             : null)}
@@ -449,20 +390,20 @@ export function LovePage() {
                       <PhotoGrid items={photos} onPreview={setLightbox} />
                     )
                   )}
-                  {photoResult?.hasMore ? (
+                  {photoPages.result?.hasMore ? (
                     <button
                       ref={pageAction}
                       type="button"
                       className="travel-more"
                       aria-disabled={photoBusy}
                       tabIndex={photoBusy ? -1 : undefined}
-                      onClick={loadMorePhotos}
+                      onClick={photoPages.loadMore}
                     >
                       {photoBusy
                         ? t("加载中…", "Loading…")
                         : t("加载更多照片", "Load more photos")}
                     </button>
-                  ) : photoResult && photoPage > 1 && (
+                  ) : photoPages.result && photoPages.page > 1 && (
                     <p ref={endMessage} className="travel-end" tabIndex={-1}>
                       {t("已到相册末尾", "End of this photo collection")}
                     </p>
