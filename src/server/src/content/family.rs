@@ -18,10 +18,23 @@ pub(super) struct PublicFamily {
     countdown_time: Option<String>,
     family_info: Option<String>,
 }
+macro_rules! family_columns {
+    () => {
+        "id,bg_cover,man_cover,woman_cover,man_name,woman_name,timing,countdown_title,countdown_time,family_info"
+    };
+}
 pub(super) async fn family(State(state): State<AppState>) -> ApiResult<Vec<PublicFamily>> {
     let author = crate::site_author_id(&state.pool).await?;
-    Ok(Json(sqlx::query_as::<_,PublicFamily>("SELECT id,bg_cover,man_cover,woman_cover,man_name,woman_name,timing,countdown_title,countdown_time,family_info FROM family WHERE user_id=? AND status=1")
-        .bind(author).fetch_all(&state.pool).await?))
+    Ok(Json(
+        sqlx::query_as(concat!(
+            "SELECT ",
+            family_columns!(),
+            " FROM family WHERE user_id=? AND status=1"
+        ))
+        .bind(author)
+        .fetch_all(&state.pool)
+        .await?,
+    ))
 }
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -34,10 +47,14 @@ pub(super) struct AdminFamily {
 pub(super) async fn content_family(State(state): State<AppState>) -> ApiResult<Vec<AdminFamily>> {
     let author = crate::site_author_id(&state.pool).await?;
     Ok(Json(
-        sqlx::query_as("SELECT * FROM family WHERE user_id=?")
-            .bind(author)
-            .fetch_all(&state.pool)
-            .await?,
+        sqlx::query_as(concat!(
+            "SELECT ",
+            family_columns!(),
+            ",status FROM family WHERE user_id=?"
+        ))
+        .bind(author)
+        .fetch_all(&state.pool)
+        .await?,
     ))
 }
 #[derive(Deserialize)]
@@ -110,9 +127,13 @@ pub(super) async fn create_family(
     let mut transaction = crate::content::begin_mutation(&state.pool, &identity).await?;
     let author = crate::site_author_id(&mut *transaction).await?;
     let family = input.write_query(
-        "INSERT INTO family(user_id,bg_cover,man_cover,woman_cover,man_name,woman_name,timing,countdown_title,countdown_time,family_info,status)
+        concat!(
+            "INSERT INTO family(user_id,bg_cover,man_cover,woman_cover,man_name,woman_name,timing,countdown_title,countdown_time,family_info,status)
          SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11 WHERE NOT EXISTS (SELECT 1 FROM family WHERE user_id=?1)
-         RETURNING *",
+         RETURNING ",
+            family_columns!(),
+            ",status"
+        ),
         author,
     )
         .fetch_optional(&mut *transaction)
@@ -131,9 +152,13 @@ pub(super) async fn update_family(
     let mut transaction = crate::content::begin_mutation(&state.pool, &identity).await?;
     let author = crate::site_author_id(&mut *transaction).await?;
     let family = input.write_query(
-        "UPDATE family SET bg_cover=?2,man_cover=?3,woman_cover=?4,man_name=?5,woman_name=?6,timing=?7,
+        concat!(
+            "UPDATE family SET bg_cover=?2,man_cover=?3,woman_cover=?4,man_name=?5,woman_name=?6,timing=?7,
          countdown_title=?8,countdown_time=?9,family_info=?10,status=?11,update_time=CURRENT_TIMESTAMP
-         WHERE id=?12 AND user_id=?1 RETURNING *",
+         WHERE id=?12 AND user_id=?1 RETURNING ",
+            family_columns!(),
+            ",status"
+        ),
         author,
     )
     .bind(id)

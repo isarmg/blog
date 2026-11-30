@@ -94,15 +94,13 @@ async fn family_is_admin_owned_and_other_authors_stay_isolated() {
             assert_eq!(response.status(), StatusCode::NOT_FOUND, "{method} {id}");
         }
     }
-    let response = admin(
-        &app,
-        &session,
-        "PUT",
-        "/api/v1/content/family/2",
-        details(false),
-    )
-    .await;
+    let home_path = "/api/v1/content/family/2";
+    let response = admin(&app, &session, "PUT", home_path, details(false)).await;
     assert_eq!(response.status(), StatusCode::OK);
+    let mut updated = details(false);
+    updated["id"] = 2.into();
+    updated["status"] = 0.into();
+    assert_eq!(body_json(response).await, updated);
     assert_eq!(public_home(&app).await, serde_json::json!([]));
     let response = admin(
         &app,
@@ -113,14 +111,7 @@ async fn family_is_admin_owned_and_other_authors_stay_isolated() {
     )
     .await;
     assert_eq!(response.status(), StatusCode::CONFLICT);
-    let response = admin(
-        &app,
-        &session,
-        "DELETE",
-        "/api/v1/content/family/2",
-        serde_json::json!({}),
-    )
-    .await;
+    let response = admin(&app, &session, "DELETE", home_path, serde_json::json!({})).await;
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(public_home(&app).await, serde_json::json!([]));
     let response = admin(
@@ -229,6 +220,14 @@ async fn concurrent_family_creation_only_creates_one_home() {
     let home = public_home(&app).await;
     assert_eq!(home.as_array().unwrap().len(), 1);
     assert_eq!(home[0]["man_name"], "Owner");
+    let mut expected = home[0].clone();
+    expected["status"] = 1.into();
+    let created = if first.status() == StatusCode::OK {
+        first
+    } else {
+        second
+    };
+    assert_eq!(body_json(created).await, expected);
 }
 
 #[tokio::test]
