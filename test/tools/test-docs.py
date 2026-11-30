@@ -112,13 +112,23 @@ A setext title
             root = Path(directory)
             origin = root / 'vendor/example-1.0.0'
             origin.mkdir(parents=True)
-            (root / 'README.md').write_text('[index](missing.md)')
-            (origin / 'README.md').write_text('[old](missing.md)')
+            (root / 'README.md').write_text(
+                '[index](missing.md)\n[crate](vendor/example-1.0.0#notice)\n'
+                '[bad heading](vendor/example-1.0.0/README.md#missing)\n')
+            (origin / 'README.md').write_text('# Notice\n[old](missing.md)')
             (origin / 'Cargo.toml').write_text('[package]\nreadme="missing.md"\n')
-            errors, _ = check.check_links(root, check.documents(root))
-            self.assertEqual(len(errors), 1)
-            self.assertIn('README.md', errors[0])
+            errors, count = check.check_links(root, check.documents(root))
+            self.assertEqual(count, 3)
+            self.assertEqual(errors, [
+                'README.md:1: missing.md: target does not exist',
+                'README.md:3: vendor/example-1.0.0/README.md#missing: heading does not exist',
+            ])
             self.assertEqual(check.check_inputs(root), ([], 0))
+
+            project = root / 'src/vendor'
+            project.mkdir(parents=True)
+            (project / 'Cargo.toml').write_text('[package]\nreadme="../../vendor/example-1.0.0/README.md"\n')
+            self.assertEqual(check.check_inputs(root), ([], 1))
 
     def test_rust_literals_ignore_comments_and_string_examples(self):
         source = r'''// include_str!("absent.md")

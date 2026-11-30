@@ -217,11 +217,15 @@ def rust_includes(text: str) -> list[tuple[int, str]]:
     return result
 
 
-def source_files(root: Path, suffix: str) -> list[Path]:
+def source_files(root: Path, suffix: str, *, exclude_directory: Path | None = None) -> list[Path]:
     result = []
     for directory, children, files in os.walk(root):
-        children[:] = sorted(child for child in children if child not in {'.git', 'target', 'node_modules'})
-        result.extend(Path(directory) / name for name in files if name.endswith(suffix))
+        folder = Path(directory)
+        children[:] = sorted(
+            child for child in children
+            if child not in {'.git', 'target', 'node_modules'} and folder / child != exclude_directory
+        )
+        result.extend(folder / name for name in files if name.endswith(suffix))
     return result
 
 
@@ -240,9 +244,7 @@ def check_inputs(root: Path) -> tuple[list[str], int]:
                 target = (path.parent / name).resolve()
                 if not target.is_relative_to(root.resolve()) or not target.is_file():
                     errors.append(f'{path.relative_to(root)}:{line}: missing local documentation input: {name}')
-    for path in source_files(root, 'Cargo.toml'):
-        if path.is_relative_to(root / 'vendor'):
-            continue
+    for path in source_files(root, 'Cargo.toml', exclude_directory=root / 'vendor'):
         readme = tomllib.loads(path.read_text()).get('package', {}).get('readme')
         if isinstance(readme, str):
             count += 1
