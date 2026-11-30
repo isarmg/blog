@@ -56,8 +56,21 @@ pub(super) async fn public_labels(
     State(state): State<AppState>,
     Query(query): Query<LabelQuery>,
 ) -> ApiResult<Vec<PublicLabel>> {
-    Ok(Json(sqlx::query_as::<_, PublicLabel>("SELECT l.id,l.sort_id,l.label_name,l.label_description,(SELECT COUNT(*) FROM article a WHERE a.label_id=l.id AND a.deleted=0 AND (a.view_status=1 OR a.password IS NOT NULL)) AS article_count FROM label l WHERE ? IS NULL OR l.sort_id=? ORDER BY l.id")
-        .bind(query.sort_id).bind(query.sort_id).fetch_all(&state.pool).await?))
+    macro_rules! labels_query {
+        ($filter:literal) => {
+            concat!(
+                "SELECT l.id,l.sort_id,l.label_name,l.label_description,",
+                "(SELECT COUNT(*) FROM article a WHERE a.label_id=l.id AND a.deleted=0 AND (a.view_status=1 OR a.password IS NOT NULL)) AS article_count FROM label l",
+                $filter,
+                " ORDER BY l.id"
+            )
+        };
+    }
+    let labels = match query.sort_id {
+        Some(sort_id) => sqlx::query_as(labels_query!(" WHERE l.sort_id=?")).bind(sort_id),
+        None => sqlx::query_as(labels_query!("")),
+    };
+    Ok(Json(labels.fetch_all(&state.pool).await?))
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

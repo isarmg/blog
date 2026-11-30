@@ -18,6 +18,53 @@ async fn seed(pool: &SqlitePool) {
 }
 
 #[tokio::test]
+async fn public_labels_preserve_order_and_article_counts_with_or_without_category() {
+    let (_directory, app, pool) = setup().await;
+    seed(&pool).await;
+    sqlx::raw_sql(
+        "UPDATE label SET label_description='About this label' WHERE id=2;
+         INSERT INTO article(id,user_id,sort_id,label_id,article_title,article_content,view_status,password,deleted)
+         VALUES (1,1,1,1,'Public','Body',1,NULL,0),(2,1,1,1,'Protected','Body',0,'fixture',0),
+         (3,1,1,1,'Hidden','Body',0,NULL,0),(4,1,1,1,'Deleted','Body',1,NULL,1),
+         (5,1,2,3,'Other category','Body',1,NULL,0);",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let labels = [
+        serde_json::json!({"id":1,"sort_id":1,"label_name":"Used","label_description":null,"article_count":2}),
+        serde_json::json!({"id":2,"sort_id":1,"label_name":"Unused","label_description":"About this label","article_count":0}),
+        serde_json::json!({"id":3,"sort_id":2,"label_name":"Other","label_description":null,"article_count":1}),
+        serde_json::json!({"id":4,"sort_id":1,"label_name":"Concurrent","label_description":null,"article_count":0}),
+    ];
+    for (filter, indexes) in [
+        ("", &[0, 1, 2, 3][..]),
+        ("?sort_id=1", &[0, 1, 3]),
+        ("?sort_id=2", &[2]),
+        ("?sort_id=0", &[]),
+        ("?sort_id=-1", &[]),
+        ("?sort_id=999", &[]),
+    ] {
+        let response = app
+            .clone()
+            .oneshot(
+                Request::get(format!("/api/v1/labels{filter}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK, "{filter}");
+        let expected: Vec<_> = indexes.iter().map(|&index| labels[index].clone()).collect();
+        assert_eq!(
+            body_json(response).await,
+            serde_json::json!(expected),
+            "{filter}"
+        );
+    }
+}
+
+#[tokio::test]
 async fn taxonomy_names_count_raw_unicode_scalars_and_store_trimmed_text() {
     let (_directory, app, pool) = setup().await;
     let session = login(&app).await;
