@@ -91,6 +91,58 @@ async function checkResourceEditor(page) {
   await page.unroute(pattern);
 }
 
+async function checkFriendApproval(page) {
+  const listPath = '**/api/v1/content/links?*';
+  const statusPath = '**/api/v1/content/links/*/status';
+  const friends = [1, 2].map(id => ({ ...linkRecord, id, title: `Friend ${id}`, link_type: 'friendUrl', status: 0 }));
+  const writes = [], reads = [];
+  const held = new Map();
+  await page.route(listPath, route => {
+    const url = new URL(route.request().url());
+    reads.push(url.search);
+    return route.fulfill({ json: pageOf(friends, url) });
+  });
+  await page.route(statusPath, route => {
+    const request = route.request();
+    const id = Number(new URL(request.url()).pathname.split('/').at(-2));
+    writes.push({ id, method: request.method(), body: request.postDataJSON() });
+    held.set(id, route);
+  });
+  try {
+    await page.goto(`${base}admin?lang=en&scenario=approval#links`);
+    const table = page.getByRole('table', { name: 'Content resource list', exact: true });
+    const row = id => table.getByRole('row', { name: new RegExp(`Friend ${id}\\b`) });
+    const approve = id => row(id).getByRole('button', { name: 'Approve', exact: true });
+    const expected = id => ({ id, method: 'PUT', body: { active: true } });
+    await row(1).getByRole('button', { name: 'Edit', exact: true }).focus();
+    await page.keyboard.press('Tab');
+    await expect(approve(1)).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => writes).toEqual([expected(1)]);
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Space');
+    await approve(2).press('Enter');
+    await expect.poll(() => writes).toEqual([expected(1), expected(2)]);
+
+    await failed(held.get(1));
+    await expect(page.getByRole('alert')).toContainText('temporarily unavailable');
+    await expect(approve(1)).toBeVisible();
+    await approve(1).press('Enter');
+    await expect.poll(() => writes).toEqual([expected(1), expected(2), expected(1)]);
+
+    for (const friend of friends) {
+      friend.status = 1;
+      await held.get(friend.id).fulfill({ json: friend });
+      await expect(row(friend.id).getByRole('cell', { name: 'Public', exact: true })).toBeVisible();
+    }
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    assert.deepEqual(reads, Array(3).fill('?page=1&size=20'));
+  } finally {
+    await page.unroute(listPath);
+    await page.unroute(statusPath);
+  }
+}
+
 async function checkHomeSectionSaveFocus(page) {
   const pattern = '**/api/v1/content/home-sections';
   const section = { id: 1, title: 'Original section', kind: 'latest', sort_id: null, priority: 0, enabled: true };
@@ -372,6 +424,7 @@ try {
       }));
 
       await checkResourceEditor(page);
+      await checkFriendApproval(page);
       await checkHomeSectionSaveFocus(page);
       for (const [kind, field, record] of cases) {
         const reads = [], pending = [];

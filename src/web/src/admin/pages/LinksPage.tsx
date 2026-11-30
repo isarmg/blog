@@ -33,6 +33,7 @@ const emptyLink = {
 export function LinksPage() {
   const [saving, setSaving] = useState(false);
   const savePending = useRef(false);
+  const approvalPending = useRef(new Set<number>());
   const editorHeading = useRef<HTMLHeadingElement>(null);
   const focusEditor = useRef(false);
   const { client, notify } = useAdminApplication();
@@ -134,6 +135,9 @@ export function LinksPage() {
     }
   }
   async function approve(id: number) {
+    const pending = approvalPending.current;
+    if (pending.has(id)) return;
+    pending.add(id);
     try {
       await client.request(`/api/v1/content/links/${id}/status`, isAdminLink, {
         method: "PUT",
@@ -143,6 +147,8 @@ export function LinksPage() {
       notify(t("友链已审核通过", "Friend link approved"));
     } catch (reason) {
       setFailure(publicErrorMessage(reason, t("审核失败", "Review failed")));
+    } finally {
+      pending.delete(id);
     }
   }
   return (
