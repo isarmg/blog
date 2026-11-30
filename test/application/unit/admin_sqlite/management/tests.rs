@@ -225,12 +225,23 @@ async fn login_waits_for_writer_then_revalidates_account() {
     let mut session = session_from_row(&row, 0).unwrap();
     session.session_id = Identifier::new("queued-login").unwrap();
     session.token_hash = [93; 32];
+    let subject_digest = crate::admin_auth::token_hash("admin");
     let login = crate::admin_core::LoginSuccess {
         session,
-        session_created_event: event(&f.context, "admin", SecurityAction::SessionCreated, now())
-            .unwrap(),
-        login_succeeded_event: event(&f.context, "admin", SecurityAction::LoginSucceeded, now())
-            .unwrap(),
+        session_created_event: event(
+            &f.context,
+            subject_digest,
+            SecurityAction::SessionCreated,
+            now(),
+        )
+        .unwrap(),
+        login_succeeded_event: event(
+            &f.context,
+            subject_digest,
+            SecurityAction::LoginSucceeded,
+            now(),
+        )
+        .unwrap(),
     };
     let mut writer = store.pool().begin_with("BEGIN IMMEDIATE").await.unwrap();
     sqlx::query("UPDATE _common_administrators SET session_version=session_version+1")
@@ -330,8 +341,22 @@ async fn own_account_update_is_atomic_and_keeps_identity() {
             .await,
         Err(ManagementError::Unauthorized)
     ));
-    let events: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM _common_security_audit_events WHERE action='administrator.account_updated'").fetch_one(f.service.store().pool()).await.unwrap();
-    assert_eq!(events, 1);
+    let events: Vec<(String, String, Vec<u8>, String)> = sqlx::query_as(
+        "SELECT action,event_id,subject_digest,request_id FROM _common_security_audit_events
+         WHERE action IN ('administrator.account_updated','administrator.sessions_revoked') ORDER BY rowid",
+    )
+    .fetch_all(f.service.store().pool())
+    .await
+    .unwrap();
+    assert_eq!(events.len(), 2);
+    assert_eq!(events[0].0, "administrator.account_updated");
+    assert_eq!(events[1].0, "administrator.sessions_revoked");
+    assert_ne!(events[0].1, events[1].1);
+    let expected_digest = crate::admin_auth::token_hash("renamed");
+    for (_, _, digest, request_id) in events {
+        assert_eq!(digest, expected_digest);
+        assert_eq!(request_id, "management-test");
+    }
 }
 
 #[tokio::test]
@@ -434,8 +459,15 @@ async fn stale_touch_cannot_overwrite_a_changed_csrf_hash() {
 #[tokio::test]
 async fn account_audit_failure_rolls_back_password_identity_and_session_revocation() {
     let f = fixture().await;
-    sqlx::raw_sql("CREATE TRIGGER reject_audit BEFORE INSERT ON _common_security_audit_events BEGIN SELECT RAISE(ABORT, 'injected audit failure'); END;")
-            .execute(f.service.store().pool()).await.unwrap();
+    let before = logical_snapshot(f.service.store().pool()).await;
+    sqlx::raw_sql(
+        "CREATE TRIGGER reject_audit BEFORE INSERT ON _common_security_audit_events
+         WHEN NEW.action='administrator.sessions_revoked'
+         BEGIN SELECT RAISE(ABORT, 'injected audit failure'); END;",
+    )
+    .execute(f.service.store().pool())
+    .await
+    .unwrap();
     assert!(matches!(
         f.service
             .update_own_account(
@@ -466,6 +498,7 @@ async fn account_audit_failure_rolls_back_password_identity_and_session_revocati
     .await
     .unwrap();
     assert_eq!(revoked, 0);
+    assert_eq!(logical_snapshot(f.service.store().pool()).await, before);
 }
 
 #[tokio::test]

@@ -3,7 +3,8 @@ use super::{
     revoke_administrator_sessions, session_authorized_on_connection, to_i64,
 };
 use crate::admin_core::{
-    AdministratorManagementContext, AdministratorMutation, AuditOutcome, ManagementError,
+    AdministratorManagementContext, AdministratorMutation, AuditOutcome, DIGEST_BYTES,
+    ManagementError,
 };
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -48,40 +49,32 @@ pub(super) async fn execute(
         return Err(ManagementError::Unauthorized);
     }
 
-    let (subject, action, revokes_sessions) = match mutation {
-        AdministratorMutation::UpdateOwnAccount {
-            username,
-            expected_password_hash,
-            password_hash,
-        } => {
-            crate::admin_auth::require_canonical_administrator_username(&username)?;
-            if let Some(hash) = &password_hash {
-                crate::admin_auth::require_current_password_hash(hash)?;
-            }
-            let id = context.identity.administrator_id();
-            let changed = sqlx::query("UPDATE _common_administrators SET username=?, password_hash=COALESCE(?, password_hash), session_version=session_version+1, updated_at_micros=? WHERE administrator_id=? AND active=1 AND password_hash=?")
-                .bind(&username).bind(password_hash).bind(timestamp).bind(id.as_str()).bind(expected_password_hash)
-                .execute(&mut *transaction).await.map_err(storage_error)?.rows_affected();
-            if changed != 1 {
-                return Err(ManagementError::Unauthorized);
-            }
-            revoke_administrator_sessions(&mut transaction, id, now)
-                .await
-                .map_err(ManagementError::Store)?;
-            (username, SecurityAction::AdministratorAccountUpdated, true)
-        }
-    };
-    let primary_event = event(context, &subject, action, now)?;
-    insert_audit(&mut transaction, &primary_event)
+    let AdministratorMutation::UpdateOwnAccount {
+        username,
+        expected_password_hash,
+        password_hash,
+    } = mutation;
+    crate::admin_auth::require_canonical_administrator_username(&username)?;
+    if let Some(hash) = &password_hash {
+        crate::admin_auth::require_current_password_hash(hash)?;
+    }
+    let id = context.identity.administrator_id();
+    let changed = sqlx::query("UPDATE _common_administrators SET username=?, password_hash=COALESCE(?, password_hash), session_version=session_version+1, updated_at_micros=? WHERE administrator_id=? AND active=1 AND password_hash=?")
+        .bind(&username).bind(password_hash).bind(timestamp).bind(id.as_str()).bind(expected_password_hash)
+        .execute(&mut *transaction).await.map_err(storage_error)?.rows_affected();
+    if changed != 1 {
+        return Err(ManagementError::Unauthorized);
+    }
+    revoke_administrator_sessions(&mut transaction, id, now)
         .await
         .map_err(ManagementError::Store)?;
-    if revokes_sessions {
-        let event = event(
-            context,
-            &subject,
-            SecurityAction::AdministratorSessionsRevoked,
-            now,
-        )?;
+
+    let subject_digest = crate::admin_auth::token_hash(&username);
+    for action in [
+        SecurityAction::AdministratorAccountUpdated,
+        SecurityAction::AdministratorSessionsRevoked,
+    ] {
+        let event = event(context, subject_digest, action, now)?;
         insert_audit(&mut transaction, &event)
             .await
             .map_err(ManagementError::Store)?;
@@ -91,7 +84,7 @@ pub(super) async fn execute(
 
 fn event(
     context: &AdministratorManagementContext,
-    subject: &str,
+    subject_digest: [u8; DIGEST_BYTES],
     action: SecurityAction,
     now: u64,
 ) -> Result<SecurityAuditEvent, Failure> {
@@ -101,7 +94,7 @@ fn event(
         action,
         outcome: AuditOutcome::Success,
         actor_administrator_id: Some(context.identity.administrator_id().clone()),
-        subject_digest: Some(crate::admin_auth::token_hash(subject)),
+        subject_digest: Some(subject_digest),
         request_id: context.request_id.clone(),
         detail_json: "{}".into(),
         occurred_at_micros: now,
