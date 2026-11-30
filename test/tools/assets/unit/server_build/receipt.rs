@@ -67,9 +67,9 @@ fn self_consistent_receipt_cannot_replace_the_identity_embedded_in_binary() -> R
         &identity_bytes,
     )?;
     let stamp = SourceStamp {
-        source_revision: identity.source_revision.clone(),
+        source_revision: identity.source_revision,
         source_dirty: identity.source_dirty,
-        source_tree_sha256: identity.source_tree_sha256.clone(),
+        source_tree_sha256: identity.source_tree_sha256,
     };
     let mut receipt = read_compiled(
         temp.path(),

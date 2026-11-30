@@ -35,6 +35,13 @@ pub struct SourceStamp {
     pub source_tree_sha256: String,
 }
 
+// Field order preserves the source digest's canonical JSON encoding.
+#[derive(Serialize)]
+struct SourceFile {
+    executable: bool,
+    sha256: String,
+}
+
 pub fn source_stamp(root: &Path) -> Result<SourceStamp> {
     if canonicalize(Path::new(&git(root, &["rev-parse", "--show-toplevel"])?))?
         != canonicalize(root)?
@@ -90,11 +97,11 @@ pub fn source_stamp(root: &Path) -> Result<SourceStamp> {
         {
             continue;
         }
-        names.insert(name.to_owned());
+        names.insert(name);
     }
     let mut files = std::collections::BTreeMap::new();
     for name in names {
-        let path = root.join(&name);
+        let path = root.join(name);
         let info = match fs::symlink_metadata(&path) {
             Ok(info) => info,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
@@ -103,14 +110,16 @@ pub fn source_stamp(root: &Path) -> Result<SourceStamp> {
             }
         };
         if info.file_type().is_symlink() {
-            return Err(NativeBuildError::SourceSymlink(name));
+            return Err(NativeBuildError::SourceSymlink(name.to_owned()));
         }
         let bytes = crate::inventory::read(&path)?;
         use std::os::unix::fs::PermissionsExt;
-        let executable = info.permissions().mode() & 0o111 != 0;
         files.insert(
             name,
-            serde_json::json!({"sha256":crate::inventory::sha(&bytes),"executable":executable}),
+            SourceFile {
+                executable: info.permissions().mode() & 0o111 != 0,
+                sha256: crate::inventory::sha(&bytes),
+            },
         );
     }
     Ok(SourceStamp {

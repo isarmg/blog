@@ -1,11 +1,15 @@
 use super::*;
 use anyhow::Result;
+use std::os::unix::fs::PermissionsExt;
 
 #[test]
 fn source_stamp_covers_untracked_authored_bytes_and_ignores_generated_outputs() -> Result<()> {
     let temp = tempfile::tempdir()?;
     fs::write(temp.path().join(".gitignore"), "/target/\n")?;
     fs::write(temp.path().join("source.rs"), "original source")?;
+    let quoted = temp.path().join("quoted \"字\".rs");
+    fs::write(&quoted, "escaped UTF-8 name")?;
+    fs::set_permissions(&quoted, fs::Permissions::from_mode(0o755))?;
     fs::create_dir_all(temp.path().join("src/example"))?;
     fs::write(
         temp.path().join("src/example/Cargo.toml"),
@@ -34,6 +38,17 @@ fn source_stamp_covers_untracked_authored_bytes_and_ignores_generated_outputs() 
     )?;
     let original = source_stamp(temp.path())?;
     assert!(!original.source_dirty);
+    assert_eq!(
+        original.source_tree_sha256,
+        "d789b8feae07e2f10111aa559a8194dfa77013e38612029a61151643c51788e9",
+        "preserve the legacy digest of sorted paths and file metadata"
+    );
+    fs::set_permissions(&quoted, fs::Permissions::from_mode(0o644))?;
+    assert_ne!(
+        source_stamp(temp.path())?.source_tree_sha256,
+        original.source_tree_sha256
+    );
+    fs::set_permissions(&quoted, fs::Permissions::from_mode(0o755))?;
     #[cfg(unix)]
     {
         std::os::unix::fs::symlink("missing-source", temp.path().join("dangling-source"))?;
