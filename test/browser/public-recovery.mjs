@@ -338,6 +338,16 @@ async function readingLayout(browser) {
       if (desktop) await expectBelowHeader(nav);
       await page.keyboard.press('Tab');
       await expect(reading.getByRole('link', { name: 'Station index', exact: true })).toBeFocused();
+      if (width === 1280) {
+        const active = outline.locator('a.active');
+        for (const id of ['section-5', 'section-2']) {
+          await reading.locator(`#${id}`).evaluate(node =>
+            window.scrollBy({ top: node.getBoundingClientRect().top - 120, behavior: 'instant' }));
+          await expect(active).toHaveAttribute('href', `#${id}`);
+        }
+        await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+        await expect(active).toHaveCount(0);
+      }
     }
 
     content = 'An article without section headings.';

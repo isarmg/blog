@@ -30,6 +30,8 @@ export function ReadingLayout({ readingRef, headings, children }: {
         });
       }
     }
+    // The active entry is the last matching heading in article order.
+    const headingsFromEnd = headingNodes.reverse();
     let frame = 0;
     const update = () => {
       cancelAnimationFrame(frame);
@@ -47,12 +49,7 @@ export function ReadingLayout({ readingRef, headings, children }: {
             ),
           ),
         );
-        let current = "";
-        for (const heading of headingNodes) {
-          if (heading.getBoundingClientRect().top <= 150)
-            current = heading.id;
-        }
-        setActive(current);
+        setActive(headingsFromEnd.find((heading) => heading.getBoundingClientRect().top <= 150)?.id ?? "");
       });
     };
     update();
