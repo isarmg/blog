@@ -208,10 +208,7 @@ pub fn build(options: &crate::Options, request: BuildRequest<'_>) -> Result<Path
             .to_string_lossy()
     ));
     validate_destination(&destination)?;
-    publish_bytes(
-        &destination,
-        &serde_json::to_vec(&receipt).expect("invariant: receipt fields serialize to JSON"),
-    )?;
+    publish_bytes(&destination, &receipt::canonical_json(&receipt))?;
     if let Some(export) = std::env::var_os("BLOG_BUILD_METADATA_DIR") {
         artifact::export_metadata(receipt_directory.path(), Path::new(&export))?;
     }
