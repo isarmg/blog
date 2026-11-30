@@ -284,7 +284,7 @@ async fn anonymous_contract_rejects_forged_identity_without_echoing_sensitive_va
 
 #[tokio::test]
 async fn public_rejections_keep_one_request_identity_and_safe_error_contract() {
-    let (_directory, app, _pool) = setup().await;
+    let (directory, app, _pool) = setup().await;
     for (uri, method, content_type, payload, expected) in [
         (
             "/api/v1/tree-hole/guest",
@@ -322,6 +322,20 @@ async fn public_rejections_keep_one_request_identity_and_safe_error_contract() {
             StatusCode::NOT_FOUND,
         ),
         (
+            "/api?example=1",
+            "GET",
+            "application/json",
+            "",
+            StatusCode::NOT_FOUND,
+        ),
+        (
+            "/api/",
+            "POST",
+            "application/json",
+            "",
+            StatusCode::NOT_FOUND,
+        ),
+        (
             "/api/v1/articles",
             "POST",
             "application/json",
@@ -353,6 +367,16 @@ async fn public_rejections_keep_one_request_identity_and_safe_error_contract() {
         assert!(!value.to_string().contains("PrivatePassphrase"));
         assert!(!value.to_string().contains("invalid-secret-json"));
     }
+    std::fs::write(directory.path().join("api-report.txt"), "public report").unwrap();
+    let file = app
+        .oneshot(Request::get("/api-report.txt").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(file.status(), StatusCode::OK);
+    assert_eq!(
+        to_bytes(file.into_body(), 32).await.unwrap(),
+        "public report"
+    );
 }
 #[tokio::test]
 async fn public_visibility_and_password_are_enforced() {

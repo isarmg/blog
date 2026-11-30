@@ -64,6 +64,7 @@ pub(crate) fn router(state: RouterState, web: Option<PathBuf>) -> Result<Router,
         }
         routes
     };
+    let missing_api = get(|| async { absent() }).fallback(|| async { absent() });
     Ok(web_routes
         .route("/readyz", get(readiness).with_state(state.pool.clone()))
         .route("/api/v1/health", get(health).with_state(state.pool.clone()))
@@ -82,10 +83,9 @@ pub(crate) fn router(state: RouterState, web: Option<PathBuf>) -> Result<Router,
             state.origin,
             state.admin.clone(),
         )?)
-        .route(
-            "/api/{*path}",
-            get(|| async { absent() }).fallback(|| async { absent() }),
-        )
+        .route("/api", missing_api.clone())
+        .route("/api/", missing_api.clone())
+        .route("/api/{*path}", missing_api)
         .method_not_allowed_fallback(|| async {
             (
                 StatusCode::METHOD_NOT_ALLOWED,
