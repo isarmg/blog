@@ -4,7 +4,6 @@ import { formatUtcTime, parseUtcDate } from "../../shared/utc-time";
 import {
   isFamilies,
   isLinkClasses,
-  isLinkPage,
   isNotePage,
   type Family,
   type LinkClass,
@@ -16,7 +15,10 @@ import { ImageLightbox, safeImageUrl, type ImagePreview } from "../../shared/Med
 import { BrowsePager, useBrowseFocus } from "../BrowsePager";
 import { useBrowseData } from "../browse";
 import { NotePhotoButton } from "../NotePhotoButton";
-import { PhotoGrid, usePhotoPageFocus, type PhotoItem } from "../PhotoGallery";
+import {
+  PhotoGrid, mergePhotoPage, readPhotoPage, usePhotoPageFocus,
+  type PhotoItem, type PhotoPageSummary,
+} from "../PhotoGallery";
 import { PublicChrome, useSiteInfo } from "../PublicChrome";
 import { PublicComments } from "../PublicComments";
 import { ReferencePetals } from "../ReferencePetals";
@@ -94,10 +96,7 @@ export function LovePage() {
   const [classify, setClassify] = useState("");
   const [photoPage, setPhotoPage] = useState(1);
   const [photos, setPhotos] = useState<PhotoItem[]>([]);
-  const [photoResult, setPhotoResult] = useState<{
-    total: number;
-    hasMore: boolean;
-  } | null>(null);
+  const [photoResult, setPhotoResult] = useState<PhotoPageSummary | null>(null);
   const [allPhotoTotal, setAllPhotoTotal] = useState<number | null>(null);
   const [photoBusy, setPhotoBusy] = useState(true);
   const [photoFailure, setPhotoFailure] = useState("");
@@ -161,33 +160,14 @@ export function LovePage() {
     photoLoading.current = true;
     setPhotoBusy(true);
     setPhotoFailure("");
-    const filter = classify ? `&classify=${encodeURIComponent(classify)}` : "";
-    void request(
-      `/api/v1/links/page?kind=lovePhoto&page=${photoPage}&size=12${filter}`,
-      isLinkPage,
-      { signal: controller.signal },
-    )
-      .then((value) => {
+    void readPhotoPage(photoPage, classify, controller.signal)
+      .then(({ items: incoming, summary }) => {
         if (controller.signal.aborted) return;
         loadedPhotoPage.current = photoPage;
         recordPageActionFocus();
-        setPhotoResult({
-          total: value.total,
-          hasMore:
-            value.items.length === value.size && value.page * value.size < value.total,
-        });
-        if (!classify) setAllPhotoTotal(value.total);
-        setPhotos((current) =>
-          photoPage === 1
-            ? value.items
-            : [
-                ...current,
-                ...value.items.filter(
-                  (item) =>
-                    !current.some((existing) => existing.id === item.id),
-                ),
-              ],
-        );
+        setPhotoResult(summary);
+        if (!classify) setAllPhotoTotal(summary.total);
+        setPhotos((current) => mergePhotoPage(current, incoming, photoPage));
       })
       .catch((reason) => {
         if (!controller.signal.aborted)

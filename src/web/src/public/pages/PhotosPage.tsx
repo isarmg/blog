@@ -1,16 +1,13 @@
-import {
-  isLinkClasses,
-  isLinkPage,
-  type Link,
-  type LinkClass,
-  type Page,
-} from "../../api/contracts";
+import { isLinkClasses, type LinkClass } from "../../api/contracts";
 import { request } from "../../api/client";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ImageLightbox, type ImagePreview } from "../../shared/MediaPreview";
 import { PublicChrome } from "../PublicChrome";
-import { PhotoGrid, usePhotoPageFocus } from "../PhotoGallery";
+import {
+  PhotoGrid, mergePhotoPage, readPhotoPage, usePhotoPageFocus,
+  type PhotoItem, type PhotoPageSummary,
+} from "../PhotoGallery";
 
 export function PhotosPage() {
   const [classes, setClasses] = useState<LinkClass[]>([]);
@@ -143,8 +140,8 @@ function PhotoCollection({
   onPreview: (preview: ImagePreview) => void;
 }) {
   const [page, setPage] = useState(1);
-  const [result, setResult] = useState<Page<Link> | null>(null);
-  const [items, setItems] = useState<Link[]>([]);
+  const [result, setResult] = useState<PhotoPageSummary | null>(null);
+  const [items, setItems] = useState<PhotoItem[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(true),
     [attempt, setAttempt] = useState(0);
@@ -156,29 +153,14 @@ function PhotoCollection({
     const controller = new AbortController();
     loading.current = true;
     setBusy(true);
-    const filter = classify ? `&classify=${encodeURIComponent(classify)}` : "";
-    void request(
-      `/api/v1/links/page?kind=lovePhoto&page=${page}&size=12${filter}`,
-      isLinkPage,
-      { signal: controller.signal },
-    )
-      .then((value) => {
+    void readPhotoPage(page, classify, controller.signal)
+      .then(({ items: incoming, summary }) => {
         if (!controller.signal.aborted) {
           loadedPage.current = page;
           recordPageActionFocus();
-          setResult(value);
+          setResult(summary);
           setError("");
-          setItems((current) =>
-            page === 1
-              ? value.items
-              : [
-                  ...current,
-                  ...value.items.filter(
-                    (item) =>
-                      !current.some((existing) => existing.id === item.id),
-                  ),
-                ],
-          );
+          setItems((current) => mergePhotoPage(current, incoming, page));
         }
       })
       .catch(() => {
@@ -200,7 +182,6 @@ function PhotoCollection({
     setPage(loadedPage.current + 1);
     setAttempt((value) => value + 1);
   }
-  const hasMore = result && result.items.length === result.size && result.page * result.size < result.total;
   return (
     <>
       {busy && !result && !error && (
@@ -210,7 +191,7 @@ function PhotoCollection({
       )}
       {result && <PhotoGrid items={items} onPreview={onPreview} />}
       {error && <p role="alert">{error}</p>}
-      {error || hasMore ? (
+      {error || result?.hasMore ? (
         <button
           ref={pageAction}
           className="travel-more"

@@ -1,14 +1,33 @@
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useCallback, useLayoutEffect, useRef } from "react";
+import { request } from "../api/client";
+import { isLinkPage, type Link } from "../api/contracts";
 import { safeImageUrl, type ImagePreview } from "../shared/MediaPreview";
 
-export type PhotoItem = {
-  id: number;
-  title: string | null;
-  classify: string | null;
-  cover: string | null;
-  create_time: string | null;
-};
+export type PhotoItem = Pick<Link, "id" | "title" | "classify" | "cover" | "create_time">;
+
+export type PhotoPageSummary = { total: number; hasMore: boolean };
+
+export async function readPhotoPage(page: number, classify: string, signal: AbortSignal) {
+  const filter = classify ? `&classify=${encodeURIComponent(classify)}` : "";
+  const { items, total, page: receivedPage, size } = await request(
+    `/api/v1/links/page?kind=lovePhoto&page=${page}&size=12${filter}`,
+    isLinkPage,
+    { signal },
+  );
+  return {
+    items,
+    // A short page ends the collection even if the total is stale.
+    summary: { total, hasMore: items.length === size && receivedPage * size < total },
+  };
+}
+
+export function mergePhotoPage(current: PhotoItem[], incoming: PhotoItem[], page: number) {
+  if (page === 1) return incoming;
+  // New uploads can shift an already displayed photo onto the next page.
+  const additions = incoming.filter((item) => !current.some((photo) => photo.id === item.id));
+  return [...current, ...additions];
+}
 
 export function usePhotoPageFocus(result: object | null) {
   const pageAction = useRef<HTMLButtonElement>(null);
