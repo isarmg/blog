@@ -225,18 +225,15 @@
 .original-public .travel-end{text-align:center;color:var(--public-muted);padding:30px}
 
 .original-public .message-page{padding:0 0 70px;background:#f7f8fb}
-.original-public .message-hero{min-height:360px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:84px 20px 40px;text-align:center;color:#fff;background:linear-gradient(135deg,var(--public-banner-start,#1f5965),var(--public-banner-end,#233c4b))}
-.original-public .message-hero h1{margin:0;font-size:clamp(2.1rem,5vw,3.7rem);letter-spacing:.15em}
+.original-public .message-hero{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;color:#fff}
+.original-public .message-hero h1{margin:0}
 .original-public .message-hero p{margin:0}
-.original-public .message-hero form{display:flex;width:min(650px,100%);padding:6px;background:#fff;box-shadow:0 8px 24px #11283d33}
-.original-public .message-hero input{flex:1;min-width:0;border:0;outline:0;padding:10px 16px;background:transparent;color:#344}
-.original-public .message-hero button{border:0;border-radius:25px;padding:9px 20px;color:#fff;background:#65b8a6;cursor:pointer}
+.original-public .message-hero form{display:flex;padding:6px}
+.original-public .message-hero input{flex:1;min-width:0;border:0;outline:0;padding:10px 16px;background:transparent}
+.original-public .message-hero button{border-radius:25px;color:#fff;cursor:pointer}
 .original-public .message-hero button:is(:disabled,[aria-disabled=true]){opacity:.55;cursor:default}
-.original-public .message-barrage{position:relative;overflow:hidden;height:245px;background:linear-gradient(135deg,var(--public-banner-start,#1f5965),var(--public-banner-end,#233c4b));color:#fff}
-.original-public .message-barrage:before{content:'';position:absolute;inset:0;background:#14243c77}
-.original-public .message-barrage>p{position:relative;text-align:center;padding:85px 10px}
-.original-public .message-barrage-item{position:absolute;left:100%;z-index:1;white-space:nowrap;padding:8px 20px;border-radius:30px;background:#fff3;backdrop-filter:blur(5px);animation:message-float 25s linear infinite}
-.original-public .message-barrage-item span{margin-right:12px;color:#a9eee1}
+.original-public .message-barrage{overflow:hidden;color:#fff}
+.original-public .message-barrage-item{position:absolute;left:100%;z-index:1;white-space:nowrap;padding:8px 20px;border-radius:30px;backdrop-filter:blur(5px);animation:message-float 25s linear infinite}
 @keyframes message-float{to{transform:translateX(calc(-100vw - 150%))}}
 .original-public .message-comment-wrap{max-width:1060px;margin:35px auto;padding:0 20px}
 .original-public .message-comment-wrap .article-comments{background:#fff;padding:30px;box-shadow:0 8px 30px #14243c0c}
@@ -299,7 +296,7 @@
 .original-public .push-dialog h2{margin:0 0 15px;font-size:1.25rem;color:#777}.original-public .push-dialog h3{font-size:1.6rem;margin:10px 0 18px}.original-public .push-dialog img{display:block;width:100%;max-height:340px;object-fit:cover}
 .original-public .push-dialog>a{display:inline-block;margin-top:22px;padding:10px 32px;border-radius:30px;background:var(--blog-green);color:#fff;text-decoration:none}
 @media(max-width:650px){.original-public .love-page{margin:-50px -16px 0}.original-public .love-hero{min-height:330px}.original-public .love-pair img{width:72px;height:72px}.original-public .love-tabs{grid-template-columns:1fr;gap:9px}.original-public .love-tabs button{padding:12px 7px}}
-@media(prefers-reduced-motion:reduce){.original-public .message-barrage-item{animation:none;position:relative;left:auto;top:auto!important;display:inline-block;margin:7px}}
+@media(prefers-reduced-motion:reduce){.original-public .message-barrage-item{animation:none;position:relative;left:auto;top:auto!important;margin:7px}}
 
 @media(max-width:650px){
   .original-public .original-tag-panel{justify-content:flex-start;gap:9px;padding:15px;margin-bottom:34px}
@@ -348,20 +345,17 @@
 .original-public .travel-photo-empty{grid-column:1/-1;padding:42px 20px;border:1px dashed #cddedc;background:#fff;color:#859b9b;text-align:center}
 /* The message form sits over the same full-height background as its moving notes. */
 .original-public .message-hero{position:relative;min-height:100vh;box-sizing:border-box;padding:90px 20px 50px;background:linear-gradient(135deg,var(--public-banner-start,#1f5965),var(--public-banner-end,#233c4b))}
-.original-public .message-barrage{position:absolute;inset:60px 0 0;width:100%;height:auto;background:none;pointer-events:none}
-.original-public .message-barrage::before{display:none}
+.original-public .message-barrage{position:absolute;inset:60px 0 0;width:100%;height:auto;pointer-events:none}
 .original-public .message-barrage-item{display:flex;align-items:center;gap:9px;background:#122a4585;box-shadow:0 2px 12px #0002}
 .original-public .message-barrage-item img{width:27px;height:27px;object-fit:cover;border-radius:50%}
 .original-public .message-barrage-item span{margin:0;color:#fff}
-.original-public .message-form-wrap{position:relative;z-index:2;width:min(430px,100%);padding:18px;text-shadow:0 1px 6px #1227}
-.original-public .message-form-wrap>small{letter-spacing:.3em}
-.original-public .message-form-wrap h1{font-size:2.2rem}
-.original-public .message-form-wrap form{width:100%;background:#ffffff18;border:1px solid #fff;box-shadow:none;backdrop-filter:blur(4px)}
+.original-public .message-form-wrap{position:relative;z-index:2;text-shadow:0 1px 6px #1227}
+.original-public .message-form-wrap form{width:100%;border:1px solid #fff;box-shadow:none}
 .original-public .message-form-wrap input{color:#fff}
 .original-public .message-form-wrap input::placeholder{color:#fff}
 .original-public .message-form-wrap button{background:#fff2;border:1px solid #fff;padding:8px 18px}
 .original-public .message-comment-wrap{margin-top:45px}
-@media(max-width:650px){.original-public .message-hero{min-height:80vh}.original-public .message-form-wrap{padding:5px}}
+@media(max-width:650px){.original-public .message-hero{min-height:80vh}}
 
 /* Keep the visitor navigation and tools in the public visual language. */
 .original-public .public-mobile-title{display:none}
@@ -441,7 +435,6 @@
 .original-public .travel-content>.original-tag-panel{padding:0;margin-bottom:15px;background:transparent;box-shadow:none}
 .original-public .travel-content>.original-tag-panel button{min-width:auto;padding:12px 16px;border:0;background:#eef0f4;color:#222}
 .original-public .travel-content>h2{text-align:center;font-weight:700;color:#111}
-.original-public .message-hero{background:linear-gradient(135deg,var(--public-banner-start,#1f5965),var(--public-banner-end,#233c4b))}
 .original-public.page-message .public-header.plain-header,.original-public.page-love .public-header.plain-header{background:#17222baa;color:#fff}
 .original-public.page-message .public-main.extra-main,.original-public.page-love .public-main.extra-main{max-width:none;padding:0;margin:0}
 .original-public.page-love .love-page{margin:0}
