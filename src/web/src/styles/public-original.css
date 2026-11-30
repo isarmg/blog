@@ -19,11 +19,11 @@
 .original-public .home-layout{display:grid;grid-template-columns:minmax(230px,280px) minmax(0,780px);gap:40px;justify-content:center;align-items:start}
 .original-public .home-aside{padding-top:40px;display:grid;gap:30px}
 .original-public .home-aside>section,.original-public .aside-search{background:#fff;box-shadow:0 1px 20px -6px #0007;overflow:hidden}
-.original-public .aside-profile{display:flex;flex-direction:column;align-items:center;padding:20px 16px 25px}
-.original-public .aside-avatar{width:112px;height:112px;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:#fff9;color:#209b9b;font-family:serif;font-size:3.5rem;box-shadow:0 4px 16px #0002}
+.original-public .aside-profile{display:flex;flex-direction:column;align-items:center;min-height:292px;box-sizing:border-box;padding:25px 16px 22px}
+.original-public .aside-avatar{width:116px;height:116px;display:grid;place-items:center;overflow:hidden;border-radius:50%;font-family:serif;font-size:3.5rem;box-shadow:0 4px 16px #0002}
 .original-public .aside-avatar img{width:100%;height:100%;object-fit:cover}
-.original-public .aside-stats{width:80%;display:flex;justify-content:space-around;text-align:center}
-.original-public .aside-stats span{display:grid;gap:8px;font-size:.9rem}.original-public .aside-stats strong{font-size:1.15rem}
+.original-public .aside-stats{width:100%;display:flex;flex-wrap:wrap;justify-content:space-around;gap:8px;font-size:.9rem;text-align:center}
+.original-public .aside-stats span{display:grid;flex:1 1 0;gap:8px;font-size:.9rem}
 .original-public .aside-search label,.original-public .aside-recommended h2{display:block;margin:0 0 10px;color:var(--blog-green);font-size:1.15rem;font-weight:800}
 .original-public .aside-search input{min-width:0;flex:1;padding:0 12px;outline:0;font:inherit}
 .original-public .aside-search button{width:48px;color:var(--blog-green);font-size:1.7rem;line-height:1;cursor:pointer}
@@ -98,7 +98,6 @@
 .original-public .hero-article-info{z-index:2;position:relative;max-width:900px;text-shadow:0 2px 8px #0009;overflow-wrap:anywhere}
 .original-public .article-hero h1{font-size:clamp(1.4rem,2.5vw,2rem);letter-spacing:.025em;margin:0 0 12px}
 .original-public .hero-article-meta{margin:0;font-size:.88rem}
-.original-public .aside-avatar{width:120px;height:120px;background:#fff}
 .original-public .section-heading h2{display:flex;align-items:center;gap:8px}
 .original-public .section-squares{width:19px;height:19px;display:inline-block;flex:none;background:linear-gradient(#ff633e,#ff633e) 0 0/8px 8px no-repeat,linear-gradient(#ff633e,#ff633e) 11px 0/8px 8px no-repeat,linear-gradient(#ff633e,#ff633e) 0 11px/8px 8px no-repeat,linear-gradient(#ff633e,#ff633e) 11px 11px/8px 8px no-repeat}
 .original-public .section-heading a{font-size:.92rem;color:var(--blog-gray)}
@@ -309,7 +308,6 @@
 }
 
 /* Keep the original pages' content density: excerpts, counts and taxonomy belong to each card. */
-.original-public .aside-stats{width:100%;gap:8px}
 .original-public .article-card-body h3{margin:3px 0;font-size:1.06rem;line-height:1.45;min-height:1.45em}
 .original-public .article-card-stats{display:flex;flex-wrap:wrap;column-gap:.55em;width:100%;overflow-wrap:anywhere}
 .original-public .article-card-tags,.original-public .original-list-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
@@ -378,14 +376,10 @@
 .original-public .home-hero h1{font-size:2.15rem;letter-spacing:.03em;margin-bottom:25px}
 .original-public .hero-poem{font-size:1rem;padding:11px 17px;background:#122e38c7}
 .original-public .hero-down{bottom:68px;font-size:2.8rem}
-.original-public .aside-profile{min-height:292px;box-sizing:border-box;padding:25px 16px 22px}
-.original-public .aside-avatar{width:116px;height:116px}
 .original-public .aside-profile h2 {
-  max-inline-size: 100%; margin: 9px 0 17px; font-size: 1.72rem; color: #111;
+  max-inline-size: 100%; margin: 9px 0 17px; font-size: 1.72rem;
   overflow-wrap: anywhere; text-align: center;
 }
-.original-public .aside-stats { width: 100%; flex-wrap: wrap; font-size: .9rem; color: #333; }
-.original-public .aside-stats span { flex: 1 1 0; gap: 8px; }
 .original-public .aside-stats strong { font-size: .9rem; font-weight: 500; overflow-wrap: anywhere; }
 .original-public .aside-search,.original-public .aside-recommended{border:1px solid #edf0f1;box-shadow:0 2px 8px #0000000e!important}
 .original-public .aside-search{padding:15px}
