@@ -1,6 +1,8 @@
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 
+export type ImagePreview = { src: string; alt?: string };
+
 export function safeImageUrl(value: string | null | undefined) {
   if (!value) return null;
   try {

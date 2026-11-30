@@ -15,8 +15,9 @@ async function articleRecovery(browser) {
   page.on('pageerror', error => errors.push(error.message));
   await mockApi(page, { authenticated: false });
   const passwordHint = 'UseThePrivateJournalArchiveKeyFromTheSharedFieldRecordingNotes';
-  let scenario = 'loading', detailReads = 0, accessReads = 0, unlocks = 0;
-  let pendingDetail;
+  let scenario = 'loading', detailReads = 0, accessReads = 0;
+  const unlocks = [];
+  let pendingDetail, rejectedUnlock;
   await page.route('**/api/v1/articles/1', route => {
     detailReads++;
     if (scenario === 'loading') { pendingDetail = route; return; }
@@ -33,8 +34,12 @@ async function articleRecovery(browser) {
     return route.fulfill({ json: { password_required: scenario === 'restricted' ? 1 : 0, tips: passwordHint } });
   });
   await page.route('**/api/v1/articles/1/unlock', route => {
-    unlocks++;
-    assert.deepEqual(route.request().postDataJSON(), { password: 'correct password' });
+    const request = route.request().postDataJSON();
+    unlocks.push(request);
+    if (request.password === 'incorrect password') {
+      rejectedUnlock = route;
+      return;
+    }
     return route.fulfill({ json: { ...article, article_title: 'Protected story', password_required: 1, view_status: 0 } });
   });
   try {
@@ -94,8 +99,21 @@ async function articleRecovery(browser) {
       });
     })).toBe(true);
     const password = page.getByLabel('Access password', { exact: true });
+    await page.setViewportSize({ width: 320, height: 320 });
+    await password.fill('incorrect password');
+    await page.keyboard.press('Tab');
+    await expect(form.getByRole('button', { name: 'Read article', exact: true })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => Boolean(rejectedUnlock)).toBe(true);
+    await rejectedUnlock.fulfill({ status: 403, json: { code: 'forbidden', retryable: false } });
+    const issue = 'Incorrect password or article unavailable';
+    await expect(form.getByRole('alert')).toHaveText(issue);
+    await expect(form.getByRole('alert')).toBeInViewport({ ratio: 1 });
+    await expect(password).toHaveAccessibleDescription(issue);
+    await expect(password).toBeFocused();
+    await expect(password).toBeInViewport({ ratio: 1 });
     await password.fill('correct password');
-    await password.press('Enter');
+    await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { name: 'Protected story', exact: true })).toBeVisible();
     await expect(page.locator('.article-markdown')).toContainText('中文正文');
     await expect(form).toHaveCount(0);
@@ -105,7 +123,7 @@ async function articleRecovery(browser) {
     await expect(reading).toHaveAccessibleName('Protected story');
     await page.keyboard.press('Tab');
     await expect(reading.getByRole('link', { name: '← Back to articles', exact: true })).toBeFocused();
-    assert.equal(unlocks, 1);
+    assert.deepEqual(unlocks, [{ password: 'incorrect password' }, { password: 'correct password' }]);
 
     await page.setViewportSize({ width: 1280, height: 900 });
     scenario = 'public-after-404';
@@ -663,6 +681,7 @@ async function initialPhotoCollection(browser) {
     const close = lightbox.getByRole('button', { name: 'Close image', exact: true });
     const image = lightbox.getByRole('img');
     await expect(close).toBeFocused();
+    await expect(image).toHaveAccessibleName('Photo 1');
     await image.evaluate(node => node.decode());
     const closeBox = await close.boundingBox();
     const photoBox = await image.boundingBox();
@@ -780,14 +799,56 @@ async function photoCategoryRetryFocus(browser) {
   }
 }
 
+async function loveTabLayout(browser) {
+  const page = await browser.newPage({ locale: 'en', viewport: { width: 601, height: 900 }, reducedMotion: 'reduce' });
+  const withCovers = { ...site, media: {
+    ...site.media, love_moments_cover: fixtureImage, love_photos_cover: fixtureImage, love_wishes_cover: fixtureImage,
+  } };
+  const state = { authenticated: false, site };
+  await mockApi(page, state);
+  try {
+    const tabs = page.getByRole('navigation', { name: 'Love journal content', exact: true });
+    const cards = tabs.getByRole('button');
+    for (const [width, configuredSite] of [[601, site], [768, withCovers]]) {
+      state.site = configuredSite;
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${base}/love?lang=en`);
+      await page.evaluate(() => document.documentElement.style.setProperty('font-size', '32px', 'important'));
+      await expect(page.locator('html')).toHaveCSS('font-size', '32px');
+      await expect(tabs.locator('strong')).toHaveText(['Moments', 'Photos', 'Wishes']);
+      await expect(tabs.locator('img.love-tab-icon')).toHaveCount(configuredSite === withCovers ? 3 : 0);
+      await expect(cards.last()).toHaveAttribute('data-xcss-server-corner-state', 'paint');
+      await expect.poll(() => cards.evaluateAll(nodes => nodes.every(card => {
+        const bounds = card.getBoundingClientRect();
+        return [...card.querySelectorAll('strong, small')].every(node => {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          const text = range.getBoundingClientRect();
+          return text.left >= bounds.left && text.right <= bounds.right
+            && text.top >= bounds.top && text.bottom <= bounds.bottom;
+        });
+      }))).toBe(true);
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    }
+    const [moments, photos, wishes] = await cards.all();
+    await moments.focus();
+    await page.keyboard.press('Tab');
+    await expect(photos).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(wishes).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(wishes).toHaveAttribute('aria-pressed', 'true');
+  } finally { await page.close(); }
+}
+
 async function lovePhotoRecovery(browser) {
   const page = await browser.newPage({ locale: 'en', viewport: { width: 1280, height: 900 } });
   const album = 'GoldenHourAroundTheAlpineValleys';
   let failClasses, failPhotos, classReads, shortPage = false;
   const photoReads = [];
   const photo = id => ({
-    id, title: `Photo ${id}`, classify: album,
-    cover: id === 24 ? fixtureImage : null, url: null, introduction: null, link_type: 'lovePhoto', create_time: null,
+    id, title: id === 23 ? null : `Photo ${id}`, classify: album,
+    cover: id >= 23 ? fixtureImage : null, url: null, introduction: null, link_type: 'lovePhoto', create_time: null,
   });
   let photos = Array.from({ length: 13 }, (_, index) => photo(index + 1));
   await mockApi(page, { authenticated: false });
@@ -845,6 +906,15 @@ async function lovePhotoRecovery(browser) {
     await expect(gallery).toHaveCount(23);
     await expect(more).toHaveCount(0);
     assert.deepEqual(photoReads, [1, 2]);
+
+    const opener = page.getByRole('button', { name: `View photo: ${album}`, exact: true });
+    await opener.press('Enter');
+    const lightbox = page.getByRole('dialog', { name: 'View image', exact: true });
+    await expect(lightbox.getByRole('img')).toHaveAccessibleName(album);
+    await expect(lightbox.getByRole('button', { name: 'Close image', exact: true })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(lightbox).toHaveCount(0);
+    await expect(opener).toBeFocused();
 
     shortPage = true;
     photoReads.length = 0;
@@ -2064,6 +2134,7 @@ try {
       await photoRecovery(browser);
       await initialPhotoCollection(browser);
       await photoCategoryRetryFocus(browser);
+      await loveTabLayout(browser);
       await lovePhotoRecovery(browser);
       await photoContinuationFocus(browser);
       await loveNotesRecovery(browser);

@@ -1,6 +1,6 @@
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useCallback, useLayoutEffect, useRef } from "react";
-import { safeImageUrl } from "../shared/MediaPreview";
+import { safeImageUrl, type ImagePreview } from "../shared/MediaPreview";
 
 export type PhotoItem = {
   id: number;
@@ -37,7 +37,7 @@ export function PhotoGrid({
   onPreview,
 }: {
   items: PhotoItem[];
-  onPreview: (src: string | null) => void;
+  onPreview: (preview: ImagePreview) => void;
 }) {
   return (
     <div className="travel-grid">
@@ -52,7 +52,9 @@ export function PhotoGrid({
             key={item.id}
             disabled={!cover}
             aria-label={t("查看照片：{0}", "View photo: {0}", [title])}
-            onClick={() => onPreview(cover)}
+            onClick={() => {
+              if (cover) onPreview({ src: cover, alt: title });
+            }}
           >
             <span className="travel-photo-image">
               {cover ? (

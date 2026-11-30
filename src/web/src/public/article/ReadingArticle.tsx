@@ -7,7 +7,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type SyntheticEv
 import { languageHref } from "../../shared/language";
 import { PublicComments } from "../PublicComments";
 import { ArticleNews } from "./ArticleNews";
-import { ImageLightbox, PublicDialog } from "../../shared/MediaPreview";
+import { ImageLightbox, PublicDialog, type ImagePreview } from "../../shared/MediaPreview";
 
 function ArticleVideo({ url, poster }: { url: string; poster: string | null }) {
   const html = videoMarkup(url, poster);
@@ -19,7 +19,7 @@ export function ReadingArticle({ article, focusAfterUnlock = false }: { article:
   const [progress, setProgress] = useState(0);
   const [active, setActive] = useState("");
   const [copyrightOpen, setCopyrightOpen] = useState(false);
-  const [lightbox, setLightbox] = useState<{ src: string; alt: string } | null>(null);
+  const [lightbox, setLightbox] = useState<ImagePreview | null>(null);
   const [copyStatus, setCopyStatus] = useState("");
   useLayoutEffect(() => {
     if (focusAfterUnlock) {

@@ -12,7 +12,7 @@ import {
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEventHandler, type Ref } from "react";
 import { publicErrorMessage, request } from "../../api/client";
-import { ImageLightbox, safeImageUrl } from "../../shared/MediaPreview";
+import { ImageLightbox, safeImageUrl, type ImagePreview } from "../../shared/MediaPreview";
 import { BrowsePager, useBrowseFocus } from "../BrowsePager";
 import { useBrowseData } from "../browse";
 import { PhotoGrid, usePhotoPageFocus, type PhotoItem } from "../PhotoGallery";
@@ -107,7 +107,7 @@ export function LovePage() {
   const { pageAction, endMessage, recordPageActionFocus } = usePhotoPageFocus(photoResult);
   const photoHeading = useRef<HTMLHeadingElement>(null);
   const photoRetry = useRef<HTMLButtonElement>(null);
-  const [lightbox, setLightbox] = useState<string | null>(null);
+  const [lightbox, setLightbox] = useState<ImagePreview | null>(null);
   const content = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -629,32 +629,33 @@ export function LovePage() {
                     )}
                     {notes && (
                       <div className="love-moments-grid">
-                        {notes.items.map((item) => (
-                          <article className="love-moment-card" key={item.id}>
-                            <small>
-                              {item.username || t("站长", "Site owner")} ·{" "}
-                              {formatUtcTime(item.create_time) ||
-                                t("最近", "Recently")}
-                            </small>
-                            <p>{item.content}</p>
-                            {safeImageUrl(item.image_path) && (
-                              <button
-                                type="button"
-                                className="wall-photo-button"
-                                onClick={() =>
-                                  setLightbox(safeImageUrl(item.image_path))
-                                }
-                                aria-label={t("放大图片", "Enlarge image")}
-                              >
-                                <img
-                                  src={safeImageUrl(item.image_path)!}
-                                  alt={t("随笔图片", "Note image")}
-                                  loading="lazy"
-                                />
-                              </button>
-                            )}
-                          </article>
-                        ))}
+                        {notes.items.map((item) => {
+                          const image = safeImageUrl(item.image_path);
+                          return (
+                            <article className="love-moment-card" key={item.id}>
+                              <small>
+                                {item.username || t("站长", "Site owner")} ·{" "}
+                                {formatUtcTime(item.create_time) ||
+                                  t("最近", "Recently")}
+                              </small>
+                              <p>{item.content}</p>
+                              {image && (
+                                <button
+                                  type="button"
+                                  className="wall-photo-button"
+                                  onClick={() => setLightbox({ src: image })}
+                                  aria-label={t("放大图片", "Enlarge image")}
+                                >
+                                  <img
+                                    src={image}
+                                    alt={t("随笔图片", "Note image")}
+                                    loading="lazy"
+                                  />
+                                </button>
+                              )}
+                            </article>
+                          );
+                        })}
                         {notes.items.length === 0 && (
                           <div className="public-empty-state">
                             <span aria-hidden="true">✎</span>
@@ -689,7 +690,7 @@ export function LovePage() {
           </div>
         </div>
       </div>
-      <ImageLightbox src={lightbox} onClose={() => setLightbox(null)} />
+      <ImageLightbox src={lightbox?.src ?? null} alt={lightbox?.alt} onClose={() => setLightbox(null)} />
     </PublicChrome>
   );
 }

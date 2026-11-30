@@ -1,6 +1,6 @@
 import { isApiClientError } from "@xcss/web/http-client";
 import { t } from "@xcss/web/admin-ui/i18n";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { publicErrorMessage, request } from "../../api/client";
 import { isArticle, isArticleAccess, type Article } from "../../api/contracts";
 import { PublicChrome } from "../PublicChrome";
@@ -18,8 +18,17 @@ export function ArticlePage({ articleId }: { articleId: string }) {
   const [view, setView] = useState<ArticleView>({ kind: "loading" });
   const [attempt, setAttempt] = useState<{ step: ReadStep }>({ step: "detail" });
   const [password, setPassword] = useState("");
-  const [unlockFailure, setUnlockFailure] = useState("");
+  const [unlockFailure, setUnlockFailure] = useState<{ message: string; focusFrom: Element | null } | null>(null);
   const unlocking = useRef<AbortController | null>(null);
+  const passwordInput = useRef<HTMLInputElement>(null);
+  const unlockAlert = useRef<HTMLParagraphElement>(null);
+
+  useLayoutEffect(() => {
+    const focusFrom = unlockFailure?.focusFrom;
+    if (!focusFrom || focusFrom !== document.activeElement) return;
+    passwordInput.current?.focus();
+    unlockAlert.current?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+  }, [unlockFailure]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -64,6 +73,8 @@ export function ArticlePage({ articleId }: { articleId: string }) {
     event.preventDefault();
     if (unlocking.current) return;
     const form = event.currentTarget;
+    const active = document.activeElement;
+    const focusFrom = form.contains(active) && active?.matches(":focus-visible") ? active : null;
     const controller = new AbortController();
     unlocking.current = controller;
     try {
@@ -74,15 +85,18 @@ export function ArticlePage({ articleId }: { articleId: string }) {
       });
       if (controller.signal.aborted) return;
       setView({ kind: "article", article, focusAfterUnlock: form.contains(document.activeElement) });
-      setUnlockFailure("");
+      setUnlockFailure(null);
       setPassword("");
     } catch (reason) {
-      if (!controller.signal.aborted)
-        setUnlockFailure(
-          isApiClientError(reason) && [401, 403, 404].includes(reason.status)
+      if (!controller.signal.aborted) {
+        const credentialFailure = isApiClientError(reason) && [401, 403, 404].includes(reason.status);
+        setUnlockFailure({
+          message: credentialFailure
             ? t("访问密码错误或文章不可用", "Incorrect password or article unavailable")
             : publicErrorMessage(reason),
-        );
+          focusFrom: credentialFailure ? focusFrom : null,
+        });
+      }
     } finally {
       if (unlocking.current === controller) unlocking.current = null;
     }
@@ -101,7 +115,6 @@ export function ArticlePage({ articleId }: { articleId: string }) {
         likes: article.like_count,
       } : null}
     >
-      {unlockFailure && <p role="alert">{unlockFailure}</p>}
       {view.kind === "failure" && (
         <p role="alert">
           {view.message}{" "}
@@ -125,12 +138,15 @@ export function ArticlePage({ articleId }: { articleId: string }) {
           <label>
             {t("访问密码", "Access password")}
             <input
+              ref={passwordInput}
               type="password"
+              aria-describedby={unlockFailure ? "article-unlock-error" : undefined}
               required
               value={password}
               onChange={(event) => setPassword(event.target.value)}
             />
           </label>
+          {unlockFailure && <p ref={unlockAlert} id="article-unlock-error" role="alert">{unlockFailure.message}</p>}
           <button type="submit">{t("阅读文章", "Read article")}</button>
         </form>
       )}

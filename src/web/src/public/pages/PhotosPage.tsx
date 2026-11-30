@@ -8,14 +8,14 @@ import {
 import { request } from "../../api/client";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ImageLightbox } from "../../shared/MediaPreview";
+import { ImageLightbox, type ImagePreview } from "../../shared/MediaPreview";
 import { PublicChrome } from "../PublicChrome";
 import { PhotoGrid, usePhotoPageFocus } from "../PhotoGallery";
 
 export function PhotosPage() {
   const [classes, setClasses] = useState<LinkClass[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
-  const [lightbox, setLightbox] = useState<string | null>(null);
+  const [lightbox, setLightbox] = useState<ImagePreview | null>(null);
   const [classesError, setClassesError] = useState(""),
     [classesBusy, setClassesBusy] = useState(false),
     [classesAttempt, setClassesAttempt] = useState(0);
@@ -130,7 +130,7 @@ export function PhotosPage() {
           />
         </div>
       </div>
-      <ImageLightbox src={lightbox} onClose={() => setLightbox(null)} />
+      <ImageLightbox src={lightbox?.src ?? null} alt={lightbox?.alt} onClose={() => setLightbox(null)} />
     </PublicChrome>
   );
 }
@@ -140,7 +140,7 @@ function PhotoCollection({
   onPreview,
 }: {
   classify: string | null;
-  onPreview: (src: string | null) => void;
+  onPreview: (preview: ImagePreview) => void;
 }) {
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<Page<Link> | null>(null);
