@@ -2152,6 +2152,7 @@ async function publicModals(browser) {
     // recommendation's owned two-second timer can create its native modal.
     const pushTitle = 'InternationalIndependentPublicationsAndCommunityRecommendations'.repeat(2);
     await pendingSite.fulfill({ json: { ...site, notices: JSON.stringify([
+      'New recordings are ready.', 'Read the spring archive.',
       `推送标题：${pushTitle}`, '推送封面：/__test-media/image.png',
       '推送链接：https://example.test/recommendation',
     ]) } });
@@ -2159,6 +2160,9 @@ async function publicModals(browser) {
     const closeRecommendation = recommendation.getByRole('button', { name: 'Close daily recommendation', exact: true });
     const visit = recommendation.getByRole('link', { name: 'Visit now →', exact: true });
     await modalFocus(page, recommendation, closeRecommendation, visit);
+    await expect(page.locator('.announcement p')).toHaveText('New recordings are ready. · Read the spring archive.');
+    await expect(visit).toHaveAttribute('href', 'https://example.test/recommendation');
+    await expect(recommendation.getByRole('img')).toHaveAttribute('src', `${base}${fixtureImage}`);
     await expect(recommendation.getByRole('heading', { level: 3 })).toHaveText(pushTitle);
     await expect.poll(() => recommendation.evaluate(node => node.scrollWidth - node.clientWidth)).toBe(0);
     await enlargedModalLayout(page, recommendation, closeRecommendation);

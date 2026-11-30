@@ -188,6 +188,7 @@ async function verifyHomeSections(page) {
   const labelName = 'IndependentSoundRecordingArchive';
   const requests = [];
   let failure = null;
+  let configuredSources = sources;
   let heldCategory;
   let holdCategory = true;
   const unavailable = route => route.fulfill({ status: 503, json: { code: 'service_unavailable', retryable: true } });
@@ -210,10 +211,11 @@ async function verifyHomeSections(page) {
     { id: 1, sort_id: 1, label_name: labelName, label_description: null, article_count: 1 },
   ] }), { times: 1 });
   await page.route('**/api/v1/home-sections', route => failure === 'sections'
-    ? unavailable(route) : route.fulfill({ json: sources }));
+    ? unavailable(route) : route.fulfill({ json: configuredSources }));
   await page.route('**/api/v1/articles?*', route => {
     const url = new URL(route.request().url());
     requests.push(url.search);
+    if (failure === 'recommendations' && url.searchParams.has('recommended')) return unavailable(route);
     if (url.searchParams.has('sort_id')) {
       if (failure === 'articles') return unavailable(route);
       if (holdCategory) {
@@ -310,6 +312,21 @@ async function verifyHomeSections(page) {
   await expect(cardsIn(sources[1])).toHaveCount(6);
   await expect(cardsIn(sources[2])).toHaveCount(0);
   await expect(cardsIn(sources[3])).toHaveCount(0);
+
+  failure = 'recommendations';
+  await page.reload();
+  await expect(page.getByRole('alert')).toHaveText('Unable to load home articles');
+  await expect(cardsIn(sources[0])).toHaveCount(6);
+  await expect(cardsIn(sources[1])).toHaveCount(0);
+
+  configuredSources = [sources[0]];
+  await page.reload();
+  await waitForApplication(page);
+  await expect(cardsIn(sources[0])).toHaveCount(6);
+  await expect(sidebar).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  configuredSources = sources;
+  failure = null;
 }
 
 async function verifyNavigationCorners(page) {

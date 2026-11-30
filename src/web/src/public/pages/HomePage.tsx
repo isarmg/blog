@@ -78,24 +78,18 @@ function noticeList(value: string | null | undefined): string[] {
     .map((item) => item.trim())
     .filter(Boolean);
 }
-function noticeText(value: string | null | undefined) {
-  return (
-    noticeList(value)
-      .filter(
-        (item) =>
-          !["推送标题：", "推送封面：", "推送链接："].some((prefix) =>
-            item.startsWith(prefix),
-          ),
-      )
-      .join(" · ") || t("欢迎光临", "Welcome")
-  );
-}
-function pushNotice(value: string | null | undefined) {
+const pushPrefixes = ["推送标题：", "推送封面：", "推送链接："];
+
+function parseNotices(value: string | null | undefined) {
   const lines = noticeList(value);
-  const title = lines.find((item) => item.startsWith("推送标题："))?.slice(5);
-  const cover = lines.find((item) => item.startsWith("推送封面："))?.slice(5);
-  const link = lines.find((item) => item.startsWith("推送链接："))?.slice(5);
-  return title && link ? { title, cover, link } : null;
+  const [title, cover, link] = pushPrefixes.map((prefix) =>
+    lines.find((line) => line.startsWith(prefix))?.slice(prefix.length),
+  );
+  const href = safeMediaUrl(link);
+  return {
+    announcement: lines.filter((line) => !pushPrefixes.some((prefix) => line.startsWith(prefix))).join(" · "),
+    push: title && link && href ? { title, cover: safeMediaUrl(cover), href, key: `xocs-push:${link}` } : null,
+  };
 }
 
 function HomeAside({
@@ -281,24 +275,22 @@ export function HomePage() {
   const [sections, setSections] = useState<HomeSection[]>([]);
   const [articlePages, setArticlePages] = useState<Partial<Record<string, Page<ArticleSummary>>>>({});
   const [categories, setCategories] = useState<Category[]>([]);
-  const [recommendedArticles, setRecommendedArticles] = useState<ArticleSummary[]>([]);
   const [labels, setLabels] = useState<PublicLabel[]>([]);
   const [messages, setMessages] = useState<{ message: string }[]>([]);
   const [failure, setFailure] = useState("");
   const [pushOpen, setPushOpen] = useState(false);
-  const push = useMemo(() => pushNotice(site?.notices), [site?.notices]);
+  const { announcement, push } = useMemo(() => parseNotices(site?.notices), [site?.notices]);
   useEffect(() => {
-    if (!push || !safeMediaUrl(push.link)) return;
-    const key = `xocs-push:${push.link}`;
+    if (!push) return;
     try {
-      if (window.localStorage.getItem(key) === "seen") return;
+      if (window.localStorage.getItem(push.key) === "seen") return;
     } catch {
       /* Storage may be disabled. */
     }
     const timer = window.setTimeout(() => {
       setPushOpen(true);
       try {
-        window.localStorage.setItem(key, "seen");
+        window.localStorage.setItem(push.key, "seen");
       } catch {
         /* Storage may be disabled. */
       }
@@ -309,7 +301,15 @@ export function HomePage() {
   useEffect(() => {
     const controller = new AbortController();
     const options = { signal: controller.signal };
-    const recommendations = request(`/api/v1/articles?size=6${recommendationFilter}`, isArticlePage, options);
+    function loadArticles(filter: string) {
+      return request(`/api/v1/articles?size=6${filter}`, isArticlePage, options).then((result) => {
+        if (!options.signal.aborted)
+          setArticlePages((pages) => ({ ...pages, [filter]: result }));
+      });
+    }
+    const recommendations = loadArticles(recommendationFilter);
+    // The sidebar can omit recommendations. Configured sections report their own source errors.
+    void recommendations.catch(() => {});
 
     async function loadSections() {
       const loaded = await request("/api/v1/home-sections", isHomeSections, options).catch(() => {
@@ -322,13 +322,8 @@ export function HomePage() {
 
       // Publish each source as it arrives, including the sidebar's shared recommendations.
       for (const filter of new Set(loaded.map(articleFilter))) {
-        const page = filter === recommendationFilter
-          ? recommendations
-          : request(`/api/v1/articles?size=6${filter}`, isArticlePage, options);
-        void page.then((result) => {
-          if (!options.signal.aborted)
-            setArticlePages((pages) => ({ ...pages, [filter]: result }));
-        }).catch(() => {
+        const pending = filter === recommendationFilter ? recommendations : loadArticles(filter);
+        void pending.catch(() => {
           if (!options.signal.aborted)
             setFailure(t("首页文章加载失败", "Unable to load home articles"));
         });
@@ -344,11 +339,6 @@ export function HomePage() {
     // Sidebar sections fall back to their initial values when optional data is unavailable.
     void request("/api/v1/site/stats", isSiteStats, options).then(setStats).catch(() => {});
     void request("/api/v1/categories", isCategories, options).then(setCategories).catch(() => {});
-    void recommendations
-      .then((result) => {
-        if (!options.signal.aborted) setRecommendedArticles(result.items.slice(0, 5));
-      })
-      .catch(() => {});
     void request("/api/v1/labels", isPublicLabels, options).then(setLabels).catch(() => {});
     void request("/api/v1/tree-hole?size=9", isWallPosts, options).then(setMessages).catch(() => {});
     void loadSections();
@@ -361,7 +351,7 @@ export function HomePage() {
         <HomeAside
           site={site}
           categories={categories}
-          recommendedArticles={recommendedArticles}
+          recommendedArticles={articlePages[recommendationFilter]?.items.slice(0, 5) ?? []}
           labels={labels}
           messages={messages}
           articleTotal={stats?.article_count ?? articlePages[""]?.total ?? 0}
@@ -370,7 +360,7 @@ export function HomePage() {
         <div className="home-content">
           <div className="announcement">
             <span aria-hidden="true">🔊</span>
-            <p>{noticeText(site?.notices)}</p>
+            <p>{announcement || t("欢迎光临", "Welcome")}</p>
           </div>
           {sections.map((section) => {
             const page = articlePages[articleFilter(section)];
@@ -435,7 +425,7 @@ export function HomePage() {
           })}
         </div>
       </div>
-      {pushOpen && push && safeMediaUrl(push.link) && (
+      {pushOpen && push && (
         <PublicDialog className="push-dialog" label={t("每日推荐", "Daily recommendation")}
           onClose={() => setPushOpen(false)}>
             <button
@@ -448,14 +438,14 @@ export function HomePage() {
             </button>
             <h2>{t("每日推荐", "Daily recommendation")}</h2>
             <h3>{push.title}</h3>
-            {safeMediaUrl(push.cover || null) && (
+            {push.cover && (
               <img
-                src={safeMediaUrl(push.cover || null) || ""}
+                src={push.cover}
                 alt={t("推荐封面", "Recommended cover")}
               />
             )}
             <a
-              href={safeMediaUrl(push.link) || undefined}
+              href={push.href}
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => setPushOpen(false)}
