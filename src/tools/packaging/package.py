@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Blog package integrity checks shared by staging and installed tooling."""
 import argparse
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -13,6 +14,7 @@ CHECKSUM = 'share/package.sha256'
 MAX_FILES = 8192
 MAX_BYTES = 2 * 1024 * 1024 * 1024
 MAX_METADATA_BYTES = 16 * 1024 * 1024
+_UNSTABLE_FILE = 'file changed while reading or exceeded its bound'
 
 
 RUNTIME_OVERRIDE_ENV = (
@@ -107,7 +109,8 @@ def trusted_directory(path):
     return Path(path)
 
 
-def read_regular(path, maximum=MAX_METADATA_BYTES, *, allow_hardlinks=False):
+@contextmanager
+def _open_regular(path, maximum, *, allow_hardlinks=False):
     path = Path(path)
     parent = open_directory(path.parent)
     try:
@@ -126,13 +129,35 @@ def read_regular(path, maximum=MAX_METADATA_BYTES, *, allow_hardlinks=False):
                 or (opened.st_nlink != 1 and not allow_hardlinks) or opened.st_size > maximum):
             raise ValueError('a stable single-link regular file is required')
         with os.fdopen(descriptor, 'rb', closefd=False) as stream:
-            value = stream.read(maximum + 1)
-        if (len(value) > maximum or identity(os.fstat(descriptor)) != identity(opened)
+            yield stream
+        if (identity(os.fstat(descriptor)) != identity(opened)
                 or identity(path.lstat()) != identity(opened)):
-            raise ValueError('file changed while reading or exceeded its bound')
-        return value
+            raise ValueError(_UNSTABLE_FILE)
     finally:
         os.close(descriptor)
+
+
+def read_regular(path, maximum=MAX_METADATA_BYTES, *, allow_hardlinks=False):
+    with _open_regular(path, maximum, allow_hardlinks=allow_hardlinks) as stream:
+        value = stream.read(maximum + 1)
+        if len(value) > maximum:
+            raise ValueError(_UNSTABLE_FILE)
+    return value
+
+
+def digest_regular(path, maximum):
+    remaining = maximum + 1
+    with _open_regular(path, maximum) as stream:
+        digest = hashlib.sha256()
+        while remaining:
+            block = stream.read(min(1024 * 1024, remaining))
+            if not block:
+                break
+            remaining -= len(block)
+            digest.update(block)
+        if not remaining:
+            raise ValueError(_UNSTABLE_FILE)
+    return maximum + 1 - remaining, digest.hexdigest()
 
 
 def relative(value):
@@ -171,13 +196,12 @@ def inventory(root):
         if name in (MANIFEST, CHECKSUM):
             continue
         relative(name)
-        value = read_regular(path, MAX_BYTES)
+        size, digest = digest_regular(path, MAX_BYTES)
         mode = stat.S_IMODE(info.st_mode)
         if mode not in (0o644, 0o755):
             raise ValueError('immutable package file mode is invalid')
-        total += len(value)
-        entries.append({'path': name, 'size': len(value), 'mode': mode,
-                        'sha256': hashlib.sha256(value).hexdigest()})
+        total += size
+        entries.append({'path': name, 'size': size, 'mode': mode, 'sha256': digest})
         if len(entries) > MAX_FILES or total > MAX_BYTES:
             raise ValueError('package exceeds its inventory bound')
     return entries

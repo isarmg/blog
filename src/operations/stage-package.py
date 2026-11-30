@@ -217,8 +217,8 @@ def build(binary, metadata, output, *, kind='candidate'):
                             tar.addfile(entry, stream)
                     else:
                         tar.addfile(entry)
-        write(output / 'SHA256SUMS', (hashlib.sha256(package.read_regular(archive, package.MAX_BYTES)).hexdigest()
-                                     + '  ' + archive.name + '\n').encode('ascii'))
+        _, digest = package.digest_regular(archive, package.MAX_BYTES)
+        write(output / 'SHA256SUMS', (digest + '  ' + archive.name + '\n').encode('ascii'))
     return archive
 
 

@@ -225,6 +225,36 @@ class PackageIntegrity(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.package.verify(root)
 
+    def test_streamed_digest_checks_size_and_file_stability(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / 'payload'
+            path.touch()
+            self.assertEqual(self.package.digest_regular(path, 0), (0, hashlib.sha256(b'').hexdigest()))
+            payload = b'package payload\x00\xff' * 70_000
+            maximum = len(payload)
+            path.write_bytes(payload)
+            self.assertEqual(self.package.digest_regular(path, maximum), (maximum, hashlib.sha256(payload).hexdigest()))
+            with self.assertRaisesRegex(ValueError, 'a stable single-link regular file is required'):
+                self.package.digest_regular(path, maximum - 1)
+
+            for mutation in ('grow', 'truncate'):
+                with self.subTest(mutation=mutation):
+                    path.write_bytes(payload)
+                    digest = hashlib.sha256()
+
+                    def update(block):
+                        digest.update(block)
+                        if mutation == 'grow':
+                            with path.open('ab') as writer:
+                                writer.write(b'\x00')
+                        else:
+                            os.truncate(path, 0)
+
+                    changing = SimpleNamespace(update=update, hexdigest=digest.hexdigest)
+                    with patch.object(self.package.hashlib, 'sha256', return_value=changing):
+                        with self.assertRaisesRegex(ValueError, 'file changed while reading or exceeded its bound'):
+                            self.package.digest_regular(path, maximum)
+
     def test_mutable_state_is_not_payload_but_immutable_additions_are(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -592,6 +622,8 @@ class PackageIntegrity(unittest.TestCase):
                     patch.object(stager, 'build_setup', side_effect=build_setup), \
                     patch.object(stager, 'command', return_value='1700000000\n'):
                 archive = stager.build(binary, metadata, work / 'stable-output')
+                archive_digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+                self.assertEqual((archive.parent / 'SHA256SUMS').read_text(), f'{archive_digest}  {archive.name}\n')
                 with tarfile.open(archive) as packed:
                     prefix = 'blog-1.0.1-linux-x86_64/share/'
                     for name in ('README.md', 'docs/configuration.md', 'docs/operations.md'):
