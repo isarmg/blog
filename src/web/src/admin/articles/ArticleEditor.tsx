@@ -93,9 +93,7 @@ export function ArticleEditor({ id }: { id?: number }) {
   const articleReady = loadedId === id;
   const [labelFailure, setLabelFailure] = useState(""),
     [labelAttempt, setLabelAttempt] = useState(0);
-  const creation = useRef<{ key: string; id?: number }>({
-    key: crypto.randomUUID(),
-  });
+  const creation = useRef<{ key?: string; id?: number }>({});
   const { categories, categoryFailure, retryCategories } = usePublicCategories();
   useEffect(() => {
     const controller = new AbortController();
@@ -240,7 +238,7 @@ export function ArticleEditor({ id }: { id?: number }) {
           method: targetId ? "PUT" : "POST",
           headers: targetId
             ? undefined
-            : { "Idempotency-Key": creation.current.key },
+            : { "Idempotency-Key": (creation.current.key ??= crypto.randomUUID()) },
           body: JSON.stringify(article),
           signal: controller.signal,
         },
