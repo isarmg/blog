@@ -158,6 +158,7 @@ async function verifyArticleCardText(card, coverLineLimit) {
   const cover = card.locator(':is(.article-card-cover, .original-list-cover) > span');
   const timestamp = card.locator('small > span');
   await expect(cover).toBeVisible();
+  await expect(card).toHaveAccessibleName(summary.article_title);
   await expect(timestamp).toHaveText('2026-10-08 00:00:00 UTC');
   const lines = element => {
     const range = document.createRange();
@@ -177,7 +178,7 @@ async function verifyHomeSections(page) {
     { title: 'Travel highlights', kind: 'category', sort_id: 1 },
   ].map((section, index) => ({ ...section, id: index + 1, priority: index, enabled: true }));
   const articles = Array.from({ length: 7 }, (_, index) => ({
-    ...summary, id: index + 1, article_cover: index === 1 ? fixtureImage : null,
+    ...summary, id: index + 1, article_cover: index === 1 ? fixtureImage : null, view_status: index === 1 ? 0 : 1,
     view_count: 1384, comment_count: 2, like_count: 9,
   }));
   const longTitle = 'TheInternationalFieldRecordingAndSoundDesignArchive';
@@ -239,6 +240,8 @@ async function verifyHomeSections(page) {
   }
   const cards = cardsIn(sources[0]);
   await expect(cards.nth(1).locator('img')).toHaveAttribute('src', `${base}${fixtureImage}`);
+  await expect(cards.nth(1)).toHaveAccessibleName(summary.article_title);
+  await expect(cards.nth(1)).toHaveAccessibleDescription('Access password required');
   await verifyArticleCardCorners(cards.first());
   await verifyArticleCardCorners(cards.nth(1));
   const sidebar = page.locator('.aside-recommended a');

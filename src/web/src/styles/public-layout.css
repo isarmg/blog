@@ -106,6 +106,11 @@
   box-shadow: 0 3px 16px #142d3f0a;
 }
 .original-public .article-card-cover { width: 100%; height: auto; aspect-ratio: 16/9; padding: 0; }
+.original-public .article-card-cover:has(> span) { aspect-ratio: auto; }
+.original-public .article-card-cover > span { grid-area: 1 / 1; }
+.original-public .article-card-cover:has(> span)::before {
+  content: ""; grid-area: 1 / 1; inline-size: 100%; aspect-ratio: 16/9;
+}
 .original-public .article-card-cover img { width: 100%; height: 100%; object-fit: cover; }
 .original-public .article-card-body,
 .original-public .article-card:nth-child(even) .article-card-body { height: auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 20px 26px; }

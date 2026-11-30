@@ -2,12 +2,14 @@ import {
   createServerCornerGeometry,
   offsetServerCornerPath,
 } from "@xcss/web/admin-ui/server-corners";
+import { t } from "@xcss/web/admin-ui/i18n";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
+import type { ArticleSummary } from "../api/contracts";
 import { languageHref } from "../shared/language";
 
-export function ArticleCard({ className, id, children }: {
+export function ArticleCard({ className, article, children }: {
   className: "article-card" | "original-list-card";
-  id: number;
+  article: Pick<ArticleSummary, "id" | "article_title" | "view_status">;
   children: ReactNode;
 }) {
   const card = useRef<HTMLAnchorElement>(null);
@@ -36,7 +38,15 @@ export function ArticleCard({ className, id, children }: {
   }, []);
 
   return (
-    <a ref={card} className={className} href={languageHref(`/article/${id}`)}>
+    <a
+      ref={card}
+      className={className}
+      href={languageHref(`/article/${article.id}`)}
+      aria-label={article.article_title}
+      aria-description={article.view_status === 0
+        ? t("需要访问密码", "Access password required")
+        : undefined}
+    >
       {children}
     </a>
   );

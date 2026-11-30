@@ -30,7 +30,7 @@ const avatarNameSegmenter = typeof Intl.Segmenter === "function"
 
 function HomeArticleCard({ item }: { item: ArticleSummary }) {
   return (
-    <ArticleCard className="article-card" id={item.id}>
+    <ArticleCard className="article-card" article={item}>
       <ArticleCardCover
         className="article-card-cover"
         src={safeMediaUrl(item.article_cover)}

@@ -39,7 +39,7 @@ function articleExcerpt(
 function ArticleListCard({ item }: { item: ArticleSummary }) {
   const excerpt = articleExcerpt(item.search_snippet || item.excerpt, 140);
   return (
-    <ArticleCard className="original-list-card" id={item.id}>
+    <ArticleCard className="original-list-card" article={item}>
       <ArticleCardCover
         className="original-list-cover"
         src={safeHttpUrl(item.article_cover)}

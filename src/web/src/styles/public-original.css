@@ -37,7 +37,7 @@
 .original-public .aside-categories small{font-size:.85rem}.original-public .aside-categories strong{font-size:1.5rem}.original-public .aside-categories span{font-size:.8rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .original-public .home-content{min-width:0}
 .original-public .announcement{display:flex;gap:16px;align-items:center;margin:40px 0;padding:19px 22px;border:1px dashed #ddd;color:var(--blog-gray)}
-.original-public .announcement span{font-size:1.25rem}.original-public .announcement p{margin:0;line-height:1.7}
+.original-public .announcement span{font-size:1.25rem}.original-public .announcement p{margin:0;line-height:1.7;overflow-wrap:anywhere}
 .original-public .home-section{margin:0 0 48px}
 .original-public .section-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 26px;padding-bottom:8px;border-bottom:1px dashed #ddd;color:var(--blog-gray)}
 .original-public .section-heading h2{font-size:1.07rem;font-weight:500;margin:0}.original-public .section-heading a{font-size:.9rem;white-space:nowrap;transition:color .2s,transform .2s}.original-public .section-heading a:hover{color:var(--blog-green);transform:scale(1.05)}

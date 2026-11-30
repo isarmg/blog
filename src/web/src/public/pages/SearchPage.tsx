@@ -117,7 +117,7 @@ export function SearchPage() {
           </div>
         )}
         {result?.items.map((item) => (
-          <ArticleCard className="original-list-card" id={item.id} key={item.id}>
+          <ArticleCard className="original-list-card" article={item} key={item.id}>
             <ArticleCardCover
               className="original-list-cover"
               src={safeHttpUrl(item.article_cover)}

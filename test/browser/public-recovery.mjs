@@ -9,6 +9,45 @@ const base = server.url.origin;
 const unavailable = route => route.fulfill({ status: 503, json: { code: 'service_unavailable', retryable: true } });
 const absent = route => route.fulfill({ status: 404, json: { code: 'not_found', retryable: false } });
 
+async function homeCoverLayout(browser) {
+  const page = await browser.newPage({ locale: 'en', viewport: { width: 320, height: 900 } });
+  const items = [summary, { ...summary, id: 2, article_cover: fixtureImage }];
+  await mockApi(page, { authenticated: false });
+  await page.route('**/api/v1/articles?*', route =>
+    route.fulfill({ json: pageOf(items, new URL(route.request().url())) }));
+  try {
+    await page.goto(`${base}/?lang=en`);
+    const cards = page.locator('.article-card');
+    await expect(cards).toHaveCount(2);
+    const placeholder = cards.first().locator('.article-card-cover');
+    const photo = cards.last().locator('.article-card-cover');
+    await expect(placeholder.locator('span')).toHaveText('Let the spring breeze guide you');
+    await expect(photo.locator('img')).toHaveAttribute('src', `${base}${fixtureImage}`);
+    const aspectRatioError = cover => cover.evaluate(node => {
+      const { width, height } = node.getBoundingClientRect();
+      return Math.abs(width / height - 16 / 9);
+    });
+    await expect.poll(() => aspectRatioError(placeholder)).toBeLessThan(.01);
+
+    await page.evaluate(() => document.documentElement.style.setProperty('font-size', '32px', 'important'));
+    await expect(page.locator('html')).toHaveCSS('font-size', '32px');
+    for (const width of [320, 1024]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect.poll(() => placeholder.evaluate(node => {
+        const frame = node.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(node.querySelector('span'));
+        const text = range.getBoundingClientRect();
+        return text.left >= frame.left && text.right <= frame.right
+          && text.top >= frame.top && text.bottom <= frame.bottom;
+      })).toBe(true);
+      await expect.poll(() => aspectRatioError(photo)).toBeLessThan(.01);
+      await expect(cards.first()).toHaveCSS('clip-path', /^path\(/);
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    }
+  } finally { await page.close(); }
+}
+
 async function articleRecovery(browser) {
   const page = await browser.newPage({ locale: 'en', viewport: { width: 1280, height: 900 } });
   const errors = [];
@@ -1619,6 +1658,35 @@ async function staleCategoryFilters(browser) {
   } finally { await page.close(); }
 }
 
+async function homeAnnouncementLayout(browser) {
+  const page = await browser.newPage({ locale: 'en', viewport: { width: 320, height: 720 }, reducedMotion: 'reduce' });
+  const normal = 'New field recordings.';
+  const long = 'Listen at https://docs.example.org/s/7c67f0fb9a2c4480b706b38ede0984f5a48fe9c910808bfd4baba2e6319a68c99d30a810';
+  const state = { authenticated: false, site: { ...site, notices: normal } };
+  await mockApi(page, state);
+  try {
+    for (const notice of [normal, long]) {
+      state.site.notices = notice;
+      await page.goto(`${base}/?lang=en`);
+      const card = page.locator('.announcement');
+      await expect(card.locator('p')).toHaveText(notice);
+      await page.evaluate(() => document.fonts.ready);
+      for (const width of [320, 1280]) {
+        await page.setViewportSize({ width, height: 720 });
+        await expect.poll(() => card.evaluate((node, singleLine) => {
+          const cardBounds = node.getBoundingClientRect();
+          const range = document.createRange();
+          range.selectNodeContents(node.querySelector('p'));
+          const lines = [...range.getClientRects()];
+          return document.documentElement.scrollWidth === innerWidth &&
+            (!singleLine || lines.length === 1) && lines.every(line =>
+              line.left >= cardBounds.left && line.right <= cardBounds.right && line.bottom <= cardBounds.bottom);
+        }, notice === normal)).toBe(true);
+      }
+    }
+  } finally { await page.close(); }
+}
+
 async function renderedLanguage(browser) {
   const context = await browser.newContext({ locale: 'en', viewport: { width: 1280, height: 900 } });
   const errors = [];
@@ -2125,6 +2193,7 @@ try {
   for (const engine of [chromium, firefox]) {
     const browser = await engine.launch();
     try {
+      await homeCoverLayout(browser);
       await articleRecovery(browser);
       await readingDetailsLayout(browser);
       await readingLayout(browser);
@@ -2145,6 +2214,7 @@ try {
       await browsePagerRecovery(browser);
       await filterRetryFocus(browser);
       await staleCategoryFilters(browser);
+      await homeAnnouncementLayout(browser);
       await renderedLanguage(browser);
       await correctedPage(browser);
       await correctedTimelinePages(browser);
