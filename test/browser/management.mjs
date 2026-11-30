@@ -140,8 +140,34 @@ try {
         await expect(saveSettings).toBeFocused();
         await page.keyboard.press('Enter');
         await expect(authorName).toBeFocused();
-        await expect(authorName).toBeInViewport({ ratio: 1 });
-        await expect(authorError).toBeInViewport({ ratio: 1 });
+        try {
+          await expect(authorName).toBeInViewport({ ratio: 1 });
+          await expect(authorError).toBeInViewport({ ratio: 1 });
+        } catch (error) {
+          try {
+            const geometry = await page.evaluate(() => {
+              const field = document.querySelector('input[aria-describedby="xocs-site-author-error"]');
+              const alert = document.getElementById('xocs-site-author-error');
+              const root = document.scrollingElement;
+              const box = node => {
+                const rect = node?.getBoundingClientRect();
+                return rect ? [rect.x, rect.y, rect.width, rect.height] : null;
+              };
+              return {
+                field: box(field), alert: box(alert), group: box(alert?.parentElement ?? field?.closest('label')?.parentElement),
+                viewport: [document.documentElement.clientWidth, document.documentElement.clientHeight],
+                root: root && {
+                  tag: root.tagName, offset: [root.scrollLeft, root.scrollTop],
+                  client: [root.clientWidth, root.clientHeight], extent: [root.scrollWidth, root.scrollHeight],
+                },
+              };
+            });
+            console.error('Author viewport at assertion failure:', JSON.stringify(geometry));
+          } catch {
+            // An unavailable diagnostic must not replace the failed assertion.
+          }
+          throw error;
+        }
         await expect(authorName).toHaveAccessibleDescription(authorMessage);
         await expect(authorName).toHaveAttribute('aria-invalid', 'true');
         await expect(authorName).toHaveValue(invalid);
