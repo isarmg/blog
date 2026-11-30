@@ -133,12 +133,29 @@ try {
       const randomCovers = page.getByRole('textbox', { name: 'Random covers', exact: true });
       const authorMessage = 'The site owner display name must contain 1–100 characters';
       const authorError = page.getByRole('alert').filter({ hasText: authorMessage });
-      for (const invalid of ['   ', '😀'.repeat(99) + 'ab']) {
+      for (const [invalid, rapid] of [['   ', false], ['😀'.repeat(99) + 'ab', false], ['   ', true]]) {
+        if (rapid) {
+          await authorName.fill('Original author');
+          await expect(authorError).toHaveCount(0);
+        }
         await authorName.fill(invalid);
-        await randomCovers.focus();
-        await page.keyboard.press('Tab');
-        await expect(saveSettings).toBeFocused();
-        await page.keyboard.press('Enter');
+        if (rapid) {
+          await saveSettings.evaluate(button => button.addEventListener('keydown', event => {
+            window.rapidAuthorSave = event.key === 'Enter' && event.isTrusted && document.activeElement === button;
+          }, { once: true }));
+          // Start the native focus just after a frame, then Tab and Enter without a round trip.
+          await randomCovers.evaluate(node => new Promise(resolve => requestAnimationFrame(() => {
+            setTimeout(() => { node.focus(); resolve(); }, 0);
+          })));
+          await page.keyboard.press('Tab+Enter');
+          assert.equal(await page.evaluate(() => window.rapidAuthorSave), true, 'Trusted rapid Enter activates focused Save');
+          await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        } else {
+          await randomCovers.focus();
+          await page.keyboard.press('Tab');
+          await expect(saveSettings).toBeFocused();
+          await page.keyboard.press('Enter');
+        }
         await expect(authorName).toBeFocused();
         try {
           await expect(authorName).toBeInViewport({ ratio: 1 });

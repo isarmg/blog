@@ -74,9 +74,16 @@ export function SiteSettingsPage() {
   const savePending = useRef<AbortController | null>(null);
 
   useLayoutEffect(() => {
-    if (!authorError) return;
-    authorInput.current?.focus({ preventScroll: true });
-    authorField.current?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+    const input = authorInput.current, field = authorField.current;
+    if (!authorError || !input || !field) return;
+    const reveal = () => field.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+    input.focus({ preventScroll: true });
+    reveal();
+    // A queued native scroll from the previous control can run after the reveal.
+    const frame = requestAnimationFrame(() => {
+      if (document.activeElement === input) reveal();
+    });
+    return () => cancelAnimationFrame(frame);
   }, [authorError]);
 
   useEffect(() => () => {
