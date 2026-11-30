@@ -3,7 +3,7 @@ use super::*;
 fn identity(mode: BuildMode) -> BuildIdentity<'static> {
     BuildIdentity {
         format: "blog-build-v1",
-        product: "blog".into(),
+        product: "blog",
         version: "2.0.0".into(),
         source_revision: "a".repeat(40),
         target: "x86_64-unknown-linux-gnu".into(),
