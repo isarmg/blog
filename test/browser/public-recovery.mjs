@@ -371,6 +371,81 @@ async function readingLayout(browser) {
   } finally { await page.close(); }
 }
 
+async function readingProgressAfterLateImage(browser) {
+  const page = await browser.newPage({ locale: 'en', viewport: { width: 1280, height: 750 }, reducedMotion: 'reduce' });
+  const imagePath = '/__test-media/reading-progress-delayed.svg';
+  const paragraphs = count => Array.from({ length: count }, (_, i) =>
+    'Field note ' + (i + 1) + '. Reading continues with a measured walk past the quiet banks and the tall trees. '.repeat(3));
+  const content = ['## Before the illustration', ...paragraphs(26), '![Delayed reading illustration](' + imagePath + ')',
+    '## After the illustration', ...paragraphs(11)].join('\n\n');
+  try {
+    await page.addInitScript(() => {
+      const events = window.readingViewportEvents = { scroll: 0, resize: 0 };
+      window.addEventListener('scroll', () => events.scroll++, { passive: true });
+      window.addEventListener('resize', () => events.resize++, { passive: true });
+    });
+    await mockApi(page, { authenticated: false });
+    await page.route('**/api/v1/articles/1', route => route.fulfill({
+      json: { ...article, comment_status: 0, article_content: content },
+    }));
+    let heldImage;
+    await page.route('**' + imagePath, route => { heldImage = route; });
+    await page.goto(base + '/article/1?lang=en');
+    await waitForApplication(page);
+    const reading = page.locator('.reading-article');
+    const image = reading.locator('img[alt="Delayed reading illustration"]');
+    const progress = page.getByRole('progressbar', { name: 'Reading progress', exact: true });
+    await expect(image).toHaveAttribute('loading', 'lazy');
+    await page.evaluate(() => document.fonts.ready);
+
+    const placeImage = offset => image.evaluate((img, offset) => {
+      const target = offset === 0 ? innerHeight / 2 : innerHeight + offset;
+      window.scrollBy({ top: img.getBoundingClientRect().top - target, behavior: 'instant' });
+    }, offset);
+    // Start native lazy loading in view, then move above the held image.
+    await placeImage(0);
+    await expect.poll(() => Boolean(heldImage)).toBe(true);
+    await placeImage(64);
+    await expect.poll(() => image.evaluate(img => {
+      const distance = img.getBoundingClientRect().top - innerHeight;
+      return distance >= 60 && distance <= 68;
+    })).toBe(true);
+
+    const measure = () => reading.evaluate(card => {
+      const height = card.offsetHeight, top = card.getBoundingClientRect().top;
+      return { height, top, viewport: [innerWidth, innerHeight, scrollX, scrollY], events: window.readingViewportEvents,
+        expected: Math.round(100 * Math.min(1, Math.max(0, -top / Math.max(1, height - innerHeight)))) };
+    });
+    const framePair = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await expect.poll(async () => (await measure()).expected).toBeGreaterThanOrEqual(5);
+    const initial = await measure();
+    assert.ok(initial.expected <= 95, 'Initial progress is between the endpoints');
+    await expect(progress).toHaveAttribute('aria-valuenow', String(initial.expected));
+    await framePair();
+    const before = await measure();
+    assert.equal(before.expected, initial.expected);
+    assert.equal(await progress.getAttribute('aria-valuenow'), String(before.expected));
+    assert.equal(await image.evaluate(img => img.naturalHeight), 0);
+
+    await heldImage.fulfill({ contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="1600"><rect width="640" height="1600" fill="#517967"/></svg>' });
+    await image.evaluate(img => img.decode());
+    await expect.poll(() => reading.evaluate(card => card.offsetHeight)).toBeGreaterThan(before.height + 500);
+    await framePair();
+    const after = await measure();
+    const viewportState = ({ top, viewport, events }) => ({ top, viewport, events });
+    assert.deepEqual(viewportState(after), viewportState(before), 'Image load must not scroll or resize the viewport');
+    assert.ok(after.expected <= before.expected - 5, 'Article growth materially lowers measured progress');
+    try {
+      await expect(progress).toHaveAttribute('aria-valuenow', String(after.expected));
+    } finally {
+      const settled = await measure();
+      assert.deepEqual(viewportState(settled), viewportState(before));
+      assert.equal(settled.expected, after.expected);
+    }
+  } finally { await page.close(); }
+}
+
 async function commentReplyRecovery(browser) {
   const page = await browser.newPage({ locale: 'en', viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
   const comment = (id, comment_content, reply_count = 0) => ({
@@ -2310,6 +2385,7 @@ try {
       await articleRecovery(browser);
       await readingDetailsLayout(browser);
       await readingLayout(browser);
+      await readingProgressAfterLateImage(browser);
       await commentReplyRecovery(browser);
       await guestbookMessageRecovery(browser);
       await guestbookReducedMotion(browser);

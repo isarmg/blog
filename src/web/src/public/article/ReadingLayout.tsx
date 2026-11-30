@@ -52,10 +52,13 @@ export function ReadingLayout({ readingRef, headings, children }: {
         setActive(headingsFromEnd.find((heading) => heading.getBoundingClientRect().top <= 150)?.id ?? "");
       });
     };
+    const articleSize = new ResizeObserver(update);
+    articleSize.observe(card, { box: "border-box" });
     update();
     window.addEventListener("scroll", update, { passive: true });
     window.addEventListener("resize", update);
     return () => {
+      articleSize.disconnect();
       cancelAnimationFrame(frame);
       window.removeEventListener("scroll", update);
       window.removeEventListener("resize", update);
