@@ -40,27 +40,25 @@ export function JourneyPage() {
         <div className="journey-grid">
           {result?.items.map((item, index) => {
             const row = Math.floor(index / 5),
+              column = index % 5,
               reverse = row % 2 === 1,
-              turn = index % 5 === 4,
+              turn = column === 4,
               more = index < result.items.length - 1;
+            const cover = safeHttpUrl(item.article_cover);
             return (
               <a
                 href={languageHref(`/article/${item.id}`)}
                 className={`journey-item${reverse ? " journey-reverse" : ""}`}
                 key={item.id}
                 style={{
-                  gridColumn: reverse ? 5 - (index % 5) : (index % 5) + 1,
+                  gridColumn: reverse ? 5 - column : column + 1,
                   gridRow: row + 1,
                 }}
               >
                 <span className="journey-image">
                   <span className="journey-picture">
-                    {safeHttpUrl(item.article_cover) ? (
-                      <img
-                        src={safeHttpUrl(item.article_cover) || ""}
-                        alt=""
-                        loading="lazy"
-                      />
+                    {cover ? (
+                      <img src={cover} alt="" loading="lazy" />
                     ) : (
                       <span>xocs</span>
                     )}
