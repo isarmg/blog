@@ -147,6 +147,36 @@ try {
         await expect(authorName).toHaveValue(invalid);
         assert.equal(mutations.length, 0);
       }
+      // Submit from an author field that keeps focus after scrolling.
+      await authorName.press('Control+a');
+      await page.keyboard.type('Keyboard author');
+      await expect(authorName).toHaveValue('Keyboard author');
+      await expect(authorError).toHaveCount(0);
+      await page.keyboard.press('Control+a');
+      await page.keyboard.type('   ');
+      await expect(authorName).toHaveValue('   ');
+      await expect(saveSettings).toBeEnabled();
+      assert.equal(await authorName.evaluate(node => node.validity.valid), true,
+        'Spaces must pass native required validation to reach the author check');
+      await authorName.evaluate(node => {
+        window.scrollBy({ top: node.getBoundingClientRect().bottom - 12, behavior: 'instant' });
+      });
+      await expect.poll(() => authorName.evaluate(node => {
+        const { top, bottom } = node.getBoundingClientRect();
+        return top < 0 && bottom >= 10 && bottom <= 14;
+      }), { message: 'Only about 12px of the author field are visible at the top of the viewport' }).toBe(true);
+      await expect(authorName).toBeFocused();
+
+      await page.keyboard.press('Enter');
+      await expect(authorError, 'Enter on the focused author field must show fresh validation').toHaveCount(1);
+      await expect(authorName).toBeFocused();
+      await expect(authorName).toHaveValue('   ');
+      await expect(authorName).toHaveAttribute('aria-invalid', 'true');
+      await expect(authorName).toHaveAccessibleDescription(authorMessage);
+      assert.equal(mutations.length, 0);
+      await expect(authorName).toBeInViewport({ ratio: 1 });
+      await expect(authorError).toBeInViewport({ ratio: 1 });
+
       await page.setViewportSize({ width: 320, height: 640 });
       const fullLengthName = '😀'.repeat(100);
       await authorName.fill(fullLengthName);

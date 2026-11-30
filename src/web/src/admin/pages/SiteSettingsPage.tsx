@@ -3,7 +3,7 @@ import { safeMediaUrl, siteMediaFields, type SiteMediaKey } from "../../shared/s
 import { isSite, type AdminSite } from "../../api/admin-contracts";
 import { publicErrorMessage } from "../../api/client";
 import { t } from "@xcss/web/admin-ui/i18n";
-import { memo, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { useAdminApplication } from "@xcss/web/admin-shell";
 import {
   Button,
@@ -64,13 +64,20 @@ export function SiteSettingsPage() {
   const { client, notify } = useAdminApplication();
   const [site, setSite] = useState<AdminSite | null>(null);
   const [failure, setFailure] = useState("");
-  const [invalidAuthorName, setInvalidAuthorName] = useState(false);
+  const [authorError, setAuthorError] = useState<{ message: string } | null>(null);
   const authorInput = useRef<HTMLInputElement>(null);
+  const authorField = useRef<HTMLDivElement>(null);
   const [saving, setSaving] = useState(false);
   const [version, setVersion] = useState(0);
   const [uploading, setUploading] = useState(false);
   const uploadPending = useRef<AbortController | null>(null);
   const savePending = useRef<AbortController | null>(null);
+
+  useLayoutEffect(() => {
+    if (!authorError) return;
+    authorInput.current?.focus({ preventScroll: true });
+    authorField.current?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+  }, [authorError]);
 
   useEffect(() => () => {
     uploadPending.current?.abort();
@@ -97,8 +104,10 @@ export function SiteSettingsPage() {
     if (!site || savePending.current || uploadPending.current) return;
     if (!isTextLengthValid(site.author_name, 100)) {
       setFailure("");
-      setInvalidAuthorName(true);
-      authorInput.current?.focus();
+      setAuthorError({ message: t(
+        "站长显示名须为 1–100 个字符",
+        "The site owner display name must contain 1–100 characters",
+      ) });
       return;
     }
     const controller = new AbortController();
@@ -206,28 +215,25 @@ export function SiteSettingsPage() {
                     }
                   />
                 </FormField>
-                <div>
+                <div ref={authorField}>
                   <FormField label={t("站长显示名", "Site owner display name")}>
                     <TextField
                       ref={authorInput}
                       required
                       maxLength={200}
                       value={site.author_name}
-                      aria-invalid={invalidAuthorName || undefined}
-                      aria-describedby={invalidAuthorName ? "xocs-site-author-error" : undefined}
+                      aria-invalid={authorError ? true : undefined}
+                      aria-describedby={authorError ? "xocs-site-author-error" : undefined}
                       onChange={(event) => {
                         const name = event.target.value;
                         change("author_name", name);
-                        if (invalidAuthorName && isTextLengthValid(name, 100)) setInvalidAuthorName(false);
+                        if (authorError && isTextLengthValid(name, 100)) setAuthorError(null);
                       }}
                     />
                   </FormField>
-                  {invalidAuthorName && (
+                  {authorError && (
                     <p id="xocs-site-author-error" className="xcss-danger" role="alert">
-                      {t(
-                        "站长显示名须为 1–100 个字符",
-                        "The site owner display name must contain 1–100 characters",
-                      )}
+                      {authorError.message}
                     </p>
                   )}
                 </div>
