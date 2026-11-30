@@ -69,21 +69,27 @@ impl TryFrom<ArticleDraft> for ArticleInput {
     }
 }
 
-// Serialize taxonomy validation with label moves/deletes and category deletion.
-// An article must never commit a label from another (or a missing) category.
+const PASSWORD_REQUIRED: &str = "加密文章必须设置访问密码";
+const TAXONOMY_MISMATCH: &str = "标签不属于所选分类，请重新选择分类和标签";
+
+macro_rules! article_taxonomy_matches {
+    () => {
+        "EXISTS(SELECT 1 FROM label l JOIN sort s ON s.id=l.sort_id WHERE l.id=? AND s.id=?)"
+    };
+}
+
+// Check taxonomy under the writer lock shared with label and category changes.
 async fn validate_article_taxonomy(
     transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     input: &ArticleDraft,
 ) -> Result<(), AppError> {
-    let matches: bool = sqlx::query_scalar(
-        "SELECT EXISTS(SELECT 1 FROM label l JOIN sort s ON s.id=l.sort_id WHERE l.id=? AND s.id=?)",
-    )
-    .bind(input.label_id)
-    .bind(input.sort_id)
-    .fetch_one(&mut **transaction)
-    .await?;
+    let matches: bool = sqlx::query_scalar(concat!("SELECT ", article_taxonomy_matches!()))
+        .bind(input.label_id)
+        .bind(input.sort_id)
+        .fetch_one(&mut **transaction)
+        .await?;
     if !matches {
-        return Err(invalid("标签不属于所选分类，请重新选择分类和标签"));
+        return Err(invalid(TAXONOMY_MISMATCH));
     }
     Ok(())
 }
@@ -95,7 +101,7 @@ pub(super) async fn create_article(
     crate::ContractJson(ArticleInput(input)): crate::ContractJson<ArticleInput>,
 ) -> ApiResult<ArticleDetail> {
     if !input.view_status && input.password.is_none() {
-        return Err(invalid("加密文章必须设置访问密码"));
+        return Err(invalid(PASSWORD_REQUIRED));
     }
     let request = IdempotencyKey::from_headers(&headers)?.map(|key| key.bind_payload(&input));
     let password = hash_article_password(&state.password_slots, input.password.as_deref()).await?;
@@ -149,16 +155,24 @@ pub(super) async fn update_article(
 ) -> ApiResult<ArticleDetail> {
     let password = hash_article_password(&state.password_slots, input.password.as_deref()).await?;
     let mut transaction = begin_mutation(&state.pool, &identity).await?;
-    let has_password: bool =
-        sqlx::query_scalar("SELECT password IS NOT NULL FROM article WHERE id=? AND deleted=0")
-            .bind(id)
-            .fetch_optional(&mut *transaction)
-            .await?
-            .ok_or_else(absent)?;
-    if !input.view_status && input.password.is_none() && !has_password {
-        return Err(invalid("加密文章必须设置访问密码"));
+    // A missing password takes precedence over checking taxonomy.
+    let taxonomy_matches: Option<bool> = sqlx::query_scalar(concat!(
+        "SELECT CASE WHEN ? AND password IS NULL THEN NULL ELSE ",
+        article_taxonomy_matches!(),
+        " END FROM article WHERE id=? AND deleted=0"
+    ))
+    .bind(!input.view_status && input.password.is_none())
+    .bind(input.label_id)
+    .bind(input.sort_id)
+    .bind(id)
+    .fetch_optional(&mut *transaction)
+    .await?
+    .ok_or_else(absent)?;
+    match taxonomy_matches {
+        Some(true) => {}
+        Some(false) => return Err(invalid(TAXONOMY_MISMATCH)),
+        None => return Err(invalid(PASSWORD_REQUIRED)),
     }
-    validate_article_taxonomy(&mut transaction, &input).await?;
 
     sqlx::query("UPDATE article SET sort_id=?,label_id=?,article_cover=?,article_title=?,article_content=?,video_url=?,view_status=?,recommend_status=?,comment_status=?,password=CASE WHEN ?=1 THEN NULL ELSE COALESCE(?,password) END,tips=?,update_time=CURRENT_TIMESTAMP WHERE id=? AND deleted=0")
         .bind(input.sort_id).bind(input.label_id).bind(input.article_cover).bind(input.article_title).bind(input.article_content).bind(input.video_url)

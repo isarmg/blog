@@ -236,23 +236,57 @@ async fn article_create_and_update_reject_mismatched_or_missing_taxonomy_without
     .await;
     assert_eq!(created.status(), StatusCode::OK);
     let id = body_json(created).await["id"].as_i64().unwrap();
+    let path = format!("/api/v1/content/articles/{id}");
     for (sort, label) in [(1, 3), (2, 1), (999, 1), (1, 999)] {
-        let response = admin(
-            &app,
-            &session,
-            "PUT",
-            &format!("/api/v1/content/articles/{id}"),
-            article(sort, label),
-        )
-        .await;
+        let response = admin(&app, &session, "PUT", &path, article(sort, label)).await;
         assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(
+            body_json(response).await["message"],
+            "标签不属于所选分类，请重新选择分类和标签"
+        );
     }
-    let stored: (i64, i64) = sqlx::query_as("SELECT sort_id,label_id FROM article WHERE id=?")
+    let mut protected = article(2, 1);
+    protected["view_status"] = false.into();
+    let response = admin(&app, &session, "PUT", &path, protected.clone()).await;
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(
+        body_json(response).await["message"],
+        "加密文章必须设置访问密码"
+    );
+    let stored: (i64, i64, bool, Option<String>) =
+        sqlx::query_as("SELECT sort_id,label_id,view_status,password FROM article WHERE id=?")
+            .bind(id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(stored, (1, 1, true, None));
+
+    sqlx::query("UPDATE article SET view_status=0,password='existing hash' WHERE id=?")
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    protected["sort_id"] = 1.into();
+    let response = admin(&app, &session, "PUT", &path, protected.clone()).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(body_json(response).await["password_required"], 1);
+    let stored_password: String = sqlx::query_scalar("SELECT password FROM article WHERE id=?")
         .bind(id)
         .fetch_one(&pool)
         .await
         .unwrap();
-    assert_eq!(stored, (1, 1));
+    assert_eq!(stored_password, "existing hash");
+
+    sqlx::query("UPDATE article SET deleted=1,password=NULL WHERE id=?")
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    protected["sort_id"] = 2.into();
+    for unavailable in [path, "/api/v1/content/articles/999".into()] {
+        let response = admin(&app, &session, "PUT", &unavailable, protected.clone()).await;
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    }
 }
 
 #[tokio::test]
