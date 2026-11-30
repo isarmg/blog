@@ -242,7 +242,16 @@ async fn comment_page(
 ) -> ApiResult<PageResult<PublicComment>> {
     let (count_sql, items_sql, default_size) = if floor.is_some() {
         (
-            "SELECT COUNT(*) FROM comment WHERE floor_comment_id=? AND source=? AND type=?",
+            match &target {
+                CommentTarget::Article(_) => {
+                    "SELECT COUNT(*) FROM comment WHERE floor_comment_id=? AND source=? AND type=?"
+                }
+                CommentTarget::Message | CommentTarget::Love(_) => {
+                    "SELECT (SELECT COUNT(*) FROM comment WHERE floor_comment_id=?1 AND source=?2 AND type=?3)
+                     FROM comment WHERE id=?1 AND source=?2 AND type=?3
+                     AND (parent_comment_id IS NULL OR parent_comment_id=0)"
+                }
+            },
             comment_query!(
                 "WHERE c.floor_comment_id=? AND c.source=? AND c.type=?
             ORDER BY c.create_time,c.id LIMIT ? OFFSET ?"
@@ -321,7 +330,8 @@ pub(super) async fn message_comment_replies(
     Path(id): Path<i64>,
     Query(query): Query<PageQuery>,
 ) -> ApiResult<PageResult<PublicComment>> {
-    site_comment_replies(state.pool.begin().await?, CommentTarget::Message, id, query).await
+    let transaction = state.pool.begin().await?;
+    comment_page(transaction, CommentTarget::Message, Some(id), query).await
 }
 
 pub(super) async fn love_comments(
@@ -340,27 +350,7 @@ pub(super) async fn love_comment_replies(
 ) -> ApiResult<PageResult<PublicComment>> {
     let mut transaction = state.pool.begin().await?;
     let source = crate::site_author_id(&mut *transaction).await?;
-    site_comment_replies(transaction, CommentTarget::Love(source), id, query).await
-}
-
-async fn site_comment_replies(
-    mut transaction: sqlx::Transaction<'_, sqlx::Sqlite>,
-    target: CommentTarget,
-    id: i64,
-    query: PageQuery,
-) -> ApiResult<PageResult<PublicComment>> {
-    let (source, kind) = target.database_fields();
-    sqlx::query_scalar::<_, i64>(
-        "SELECT id FROM comment WHERE id=? AND source=? AND type=?
-            AND (parent_comment_id IS NULL OR parent_comment_id=0)",
-    )
-    .bind(id)
-    .bind(source)
-    .bind(kind)
-    .fetch_optional(&mut *transaction)
-    .await?
-    .ok_or_else(absent)?;
-    comment_page(transaction, target, Some(id), query).await
+    comment_page(transaction, CommentTarget::Love(source), Some(id), query).await
 }
 
 #[derive(Serialize, sqlx::FromRow)]

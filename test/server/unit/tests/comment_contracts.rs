@@ -137,6 +137,42 @@ async fn comment_reads_preserve_sources_default_sizes_and_pagination_bounds() {
 }
 
 #[tokio::test]
+async fn site_comment_replies_distinguish_empty_and_unavailable_roots() {
+    let (_directory, app, pool) = setup().await;
+    sqlx::raw_sql(
+        "INSERT INTO comment(id,source,type,parent_comment_id,floor_comment_id,comment_content) VALUES
+         (1,0,'message',NULL,NULL,'Empty message root'),(2,1,'love',0,NULL,'Empty love root'),
+         (3,2,'love',0,NULL,'Other author root'),(4,1,'love',99,99,'Reply without its root');",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    for (path, status) in [
+        ("/api/v1/message-comments/1/replies", StatusCode::OK),
+        ("/api/v1/love-comments/2/replies", StatusCode::OK),
+        ("/api/v1/love-comments/3/replies", StatusCode::NOT_FOUND),
+        ("/api/v1/love-comments/4/replies", StatusCode::NOT_FOUND),
+        ("/api/v1/love-comments/99/replies", StatusCode::NOT_FOUND),
+    ] {
+        let response = app
+            .clone()
+            .oneshot(Request::get(path).body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(response.status(), status, "{path}");
+        let result = body_json(response).await;
+        if status == StatusCode::OK {
+            assert_eq!(
+                result,
+                serde_json::json!({"items":[],"total":0,"page":1,"size":5})
+            );
+        } else {
+            assert_eq!(result["code"], "not_found", "{path}");
+        }
+    }
+}
+
+#[tokio::test]
 async fn comment_deletion_preserves_floor_and_submission_receipts() {
     let (_directory, app, pool) = setup().await;
     let session = login(&app).await;
