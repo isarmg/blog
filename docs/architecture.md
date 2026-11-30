@@ -71,7 +71,7 @@ Linux 服务通过发布版依赖访问文件系统、事件循环和系统熵�
 ## 浏览器
 
 
-启动脚本根据路径加载对应的公开页面或管理后台模块，并行加载 React 挂载入口及共用样式。公开路由与页面位于 `public/`，文章阅读在 `public/article/`。后台路由与管理页位于 `admin/`，文章编辑器按需加载，列表复用带取消与页码校验的分页逻辑。`shared/` 提供跨页面使用的媒体、语言和 Markdown 渲染逻辑。[启动脚本](../src/web/src/bootstrap.js) · [公开路由](../src/web/src/public/routes.ts) · [React 挂载入口](../src/web/src/main.tsx)
+启动脚本根据路径加载对应的公开页面或管理后台模块，并行加载 React 挂载入口。两端共用主题、字体和媒体展示样式，各自加载页面布局。公开路由与页面位于 `public/`，文章阅读在 `public/article/`。后台路由与管理页位于 `admin/`，文章编辑器按需加载，列表复用带取消与页码校验的分页逻辑。`shared/` 提供跨页面使用的媒体、语言和 Markdown 渲染逻辑。[启动脚本](../src/web/src/bootstrap.js) · [公开路由](../src/web/src/public/routes.ts) · [共用样式](../src/web/src/styles/shared.ts)
 
 `api/client.ts` 负责 HTTP 请求和可显示错误，`api/contracts.ts` 与 `api/admin-contracts.ts` 定义并校验响应数据。站点媒体的可空字段用 `null` 表示未配置。
 

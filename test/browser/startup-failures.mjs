@@ -3,12 +3,14 @@ import { expect } from './dependencies.mjs';
 
 const applicationModule = /\/assets\/main-[^/]+\.js(?:\?|$)/u;
 const routeModule = /\/assets\/(?:[A-Z][^/]+Page|AdminApp)-[^/]+\.js(?:\?|$)/u;
+const routeStylesheet = /\/assets\/(?:PublicChrome|AdminApp)-[^/]+\.css(?:\?|$)/u;
 
 // Exercise the application module loader, including recovery by a user action.
 // Consumers supply their real built page and any API fixtures it needs.
 export async function verifyStartupFailures(browser, url, preparePage = async () => {}, contextOptions = {}) {
-  for (const resource of ["module", "route-module", "invalid-module", "missing-root"]) {
-    const pattern = resource === "route-module" ? routeModule : applicationModule;
+  for (const resource of ["module", "route-module", "route-stylesheet", "invalid-module", "missing-root"]) {
+    const pattern = resource === "route-module" ? routeModule
+      : resource === "route-stylesheet" ? routeStylesheet : applicationModule;
     const context = await browser.newContext({ ...contextOptions, locale: "en-US" });
     try {
       const page = await context.newPage();

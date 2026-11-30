@@ -6,6 +6,12 @@ import { article, fixtureImage, mockApi, pageOf, site, summary, waitForApplicati
 const server = await preview();
 const base = server.url.origin;
 
+async function verifyStyleScope(page, active, inactive) {
+  const sheets = await page.evaluate(() => Array.from(document.styleSheets, sheet => sheet.href));
+  assert.ok(sheets.some(href => href?.includes(`/assets/${active}-`)));
+  assert.ok(!sheets.some(href => href?.includes(`/assets/${inactive}-`)));
+}
+
 async function verifyArticleCardCorners(card) {
   await expect(card).toHaveCSS('clip-path', /^path\("M.+Z"\)$/i);
   const paint = await card.evaluate(element => {
@@ -574,6 +580,7 @@ try {
       await mockApi(page, { authenticated: true });
 
       await verifyHomeSections(page);
+      await verifyStyleScope(page, 'PublicChrome', 'AdminApp');
       assert.ok(loadedModule('HomePage'));
       assert.ok(!['ArticlePage', 'SearchPage', 'AdminApp', 'markdown'].some(loadedModule),
         'The homepage loads only the code for its own route');
@@ -623,6 +630,7 @@ try {
       const region = page.getByRole('region', { name: 'Articles', exact: true });
       await expect(region).toBeVisible();
       await expect(region.getByText(summary.article_title, { exact: true })).toBeVisible();
+      await verifyStyleScope(page, 'AdminApp', 'PublicChrome');
       assert.ok(!['ArticleEditor', 'markdown'].some(loadedModule));
       await page.getByRole('button', { name: 'Add article', exact: true }).click();
       await expect(page).toHaveTitle('Add article · blog');

@@ -1,3 +1,5 @@
+import "../styles/shared";
+import "../styles/admin.css";
 import { fetchJsonResponse } from "../api/client";
 import { lazy, Suspense, useEffect, useState, type ComponentType } from "react";
 import { createAdministratorApiClient } from "@xcss/web/admin-web";

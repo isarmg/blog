@@ -3,17 +3,7 @@ import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { startServerCorners } from "@xcss/web/admin-ui/server-corners";
 import { preserveLinkLanguage } from "./shared/language";
-import "@xcss/web/design-tokens/tokens.css";
-import "@xcss/web/design-tokens/tokens.dark.css";
-import "@xcss/web/admin-ui/styles.css";
-import "@xcss/web/design-tokens/reset.css";
-import "@xcss/web/design-tokens/accessibility.css";
-import "./styles/fonts.css";
-import "./styles/style.css";
-import "./styles/public-original.css";
-import "./styles/public-layout.css";
-import "./styles/public-haze.css";
-import "./styles/admin.css";
+import "./styles/shared";
 
 export function mountApplication(Page: ComponentType) {
   startServerCorners(document);
