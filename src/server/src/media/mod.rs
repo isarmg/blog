@@ -142,27 +142,24 @@ async fn delete_resource(
                 .fetch_optional(&mut *transaction)
                 .await?
                 .ok_or_else(crate::absent)?;
-            let path: Option<String> = row.try_get("path")?;
-            let kind: Option<String> = row.try_get("type")?;
-            let storage: Option<String> = row.try_get("store_type")?;
+            let path: Option<&str> = row.try_get("path")?;
+            let kind: Option<&str> = row.try_get("type")?;
+            let storage: Option<&str> = row.try_get("store_type")?;
             let filename = path
-                .as_deref()
                 .and_then(|path| path.strip_prefix("/media/").and_then(MediaFilename::parse))
-                .filter(|filename| {
-                    kind.as_deref() == Some(filename.format().kind().resource_type())
-                })
-                .filter(|_| storage.as_deref() == Some("local"))
+                .filter(|filename| kind == Some(filename.format().kind().resource_type()))
+                .filter(|_| storage == Some("local"))
                 .ok_or(AppError::Public(
                     HttpStatus::Conflict,
                     "仅可删除本站上传的图片或视频",
                 ))?;
-            let path = filename.path();
-            if path != input.path {
+            if path != Some(input.path.as_str()) {
                 return Err(AppError::Public(
                     HttpStatus::Conflict,
                     "文件记录已经改变，请刷新后重试",
                 ));
             }
+            drop(row);
             if referenced(&mut transaction, &filename).await? {
                 return Err(AppError::Public(
                     HttpStatus::Conflict,
