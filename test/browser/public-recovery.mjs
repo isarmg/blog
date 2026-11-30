@@ -477,9 +477,16 @@ async function commentReplyRecovery(browser) {
 async function guestbookMessageRecovery(browser) {
   const page = await browser.newPage({ locale: 'en', viewport: { width: 320, height: 480 }, reducedMotion: 'reduce' });
   const { promise: rejectedSubmission, resolve: rejectSubmission } = Promise.withResolvers();
+  const { promise: pendingWall, resolve: releaseWall } = Promise.withResolvers();
   const draft = 'A note for the guestbook';
+  const earlier = 'An earlier guestbook note';
+  const post = (id, message) => ({ id, user_id: null, username: null, avatar: null, message, image_path: null, create_time: null });
   const submissions = [];
   await mockApi(page, { authenticated: false });
+  await page.route('**/api/v1/tree-hole', async route => {
+    await pendingWall;
+    return route.fulfill({ json: [post(1, 'Stale copy of the new post'), post(2, earlier)] });
+  });
   await page.route('**/api/v1/tree-hole/guest', async route => {
     const { message } = route.request().postDataJSON();
     submissions.push(message);
@@ -487,7 +494,7 @@ async function guestbookMessageRecovery(browser) {
       await rejectedSubmission;
       return route.fulfill({ status: 429, json: { code: 'too_many_requests', retryable: true } });
     }
-    return route.fulfill({ json: { id: 1, user_id: null, username: null, avatar: null, message, image_path: null, create_time: null } });
+    return route.fulfill({ json: post(1, message) });
   });
   try {
     await page.goto(`${base}/message?lang=en`);
@@ -522,8 +529,11 @@ async function guestbookMessageRecovery(browser) {
     await expect(send).toBeDisabled();
     await expect(alert).toHaveCount(0);
     assert.deepEqual(submissions, [draft, draft]);
+    releaseWall();
+    await expect(page.locator('.message-barrage-item')).toHaveText([draft, earlier]);
   } finally {
     rejectSubmission();
+    releaseWall();
     await page.close();
   }
 }

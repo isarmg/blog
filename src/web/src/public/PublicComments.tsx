@@ -17,6 +17,7 @@ import {
   type CommentSubmission,
 } from "./comment-submission";
 import { safeImageUrl } from "../shared/MediaPreview";
+import { appendUnseenById } from "./append-unseen";
 
 type CommentKind = "article" | "message" | "love";
 const commentPath = (kind: CommentKind) =>
@@ -91,17 +92,7 @@ function CommentReplies({
         if (!controller.signal.aborted) {
           loadedPage.current = page;
           setResult(value);
-          setItems((current) =>
-            page === 1
-              ? value.items
-              : [
-                  ...current,
-                  ...value.items.filter(
-                    (item) =>
-                      !current.some((existing) => existing.id === item.id),
-                  ),
-                ],
-          );
+          setItems((current) => page === 1 ? value.items : appendUnseenById(current, value.items));
         }
       })
       .catch((reason) => {

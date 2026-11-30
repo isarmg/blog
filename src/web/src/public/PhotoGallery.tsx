@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { publicErrorMessage, request } from "../api/client";
 import { isLinkPage, type Link } from "../api/contracts";
 import { safeImageUrl, type ImagePreview } from "../shared/MediaPreview";
+import { appendUnseenById } from "./append-unseen";
 
 type PhotoItem = Pick<Link, "id" | "title" | "classify" | "cover" | "create_time">;
 
@@ -20,13 +21,6 @@ async function readPhotoPage(page: number, classify: string, signal: AbortSignal
     // A short page ends the collection even if the total is stale.
     summary: { total, hasMore: items.length === size && receivedPage * size < total },
   };
-}
-
-function mergePhotoPage(current: PhotoItem[], incoming: PhotoItem[], page: number) {
-  if (page === 1) return incoming;
-  // New uploads can shift an already displayed photo onto the next page.
-  const additions = incoming.filter((item) => !current.some((photo) => photo.id === item.id));
-  return [...current, ...additions];
 }
 
 function usePhotoPageFocus(result: PhotoPageSummary | null) {
@@ -90,7 +84,7 @@ export function usePhotoPages(
         recordPageActionFocus();
         setCollection((current) => ({
           page,
-          items: mergePhotoPage(current.items, items, page),
+          items: page === 1 ? items : appendUnseenById(current.items, items),
           summary,
           allTotal: classify ? current.allTotal : summary.total,
         }));

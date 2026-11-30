@@ -5,6 +5,7 @@ import { t } from "@xcss/web/admin-ui/i18n";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { PublicChrome, useSiteInfo } from "../PublicChrome";
 import { PublicComments } from "../PublicComments";
+import { appendUnseenById } from "../append-unseen";
 import { safeHttpUrl } from "../http-url";
 
 function MessageComposer({ error, setError, onPublished }: {
@@ -81,14 +82,7 @@ export function MessagePage() {
     void request("/api/v1/tree-hole", isWallPosts, {
       signal: controller.signal,
     })
-      .then((loaded) =>
-        setItems((current) => [
-          ...current,
-          ...loaded.filter(
-            (item) => !current.some((existing) => existing.id === item.id),
-          ),
-        ]),
-      )
+      .then((loaded) => setItems((current) => appendUnseenById(current, loaded)))
       .catch(() => {
         if (!controller.signal.aborted)
           setError(t("留言加载失败", "Unable to load messages"));
