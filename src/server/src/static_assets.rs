@@ -1,5 +1,7 @@
 use axum::{extract::Request, response::Response};
-use blog_application::{hexadecimal, web_assets::build::BuildMode};
+use blog_application::{
+    hexadecimal, is_git_revision_hex, is_sha256_hex, web_assets::build::BuildMode,
+};
 
 #[derive(Debug, thiserror::Error)]
 pub enum AssetError {
@@ -103,12 +105,6 @@ fn verify_identity_bytes(bytes: &[u8], expected_sha256: &str) -> Result<(), Asse
     {
         return Err(AssetError::InputMismatch);
     }
-    let hash = |value: &str| {
-        value.len() == 64
-            && value
-                .bytes()
-                .all(|b| b.is_ascii_digit() || matches!(b, b'a'..=b'f'))
-    };
     match identity.build_mode {
         BuildMode::Development => {
             if !cfg!(debug_assertions) || identity.source_revision != "unbound" {
@@ -118,23 +114,20 @@ fn verify_identity_bytes(bytes: &[u8], expected_sha256: &str) -> Result<(), Asse
                 return Err(AssetError::IncompleteSourceStamp);
             }
             if let Some(tree) = &identity.source_tree_sha256
-                && !hash(tree)
+                && !is_sha256_hex(tree)
             {
                 return Err(AssetError::InvalidSourceHash);
             }
         }
         BuildMode::Candidate | BuildMode::Release => {
-            if !(!cfg!(debug_assertions)
-                && identity.source_revision.len() == 40
-                && identity
-                    .source_revision
-                    .bytes()
-                    .all(|b| b.is_ascii_digit() || matches!(b, b'a'..=b'f')))
-            {
+            if cfg!(debug_assertions) || !is_git_revision_hex(&identity.source_revision) {
                 return Err(AssetError::InvalidBoundCompilation);
             }
             if identity.source_dirty.is_none()
-                || !identity.source_tree_sha256.as_deref().is_some_and(hash)
+                || !identity
+                    .source_tree_sha256
+                    .as_deref()
+                    .is_some_and(is_sha256_hex)
             {
                 return Err(AssetError::MissingSourceStamp);
             }

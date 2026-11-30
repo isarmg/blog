@@ -3,7 +3,7 @@
 
 use crate::web_assets::{
     AssetDirectory, AssetManifest, AssetPath, AssetRecord, Error, MANIFEST_FORMAT, MAX_FILES,
-    MAX_TOTAL_BYTES, Result, content_type, safe_relative, sha256, valid_digest,
+    MAX_TOTAL_BYTES, Result, content_type, safe_relative, sha256,
 };
 use std::{env, fs, path::Path};
 use std::{fmt::Write as _, io::Write as _};
@@ -171,7 +171,9 @@ fn environment(name: &'static str) -> Result<String> {
 }
 
 fn validate_build_identity(identity: &BuildIdentity<'_>, debug: bool) -> Result<()> {
-    if !valid_digest(identity.schema_sha256) || !valid_digest(identity.core_source_sha256) {
+    if !crate::is_sha256_hex(identity.schema_sha256)
+        || !crate::is_sha256_hex(identity.core_source_sha256)
+    {
         return Err(Error::NativeHash);
     }
     match identity.build_mode {
@@ -185,26 +187,20 @@ fn validate_build_identity(identity: &BuildIdentity<'_>, debug: bool) -> Result<
             if identity
                 .source_tree_sha256
                 .as_deref()
-                .is_some_and(|tree| !valid_digest(tree))
+                .is_some_and(|tree| !crate::is_sha256_hex(tree))
             {
                 return Err(Error::SourceTreeHash);
             }
         }
         BuildMode::Candidate | BuildMode::Release => {
-            if debug
-                || identity.source_revision.len() != 40
-                || !identity
-                    .source_revision
-                    .bytes()
-                    .all(|b| b.is_ascii_digit() || matches!(b, b'a'..=b'f'))
-            {
+            if debug || !crate::is_git_revision_hex(&identity.source_revision) {
                 return Err(Error::BoundProfile);
             }
             if identity.source_dirty.is_none()
                 || !identity
                     .source_tree_sha256
                     .as_deref()
-                    .is_some_and(valid_digest)
+                    .is_some_and(crate::is_sha256_hex)
             {
                 return Err(Error::MissingSourceStamp);
             }

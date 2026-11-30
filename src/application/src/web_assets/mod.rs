@@ -84,7 +84,7 @@ pub(crate) fn verify_manifest(manifest: &str, digest: &str) -> Result<VerifiedMa
         if file.content_type != content_type(&file.path) {
             return Err(Error::ContentType);
         }
-        if !valid_digest(&file.sha256) {
+        if !crate::is_sha256_hex(&file.sha256) {
             return Err(Error::AssetDigest);
         }
         if file.size > MAX_ASSET_BYTES {
@@ -98,7 +98,7 @@ pub(crate) fn verify_manifest(manifest: &str, digest: &str) -> Result<VerifiedMa
     if serde_json::to_string(&parsed)? != manifest {
         return Err(Error::ManifestCanonical);
     }
-    if !valid_digest(digest) || sha256(manifest.as_bytes()) != digest {
+    if !crate::is_sha256_hex(digest) || sha256(manifest.as_bytes()) != digest {
         return Err(Error::ManifestDigest);
     }
     Ok(VerifiedManifest(parsed))
@@ -270,13 +270,6 @@ pub(crate) fn safe_relative(path: &str) -> bool {
                     .bytes()
                     .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
         })
-}
-
-fn valid_digest(digest: &str) -> bool {
-    digest.len() == 64
-        && digest
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
 pub(crate) fn sha256(bytes: &[u8]) -> String {

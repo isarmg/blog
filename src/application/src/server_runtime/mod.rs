@@ -71,12 +71,7 @@ impl ProductDescriptor {
                 return Err(Error::InvalidDescriptor(label));
             }
         }
-        let bound = self.core_source_sha256.len() == 64
-            && self
-                .core_source_sha256
-                .bytes()
-                .all(|b| b.is_ascii_digit() || matches!(b, b'a'..=b'f'));
-        if !bound {
+        if !crate::is_sha256_hex(&self.core_source_sha256) {
             return Err(Error::InvalidDescriptor("core_source_sha256"));
         }
         Ok(())

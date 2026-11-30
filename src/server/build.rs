@@ -31,12 +31,7 @@ fn main() -> Result<()> {
         Err(env::VarError::NotPresent) => "unbound".into(),
         Err(error @ env::VarError::NotUnicode(_)) => return Err(error.into()),
     };
-    if revision != "unbound"
-        && !(revision.len() == 40
-            && revision
-                .bytes()
-                .all(|byte| byte.is_ascii_digit() || matches!(byte, b'a'..=b'f')))
-    {
+    if revision != "unbound" && !blog_application::is_git_revision_hex(&revision) {
         return Err("BLOG_SOURCE_REVISION must be unbound or a full lowercase Git commit".into());
     }
     println!("cargo:rustc-env=BLOG_BUILD_TARGET={target}");

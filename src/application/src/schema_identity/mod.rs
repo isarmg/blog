@@ -344,11 +344,7 @@ pub(crate) fn validate_product_metadata_ddl(actual: &str) -> Result<(), Error> {
 }
 
 pub(crate) fn validate_schema_sha256(value: &str) -> Result<(), Error> {
-    if value.len() != 64
-        || !value
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-    {
+    if !crate::is_sha256_hex(value) {
         return Err(Error::InvalidSchemaSha256 {
             value: value.to_owned(),
         });

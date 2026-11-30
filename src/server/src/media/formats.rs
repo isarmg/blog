@@ -137,11 +137,7 @@ impl MediaFormat {
 
     pub(super) fn from_filename(name: &str) -> Option<Self> {
         let (hash, extension) = name.split_once('.')?;
-        if hash.len() != 64
-            || !hash
-                .bytes()
-                .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-        {
+        if !blog_application::is_sha256_hex(hash) {
             return None;
         }
         Self::ALL

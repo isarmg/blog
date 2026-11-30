@@ -485,21 +485,17 @@ fn validate_administrator_username_candidate(value: &str) -> Result<(), Validati
 }
 
 fn validate_source_revision(field: &'static str, value: &str) -> Result<(), ValidationError> {
-    if value.len() != 40 || !value.bytes().all(is_lower_hex) {
+    if !crate::is_git_revision_hex(value) {
         return Err(ValidationError::InvalidSourceRevision { field });
     }
     Ok(())
 }
 
 fn validate_sha256(field: &'static str, value: &str) -> Result<(), ValidationError> {
-    if value.len() != 64 || !value.bytes().all(is_lower_hex) {
+    if !crate::is_sha256_hex(value) {
         return Err(ValidationError::InvalidSha256 { field });
     }
     Ok(())
-}
-
-fn is_lower_hex(byte: u8) -> bool {
-    byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte)
 }
 
 fn validate_non_negative_safe_integer(
