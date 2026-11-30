@@ -139,13 +139,10 @@ fn article_page_sql(
                 ("article", String::new(), "0", DATE_ORDER)
             } else {
                 // Prefer a taxonomy index when available; global trigram searches start with FTS.
-                let (table, hits) = if search.contains('\0') {
-                    // FTS5 stops parsing a MATCH expression at NUL; keep the LIKE filter.
+                let (table, hits) = if search.chars().nth(2).is_none() || search.contains('\0') {
+                    // Trigram MATCH needs three characters and stops parsing at NUL.
                     ("article", "")
-                } else if query.sort_id.is_none()
-                    && query.label_id.is_none()
-                    && search.chars().nth(2).is_some()
-                {
+                } else if query.sort_id.is_none() && query.label_id.is_none() {
                     (
                         "(SELECT rowid AS hit_id FROM article_search WHERE article_search MATCH ?5) AS hits CROSS JOIN article ON article.id=hits.hit_id",
                         "",

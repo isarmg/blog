@@ -69,10 +69,16 @@ async fn public_browse_filters_count_and_page_in_the_same_stable_order() {
 async fn public_search_treats_punctuation_as_literal_and_keeps_utf8_terms() {
     let (_dir, app, pool) = setup().await;
     sqlx::query("INSERT INTO article(id,user_id,sort_id,label_id,article_title,article_content) VALUES(1,1,1,1,?,?),(2,1,1,1,'1000 open docs','ordinary content')")
-        .bind("100% _draft_ C:\\notes \"quoted\" 春日记")
+        .bind("100% _draft_ C:\\notes \"quoted\" 春日记 🙂😀")
         .bind("a body with 100% and _draft_ and 春日记")
         .execute(&pool).await.unwrap();
     for term in [
+        "%",
+        "_",
+        "\"",
+        "DR",
+        "🙂",
+        "🙂😀",
         "100%",
         "_draft_",
         "C:\\notes",
@@ -86,6 +92,10 @@ async fn public_search_treats_punctuation_as_literal_and_keeps_utf8_terms() {
         assert_eq!(page["total"], 1, "{term}");
         assert_eq!(page["items"][0]["id"], 1, "{term}");
     }
+    assert_eq!(
+        articles(&app, "search=DR&sort_id=1&label_id=1&page=2&size=1").await,
+        serde_json::json!({"items": [], "total": 1, "page": 2, "size": 1})
+    );
 }
 
 #[tokio::test]
