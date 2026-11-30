@@ -93,6 +93,8 @@ git -C "$source_root" reset --quiet --soft FETCH_HEAD
 git -C "$source_root" read-tree HEAD
 [[ "$(git -C "$source_root" rev-parse HEAD)" = "$source_revision" && -z "$(git -C "$source_root" status --porcelain=v1 --untracked-files=all)" ]]
 mkdir -m 0700 "$work/metadata"
+# Recreate locked Web dependencies for this private checkout from the warmed npm cache.
+npm --prefix "$source_root/src/web" ci --offline --no-audit --no-fund
 export BLOG_SOURCE_REVISION="$source_revision"
 export BLOG_WEB_DIST="$source_root/src/web/dist"
 export BLOG_BUILD_METADATA_DIR="$work/metadata"

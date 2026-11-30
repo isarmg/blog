@@ -26,6 +26,44 @@ spec.loader.exec_module(stager)
 
 
 class Staging(unittest.TestCase):
+    def test_release_installs_locked_web_dependencies_before_building_the_snapshot(self):
+        script = (ROOT / 'src/operations/package-linux-x86_64.sh').read_text()
+        start = script.index('mkdir -m 0700 "$work/metadata"')
+        end = script.index('\nserver_binary=', start)
+        build = script[start:end]
+        setup = script[:script.index('source_root=')] + '''
+work=$1
+source_root="$work/private source"
+source_revision=fixture
+npm() {
+  [[ "$#" = 6 && "$1" = --prefix && "$2" = "$source_root/src/web" &&
+     "$3" = ci && "$4" = --offline && "$5" = --no-audit && "$6" = --no-fund ]]
+  [[ -f "$2/package-lock.json" ]]
+  [[ "$NPM_STATUS" = 0 ]] || return "$NPM_STATUS"
+  mkdir "$2/node_modules"
+}
+cargo() {
+  [[ -d "$source_root/src/web/node_modules" ]]
+  touch "$work/built"
+}
+'''
+        with tempfile.TemporaryDirectory() as temporary:
+            for status in (0, 17):
+                with self.subTest(status=status):
+                    work = Path(temporary) / str(status)
+                    web = work / 'private source/src/web'
+                    web.mkdir(parents=True)
+                    lock = web / 'package-lock.json'
+                    lock.write_text('{}\n')
+                    result = subprocess.run(
+                        ['bash', '-c', setup + build, 'fixture', work],
+                        env={**os.environ, 'NPM_STATUS': str(status)},
+                        capture_output=True, text=True, check=False, timeout=10,
+                    )
+                    self.assertEqual(result.returncode, status, result.stderr)
+                    self.assertEqual((work / 'built').exists(), status == 0)
+                    self.assertEqual(lock.read_text(), '{}\n')
+
     def test_release_source_archive_compares_exact_git_blob_bytes(self):
         script = (ROOT / 'src/operations/package-linux-x86_64.sh').read_text()
         archive_start = script.index('git -C "$original_source" archive ')
