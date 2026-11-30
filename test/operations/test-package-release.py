@@ -109,39 +109,6 @@ class Staging(unittest.TestCase):
                           + '/docs/development.md', first_run)
 
 
-class CompiledBuildIdentity(unittest.TestCase):
-    def identity(self):
-        return dict(format='blog-build-v1', product='blog', version='1.0.1',
-                    source_revision='a' * 40, target='x86_64-unknown-linux-gnu',
-                    web_assets_sha256='b' * 64, source_dirty=True,
-                    source_tree_sha256='c' * 64, build_mode='candidate',
-                    schema_sha256='d' * 64, core_source_sha256='e' * 64)
-
-    def test_sidecar_identity_cannot_relabel_an_existing_executable(self):
-        identity = self.identity()
-        encoded = stager.package.canonical_build_identity(identity)
-        digest = hashlib.sha256(encoded).hexdigest()
-        binary = b'compiler artifact' + encoded + digest.encode()
-        stager.package.require_compiled_identity(binary, identity, encoded, digest)
-        for field, value in (('source_tree_sha256', 'f' * 64),
-                             ('schema_sha256', '0' * 64), ('core_source_sha256', '1' * 64)):
-            altered = {**identity, field: value}
-            sidecar = stager.package.canonical_build_identity(altered)
-            with self.assertRaises(ValueError):
-                stager.package.require_compiled_identity(binary, altered, sidecar, hashlib.sha256(sidecar).hexdigest())
-
-    def test_both_canonical_identity_bytes_and_digest_must_be_retained(self):
-        identity = self.identity()
-        encoded = stager.package.canonical_build_identity(identity)
-        digest = hashlib.sha256(encoded).hexdigest()
-        for binary in (encoded, digest.encode(), b'unrelated executable'):
-            with self.assertRaises(ValueError):
-                stager.package.require_compiled_identity(binary, identity, encoded, digest)
-        with self.assertRaises(ValueError):
-            stager.package.require_compiled_identity(encoded + digest.encode(), identity,
-                                                    json.dumps(identity, indent=2).encode(), digest)
-
-
 class PackageIntegrity(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -157,8 +124,11 @@ class PackageIntegrity(unittest.TestCase):
             for name, value in sorted((web_assets or {}).items())
         ]}
         inventory_bytes = json.dumps(inventory, separators=(',', ':')).encode()
-        build_identity = CompiledBuildIdentity().identity()
-        build_identity.update(source_dirty=dirty, web_assets_sha256=hashlib.sha256(inventory_bytes).hexdigest())
+        build_identity = dict(format='blog-build-v1', product='blog', version='1.0.1',
+                              source_revision='a' * 40, target='x86_64-unknown-linux-gnu',
+                              web_assets_sha256=hashlib.sha256(inventory_bytes).hexdigest(),
+                              source_dirty=dirty, source_tree_sha256='c' * 64, build_mode='candidate',
+                              schema_sha256='d' * 64, core_source_sha256='e' * 64)
         encoded = self.package.canonical_build_identity(build_identity)
         identity_sha256 = hashlib.sha256(encoded).hexdigest()
         binary = b'fixture executable' + encoded + identity_sha256.encode()
@@ -253,6 +223,55 @@ class PackageIntegrity(unittest.TestCase):
                 self.package.write_manifest(root, manifest['identity'], 'release',
                                             manifest['source_tree_sha256'], False)
 
+    def test_packaged_build_identity_must_be_valid_and_canonical(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self.fixture(root)
+            manifest = self.package.verify(root)
+            path = root / 'share/build/blog-build-identity.json'
+            identity = json.loads(path.read_bytes())
+            for altered, error in (
+                (json.dumps(identity, indent=2), 'packaged build identity must use its compiled canonical JSON'),
+                (json.dumps({**identity, 'extra': True}), 'unexpected compiled Blog identity fields'),
+                (json.dumps({**identity, 'core_source_sha256': 'invalid'}), 'invalid compiled Blog identity digest'),
+            ):
+                with self.subTest(error=error):
+                    path.write_text(altered)
+                    with self.assertRaisesRegex(ValueError, error):
+                        self.package.verify_build_material(root, manifest)
+
+    def test_each_executable_must_embed_the_identity_bytes_and_digest(self):
+        for executable in ('bin/blog', 'libexec/blog-setup'):
+            for missing in ('bytes', 'digest'):
+                with self.subTest(executable=executable, missing=missing), tempfile.TemporaryDirectory() as temporary:
+                    root = Path(temporary)
+                    self.fixture(root)
+                    manifest = self.package.verify(root)
+                    material = root / 'share/build'
+                    encoded = (material / 'blog-build-identity.json').read_bytes()
+                    digest = hashlib.sha256(encoded).hexdigest().encode('ascii')
+                    remaining = digest if missing == 'bytes' else encoded
+                    (root / executable).write_bytes(remaining)
+                    if executable == 'bin/blog':
+                        receipt_path = material / 'server.blog-assets.json'
+                        receipt = json.loads(receipt_path.read_bytes())
+                        receipt['binary_sha256'] = hashlib.sha256(remaining).hexdigest()
+                        receipt_path.write_text(json.dumps(receipt))
+                    with self.assertRaisesRegex(ValueError, 'executable does not contain the exact compiled Blog identity and digest'):
+                        self.package.verify_build_material(root, manifest)
+
+    def test_receipt_must_report_the_compiled_identity_digest(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self.fixture(root)
+            manifest = self.package.verify(root)
+            receipt_path = root / 'share/build/server.blog-assets.json'
+            receipt = json.loads(receipt_path.read_bytes())
+            receipt['identity_sha256'] = '0' * 64
+            receipt_path.write_text(json.dumps(receipt))
+            with self.assertRaisesRegex(ValueError, 'executable does not contain the exact compiled Blog identity and digest'):
+                self.package.verify_build_material(root, manifest)
+
     def test_rewritten_receipt_and_manifest_cannot_relabel_the_actual_candidate(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -265,7 +284,7 @@ class PackageIntegrity(unittest.TestCase):
             receipt['identity_sha256'] = hashlib.sha256(encoded).hexdigest()
             (material / 'blog-build-identity.json').write_bytes(encoded)
             (material / 'server.blog-assets.json').write_text(json.dumps(receipt))
-            with self.assertRaises(ValueError):
+            with self.assertRaisesRegex(ValueError, 'executable does not contain the exact compiled Blog identity and digest'):
                 self.package.write_manifest(root, manifest['identity'], 'release',
                                             manifest['source_tree_sha256'], False)
 

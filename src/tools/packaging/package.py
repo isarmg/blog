@@ -56,17 +56,6 @@ def canonical_build_identity(identity: dict) -> bytes:
     return json.dumps(ordered, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
 
 
-def require_compiled_identity(binary: bytes, identity: dict, encoded: bytes, expected_sha256: str) -> None:
-    # This is the same canonical byte sequence retained by the startup checker.
-    # A self-consistent sidecar alone does not prove which code was compiled.
-    if encoded != canonical_build_identity(identity):
-        raise ValueError("build identity metadata is not the compiled canonical JSON")
-    actual = hashlib.sha256(encoded).hexdigest()
-    if (actual != expected_sha256 or encoded not in binary
-            or actual.encode("ascii") not in binary):
-        raise ValueError("executable does not contain the exact compiled Blog identity and digest")
-
-
 def loads(data):
     def unique(pairs):
         result = {}
@@ -252,8 +241,13 @@ def verify_build_material(root, manifest):
     server = read_regular(root / 'bin/blog', 1024 * 1024 * 1024)
     if hashlib.sha256(server).hexdigest() != receipt.get('binary_sha256'):
         raise ValueError('packaged server differs from its build receipt')
-    for binary in (server, read_regular(root / 'libexec/blog-setup', 1024 * 1024 * 1024)):
-        require_compiled_identity(binary, identity, encoded, receipt.get('identity_sha256'))
+    setup = read_regular(root / 'libexec/blog-setup', 1024 * 1024 * 1024)
+    # Both executables must retain the checked canonical bytes and their digest.
+    identity_sha256 = hashlib.sha256(encoded).hexdigest()
+    digest = identity_sha256.encode('ascii')
+    if (identity_sha256 != receipt.get('identity_sha256')
+            or any(encoded not in binary or digest not in binary for binary in (server, setup))):
+        raise ValueError('executable does not contain the exact compiled Blog identity and digest')
 
 
 def validate_manifest(manifest):
