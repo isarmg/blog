@@ -5,6 +5,14 @@ use blog_application::error::HttpStatus;
 use blog_application::server_cli::{ContractPath as Path, ContractQuery as Query};
 use serde::{Deserialize, Serialize};
 
+fn taxonomy_name(raw: &str, limit: usize) -> Option<&str> {
+    if raw.chars().nth(limit).is_some() {
+        return None;
+    }
+    let name = raw.trim();
+    (!name.is_empty()).then_some(name)
+}
+
 #[derive(Serialize, sqlx::FromRow)]
 pub(super) struct Category {
     id: i64,
@@ -63,15 +71,13 @@ pub(super) async fn create_category(
     axum::Extension(identity): axum::Extension<AuthenticatedIdentity>,
     crate::ContractJson(input): crate::ContractJson<CategoryInput>,
 ) -> ApiResult<Category> {
-    if input.name.trim().is_empty() || input.name.chars().count() > 64 {
-        return Err(invalid("分类名称无效"));
-    }
+    let name = taxonomy_name(&input.name, 64).ok_or_else(|| invalid("分类名称无效"))?;
     let mut transaction = crate::content::begin_mutation(&state.pool, &identity).await?;
     let category = sqlx::query_as(
         "INSERT INTO sort(sort_name,sort_description,priority) VALUES(?,?,?)
          RETURNING id,sort_name,sort_description,priority,0 AS article_count",
     )
-    .bind(input.name.trim())
+    .bind(name)
     .bind(input.description)
     .bind(input.priority.unwrap_or(0))
     .fetch_one(&mut *transaction)
@@ -85,9 +91,7 @@ pub(super) async fn update_category(
     Path(id): Path<i64>,
     crate::ContractJson(input): crate::ContractJson<CategoryInput>,
 ) -> ApiResult<Category> {
-    if input.name.trim().is_empty() || input.name.chars().count() > 64 {
-        return Err(invalid("分类名称无效"));
-    }
+    let name = taxonomy_name(&input.name, 64).ok_or_else(|| invalid("分类名称无效"))?;
     let mut transaction = crate::content::begin_mutation(&state.pool, &identity).await?;
     let category = sqlx::query_as(
         "UPDATE sort SET sort_name=?,sort_description=?,priority=? WHERE id=?
@@ -95,7 +99,7 @@ pub(super) async fn update_category(
          (SELECT COUNT(*) FROM article a WHERE a.sort_id=sort.id AND a.deleted=0
             AND (a.view_status=1 OR a.password IS NOT NULL)) AS article_count",
     )
-    .bind(input.name.trim())
+    .bind(name)
     .bind(input.description)
     .bind(input.priority.unwrap_or(0))
     .bind(id)
@@ -178,9 +182,7 @@ pub(super) async fn create_label(
     axum::Extension(identity): axum::Extension<AuthenticatedIdentity>,
     crate::ContractJson(input): crate::ContractJson<LabelInput>,
 ) -> ApiResult<AdminLabel> {
-    if input.name.trim().is_empty() || input.name.chars().count() > 32 {
-        return Err(invalid("标签名称无效"));
-    }
+    let name = taxonomy_name(&input.name, 32).ok_or_else(|| invalid("标签名称无效"))?;
     let mut transaction = crate::content::begin_mutation(&state.pool, &identity).await?;
     let label = sqlx::query_as(
         "INSERT INTO label(sort_id,label_name,label_description)
@@ -188,7 +190,7 @@ pub(super) async fn create_label(
          RETURNING id,sort_id,label_name,label_description",
     )
     .bind(input.sort_id)
-    .bind(input.name.trim())
+    .bind(name)
     .bind(input.description)
     .fetch_optional(&mut *transaction)
     .await?
@@ -202,9 +204,7 @@ pub(super) async fn update_label(
     Path(id): Path<i64>,
     crate::ContractJson(input): crate::ContractJson<LabelInput>,
 ) -> ApiResult<AdminLabel> {
-    if input.name.trim().is_empty() || input.name.chars().count() > 32 {
-        return Err(invalid("标签名称无效"));
-    }
+    let name = taxonomy_name(&input.name, 32).ok_or_else(|| invalid("标签名称无效"))?;
     let mut transaction = crate::content::begin_mutation(&state.pool, &identity).await?;
     let move_blocked: bool = sqlx::query_scalar(
         "SELECT CASE WHEN sort_id=?2 THEN 0
@@ -228,7 +228,7 @@ pub(super) async fn update_label(
          RETURNING id,sort_id,label_name,label_description",
     )
     .bind(input.sort_id)
-    .bind(input.name.trim())
+    .bind(name)
     .bind(input.description)
     .bind(id)
     .fetch_optional(&mut *transaction)

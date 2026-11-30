@@ -18,6 +18,79 @@ async fn seed(pool: &SqlitePool) {
 }
 
 #[tokio::test]
+async fn taxonomy_names_count_raw_unicode_scalars_and_store_trimmed_text() {
+    let (_directory, app, pool) = setup().await;
+    let session = login(&app).await;
+    seed(&pool).await;
+
+    for (path, field, limit, error, fields, names_sql) in [
+        (
+            "/api/v1/content/categories",
+            "sort_name",
+            64,
+            "分类名称无效",
+            serde_json::json!({}),
+            "SELECT sort_name FROM sort ORDER BY id",
+        ),
+        (
+            "/api/v1/content/labels",
+            "label_name",
+            32,
+            "标签名称无效",
+            serde_json::json!({"sort_id":1}),
+            "SELECT label_name FROM label ORDER BY id",
+        ),
+    ] {
+        let input = |name: &str| {
+            let mut input = fields.clone();
+            input["name"] = name.into();
+            input
+        };
+        let initial = "🙂".repeat(limit - 2);
+        let created = admin(
+            &app,
+            &session,
+            "POST",
+            path,
+            input(&format!("\u{3000}{initial} ")),
+        )
+        .await;
+        assert_eq!(created.status(), StatusCode::OK);
+        let created = body_json(created).await;
+        assert_eq!(created[field], initial);
+        let item = format!("{path}/{}", created["id"]);
+        let updated = "界".repeat(limit - 2);
+        let saved = admin(
+            &app,
+            &session,
+            "PUT",
+            &item,
+            input(&format!("\u{3000}{updated} ")),
+        )
+        .await;
+        assert_eq!(saved.status(), StatusCode::OK);
+        assert_eq!(body_json(saved).await[field], updated);
+        let before: Vec<String> = sqlx::query_scalar(names_sql)
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+        let overlong = format!("\u{3000}{initial}  ");
+        for (method, uri) in [("POST", path), ("PUT", item.as_str())] {
+            for name in ["\t\u{3000}", &overlong] {
+                let rejected = admin(&app, &session, method, uri, input(name)).await;
+                assert_eq!(rejected.status(), StatusCode::BAD_REQUEST, "{method} {uri}");
+                assert_eq!(body_json(rejected).await["message"], error);
+            }
+        }
+        let after: Vec<String> = sqlx::query_scalar(names_sql)
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+        assert_eq!(after, before);
+    }
+}
+
+#[tokio::test]
 async fn used_label_cannot_move_but_can_be_renamed_and_unused_label_can_move() {
     let (_directory, app, pool) = setup().await;
     let session = login(&app).await;
