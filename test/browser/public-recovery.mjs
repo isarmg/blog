@@ -1208,6 +1208,9 @@ async function loveTimerLayout(browser) {
         });
       })).toBe(true);
     }
+    await page.clock.setFixedTime(new Date('2026-10-09T21:43:58Z'));
+    await expect(clock.locator('[data-unit=seconds]')).toHaveText('58seconds');
+    await expect(countdown.locator('strong')).toHaveText('83 days to go');
   } finally { await page.close(); }
 }
 

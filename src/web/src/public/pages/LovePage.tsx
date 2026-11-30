@@ -20,7 +20,7 @@ import { PhotoGrid, usePhotoPageFocus, type PhotoItem } from "../PhotoGallery";
 import { PublicChrome, useSiteInfo } from "../PublicChrome";
 import { PublicComments } from "../PublicComments";
 import { ReferencePetals } from "../ReferencePetals";
-import { timeTogether } from "../love-time";
+import { LoveTimer } from "../LoveTimer";
 
 type Tab = "notes" | "photos" | "wishes";
 
@@ -72,7 +72,6 @@ export function LovePage() {
   const [familyFailure, setFamilyFailure] = useState("");
   const [familyVersion, setFamilyVersion] = useState(0);
   const [tab, setTab] = useState<Tab>("photos");
-  const [now, setNow] = useState(Date.now());
   const [notePage, setNotePage] = useState(1);
   const noteRequest = useBrowseData(
     tab === "notes" ? `/api/v1/notes/page?page=${notePage}&size=10` : null,
@@ -133,10 +132,6 @@ export function LovePage() {
       });
     return () => controller.abort();
   }, [familyVersion]);
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
   useEffect(() => {
     const controller = new AbortController();
     setClassFailure("");
@@ -224,59 +219,6 @@ export function LovePage() {
   const hisName = love?.man_name || t("他", "Him"),
     herName = love?.woman_name || t("她", "Her");
   const since = parseUtcDate(love?.timing);
-  const elapsed = timeTogether(since, now);
-  const clock = elapsed
-    ? [
-        {
-          key: "years",
-          value: elapsed.years,
-          label: t("年", elapsed.years === 1 ? "year" : "years"),
-        },
-        {
-          key: "months",
-          value: elapsed.months,
-          label: t("月", elapsed.months === 1 ? "month" : "months"),
-        },
-        {
-          key: "days",
-          value: elapsed.days,
-          label: t("日", elapsed.days === 1 ? "day" : "days"),
-        },
-        {
-          key: "hours",
-          value: elapsed.hours,
-          label: t("时", elapsed.hours === 1 ? "hour" : "hours"),
-        },
-        {
-          key: "minutes",
-          value: elapsed.minutes,
-          label: t("分", elapsed.minutes === 1 ? "minute" : "minutes"),
-        },
-        {
-          key: "seconds",
-          value: elapsed.seconds,
-          label: t("秒", elapsed.seconds === 1 ? "second" : "seconds"),
-        },
-      ]
-    : [];
-  const countdown = parseUtcDate(love?.countdown_time);
-  const target = new Date(countdown),
-    current = new Date(now);
-  const left = Number.isFinite(countdown)
-    ? Math.round(
-        (Date.UTC(
-          target.getUTCFullYear(),
-          target.getUTCMonth(),
-          target.getUTCDate(),
-        ) -
-          Date.UTC(
-            current.getUTCFullYear(),
-            current.getUTCMonth(),
-            current.getUTCDate(),
-          )) /
-          86400000,
-      )
-    : null;
   const tabs: { id: Tab; label: string; icon?: string; description: string }[] =
     [
       {
@@ -403,63 +345,11 @@ export function LovePage() {
               onRetry={() => setFamilyVersion((value) => value + 1)}
             />
           )}
-          <section className="love-timer">
-            <h1>{t("这是我们一起走过的", "Our journey together")}</h1>
-            {elapsed ? (
-              <div
-                className="love-clock"
-                aria-label={t("相伴时长", "Time spent together")}
-              >
-                <span className="love-clock-prefix">
-                  {t("第", "Together for")}
-                </span>
-                {clock.map((unit) => (
-                  <div key={unit.key} data-unit={unit.key}>
-                    <strong>{unit.value}</strong>
-                    <span>{unit.label}</span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="love-timer-empty">
-                <strong>
-                  {Number.isFinite(since)
-                    ? t("新的旅程即将开始", "A new journey begins soon")
-                    : t("从第一份回忆开始", "Start with your first memory")}
-                </strong>
-                <p>
-                  {t(
-                    "留下相识的日期，让时间替我们记住每一个日子。",
-                    "Add the day you met and keep track of each day together.",
-                  )}
-                </p>
-              </div>
-            )}
-            {left !== null && (
-              <p className="love-countdown">
-                <span>
-                  {love?.countdown_title ||
-                    t("下一件值得期待的事", "Something to look forward to")}
-                  ：
-                </span>
-                <strong>
-                  {left > 0
-                    ? t(
-                        "还有 {0} 天",
-                        left === 1 ? "{0} day to go" : "{0} days to go",
-                        [left],
-                      )
-                    : left === 0
-                      ? t("就是今天", "Today is the day")
-                      : t(
-                          "已过去 {0} 天",
-                          left === -1 ? "{0} day ago" : "{0} days ago",
-                          [-left],
-                        )}
-                </strong>
-              </p>
-            )}
-          </section>
+          <LoveTimer
+            since={since}
+            countdown={parseUtcDate(love?.countdown_time)}
+            countdownTitle={love?.countdown_title}
+          />
           <a className="love-letter" href={languageHref("/letter")} data-public-cover={letterBackground ? "" : undefined} style={letterBackground}>
             <span>{t("飞车传信", "A letter for you")}</span>
           </a>
