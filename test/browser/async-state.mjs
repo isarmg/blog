@@ -206,6 +206,89 @@ async function checkFriendApproval(page) {
   }
 }
 
+async function checkCommentDeleteLifecycle(page) {
+  const listPath = '**/api/v1/content/comments?*';
+  const deletePath = /\/api\/v1\/content\/comments\/[123]$/;
+  const comments = [1, 2, 3, 4].map(id => ({
+    id, source: 0, comment_type: 'message', user_id: null, username: null,
+    comment_content: `Moderation target ${id}`, create_time: null,
+  }));
+  const deletes = [], confirms = [], reads = [];
+  const held = new Map();
+  const observeDialog = dialog => confirms.push(dialog.type());
+  page.on('dialog', observeDialog);
+  await page.route(listPath, route => {
+    const url = new URL(route.request().url());
+    reads.push(url.search);
+    return route.fulfill({ json: pageOf(comments, url) });
+  });
+  function removeRecord(id) {
+    const index = comments.findIndex(comment => comment.id === id);
+    assert.notEqual(index, -1);
+    comments.splice(index, 1);
+  }
+  await page.route(deletePath, route => {
+    const request = route.request(), id = Number(new URL(request.url()).pathname.split('/').at(-1));
+    assert.equal(request.method(), 'DELETE');
+    deletes.push(id);
+    if (id !== 3) {
+      held.set(id, route);
+      return;
+    }
+    removeRecord(id);
+    return route.fulfill({ json: { deleted: true } });
+  });
+  try {
+    const url = `${base}admin?lang=en`;
+    await page.goto(`${url}&scenario=comment-delete#comments`);
+    const table = page.getByRole('table', { name: 'Comment list', exact: true });
+    const row = id => table.getByRole('row', { name: new RegExp(`Moderation target ${id}\\b`) });
+    const remove = id => row(id).getByRole('button', { name: 'Delete', exact: true });
+    await remove(1).focus();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => deletes).toEqual([1]);
+    await page.keyboard.press('Enter');
+    await remove(2).press('Enter');
+    await expect.poll(() => deletes).toEqual([1, 2]);
+    assert.deepEqual(confirms, ['confirm', 'confirm']);
+
+    await failed(held.get(1));
+    await expect(page.getByRole('alert')).toHaveText('Unable to delete comment');
+    await expect(row(1)).toBeVisible();
+    await remove(1).press('Enter');
+    await expect.poll(() => deletes).toEqual([1, 2, 1]);
+    for (const id of [1, 2]) {
+      removeRecord(id);
+      await held.get(id).fulfill({ json: { deleted: true } });
+      await expect(row(id)).toHaveCount(0);
+      await expect(row(3)).toBeVisible();
+    }
+    await expect(page.getByRole('alert')).toHaveCount(0);
+
+    await page.goto(`${url}&scenario=comment-departure#comments`);
+    await page.evaluate(() => { window.asyncHold = { path: '/api/v1/content/comments/3', method: 'DELETE' }; window.asyncHeld = null; });
+    await remove(3).press('Enter');
+    await expect.poll(() => page.evaluate(() => Boolean(window.asyncHeld))).toBe(true);
+    const nav = page.getByRole('navigation', { name: 'Administration navigation', exact: true });
+    await nav.getByRole('button', { name: 'Overview', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.asyncHeld.signal?.aborted)).toBe(true);
+    await page.evaluate(() => window.asyncHeld.release());
+    await settle(page);
+    await expect(page.getByText('Comment deleted', { exact: true })).toHaveCount(0);
+
+    await nav.getByRole('button', { name: 'Comments', exact: true }).click();
+    await expect(row(4)).toBeVisible();
+    await expect(row(3)).toHaveCount(0);
+    assert.deepEqual(deletes, [1, 2, 1, 3]);
+    assert.deepEqual(reads, Array(5).fill('?page=1&size=20'));
+  } finally {
+    page.off('dialog', observeDialog);
+    await page.unroute(listPath);
+    await page.unroute(deletePath);
+  }
+}
+
 async function checkHomeSectionSaveFocus(page) {
   const pattern = '**/api/v1/content/home-sections';
   const section = { id: 1, title: 'Original section', kind: 'latest', sort_id: null, priority: 0, enabled: true };
@@ -489,6 +572,7 @@ try {
       await checkResourceEditor(page);
       await checkFileUploadDeparture(page);
       await checkFriendApproval(page);
+      await checkCommentDeleteLifecycle(page);
       await checkHomeSectionSaveFocus(page);
       for (const [kind, field, record] of cases) {
         const reads = [], pending = [];
