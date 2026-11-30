@@ -181,41 +181,39 @@ impl AssetDirectory {
 
     fn read(&self, path: AssetPath<'_>) -> Result<Vec<u8>> {
         use rustix::fs::{FileType, Mode, OFlags, fstat, openat};
-        let mut parent = self.0.try_clone()?;
-        let mut components = Path::new(path.0).components().peekable();
-        while let Some(Component::Normal(name)) = components.next() {
-            if components.peek().is_some() {
-                parent = File::from(openat(&parent, name, directory_flags(), Mode::empty())?);
-            } else {
-                let file = File::from(openat(
-                    &parent,
-                    name,
-                    OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC,
-                    Mode::empty(),
-                )?);
-                let metadata = fstat(&file)?;
-                if FileType::from_raw_mode(metadata.st_mode) != FileType::RegularFile
-                    || metadata.st_nlink != 1
-                {
-                    return Err(Error::UnsafeFile);
-                }
-                return read_bounded(file);
-            }
+        let (directories, name) = path.0.rsplit_once('/').unwrap_or(("", path.0));
+        let mut parent = None;
+        for component in directories.split_terminator('/') {
+            parent = Some(File::from(openat(
+                parent.as_ref().unwrap_or(&self.0),
+                component,
+                directory_flags(),
+                Mode::empty(),
+            )?));
         }
-        unreachable!("invariant: a validated asset path contains a normal component")
+        let file = File::from(openat(
+            parent.as_ref().unwrap_or(&self.0),
+            name,
+            OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC,
+            Mode::empty(),
+        )?);
+        let metadata = fstat(&file)?;
+        if FileType::from_raw_mode(metadata.st_mode) != FileType::RegularFile
+            || metadata.st_nlink != 1
+        {
+            return Err(Error::UnsafeFile);
+        }
+        let length = u64::try_from(metadata.st_size).map_err(|_| Error::AssetBudget)?;
+        if length > MAX_ASSET_BYTES {
+            return Err(Error::AssetBudget);
+        }
+        let mut bytes = Vec::new();
+        file.take(MAX_ASSET_BYTES + 1).read_to_end(&mut bytes)?;
+        if bytes.len() as u64 > MAX_ASSET_BYTES {
+            return Err(Error::AssetBudget);
+        }
+        Ok(bytes)
     }
-}
-
-fn read_bounded(file: File) -> Result<Vec<u8>> {
-    if file.metadata()?.len() > MAX_ASSET_BYTES {
-        return Err(Error::AssetBudget);
-    }
-    let mut bytes = Vec::new();
-    file.take(MAX_ASSET_BYTES + 1).read_to_end(&mut bytes)?;
-    if bytes.len() as u64 > MAX_ASSET_BYTES {
-        return Err(Error::AssetBudget);
-    }
-    Ok(bytes)
 }
 
 fn directory_flags() -> rustix::fs::OFlags {
