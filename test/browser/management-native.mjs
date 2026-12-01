@@ -317,7 +317,7 @@ for (const engine of [chromium, firefox].filter(engine=>requestedEngines.include
     }
     await publicPage.reload();
     await expect(publicPage.locator('.favorite-banner video')).toHaveCount(0);
-    await admin('notes', 'Notes'); await expect(noteRow(edited).getByRole('cell').first()).toHaveText(author);
+    await admin('notes', 'Notes'); await expect(noteRow(revised).getByRole('cell').first()).toHaveText(author);
 
     phase = 'Letter private draft and publication';
     await admin('letter', 'Letter');
