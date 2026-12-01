@@ -11,7 +11,9 @@ export function ReadingLayout({ readingRef, headings, children }: {
   useEffect(() => {
     const card = readingRef.current;
     if (!card) return;
-    const headingNodes = Array.from(card.querySelectorAll(".article-markdown :is(h2, h3, h4)[id]"));
+    const headingNodes = Array.from(
+      card.querySelectorAll<HTMLHeadingElement>(".article-markdown :is(h2, h3, h4)[id]"),
+    );
     const hash = window.location.hash;
     if (window.scrollY === 0 && hash) {
       let fragment = hash.slice(1);
@@ -25,6 +27,7 @@ export function ReadingLayout({ readingRef, headings, children }: {
         // An early fragment lookup can miss the body, and font swaps can move its headings.
         void document.fonts.ready.then(() => {
           if (target.isConnected && window.scrollY === 0 && window.location.hash === hash) {
+            if (document.activeElement === document.body) target.focus({ preventScroll: true });
             target.scrollIntoView();
           }
         });

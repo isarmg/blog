@@ -408,6 +408,9 @@ async function readingLayout(browser) {
     await expect(heading).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     await expectBelowHeader(heading);
+    await expect(heading).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(reading.getByRole('link', { name: 'Station index', exact: true })).toBeFocused();
   } finally { await page.close(); }
 }
 
