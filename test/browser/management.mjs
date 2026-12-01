@@ -7,6 +7,43 @@ const server = await preview();
 const base = server.url.origin;
 const image = { name: 'note.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64') };
 const fileName = '新文件.png';
+
+async function checkArticleListReturn(page) {
+  const rows = Array.from({ length: 17 }, (_, index) => ({
+    ...summary, id: 17 - index, article_title: 'Field notes ' + (17 - index),
+  }));
+  const edited = rows.at(-2);
+  await page.route('**/api/v1/content/articles?*', route => route.fulfill({
+    json: pageOf(rows, new URL(route.request().url())),
+  }));
+  await page.route('**/api/v1/content/articles/2', route => {
+    const request = route.request();
+    if (request.method() === 'PUT') edited.article_title = request.postDataJSON().article_title;
+    return route.fulfill({ json: { ...article, id: edited.id, article_title: edited.article_title } });
+  });
+  await page.goto(base + '/admin?lang=en#articles');
+  const table = page.getByRole('table', { name: 'Article list', exact: true });
+  const title = page.getByRole('textbox', { name: 'Title', exact: true });
+  const pageNumber = number => page.getByText('Page ' + number + ' · 17 articles', { exact: true });
+  const editSecondPage = async () => {
+    await expect(pageNumber(1)).toBeVisible();
+    await page.getByRole('button', { name: 'Next page', exact: true }).click();
+    await expect(pageNumber(2)).toBeVisible();
+    await table.getByRole('row').filter({ has: page.getByText('Field notes 2', { exact: true }) })
+      .getByRole('button', { name: 'Edit', exact: true }).click();
+    await expect(title).toHaveValue('Field notes 2');
+  };
+  await editSecondPage();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await editSecondPage();
+  await title.fill('Revised field notes');
+  await page.getByRole('button', { name: 'Save article', exact: true }).click();
+  await expect(page).toHaveURL(base + '/admin?lang=en#articles');
+  await expect(pageNumber(2)).toBeVisible();
+  await expect(table.getByText('Revised field notes', { exact: true })).toBeVisible();
+  assert.equal(edited.article_title, 'Revised field notes');
+}
+
 try {
   for (const engine of [chromium, firefox]) {
     const browser = await engine.launch();
@@ -470,7 +507,8 @@ try {
       await page.getByRole('button', { name: 'Close letter', exact: true }).click(); await expect(page.getByRole('button', { name: 'Open letter', exact: true })).toBeFocused();
       await page.goto(`${base}/admin?lang=en#letter`); await page.getByRole('checkbox', { name: 'Show publicly', exact: true }).uncheck(); await page.getByRole('button', { name: 'Save letter', exact: true }).click(); await expect(page.getByText('Letter saved', { exact: true })).toBeVisible(); assert.equal(letter.is_public, false);
       await page.goto(`${base}/letter?lang=en`); await expect(page.getByRole('heading', { name: 'No letter is published yet', exact: true })).toBeVisible(); await expect(page.getByRole('button', { name: 'Open letter', exact: true })).toHaveCount(0);
-      assert.deepEqual(errors, []); console.log(`${engine.name()}: site author, notes edit/image/visibility, bound file delete, article tips, 101 updates/edit/UTC/draft retry and managed escaped letter passed`);
+      await checkArticleListReturn(page);
+      assert.deepEqual(errors, []); console.log(`${engine.name()}: site author, notes edit/image/visibility, bound file delete, article tips, saved list position, 101 updates/edit/UTC/draft retry and managed escaped letter passed`);
     } finally { await browser.close(); }
   }
 } finally { await server.close(); }

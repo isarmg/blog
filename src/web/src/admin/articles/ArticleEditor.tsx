@@ -40,7 +40,7 @@ const emptyArticle: ArticleInput = {
   password: null,
   tips: null,
 };
-export function ArticleEditor({ id }: { id?: number }) {
+export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => void }) {
   const { client, notify } = useAdminApplication();
   const [article, setArticle] = useState<ArticleInput>(emptyArticle);
   const [hasExistingPassword, setHasExistingPassword] = useState(false);
@@ -279,7 +279,7 @@ export function ArticleEditor({ id }: { id?: number }) {
       } else {
         notify(t("文章已保存", "Article saved"));
         if (unfinishedUpdate.current) change("password", null);
-        else window.location.hash = "articles";
+        else onSaved();
       }
     } catch (reason) {
       if (controller.signal.aborted) return;

@@ -38,7 +38,6 @@ function ArticleEditorLoadError() {
 const pages = new Map<string, ComponentType>([
   ["account", AccountPage],
   ["dashboard", DashboardPage],
-  ["articles", ArticleListPage],
   ["categories", CategoriesPage],
   ["labels", LabelsPage],
   ["notes", NotesPage],
@@ -52,25 +51,38 @@ const pages = new Map<string, ComponentType>([
   ["home", HomeSectionsPage],
 ]);
 
+function adminPage() {
+  return window.location.hash.slice(1) || "articles";
+}
+
 function AdminPages() {
-  const [page, setPage] = useState(
-    () => window.location.hash.slice(1) || "articles",
-  );
+  const [{ page, articlePage }, setRoute] = useState(() => ({ page: adminPage(), articlePage: 1 }));
   useEffect(() => {
-    const update = () => setPage(window.location.hash.slice(1) || "articles");
+    const update = () => {
+      const page = adminPage();
+      setRoute((current) => current.page === page ? current : { page, articlePage: 1 });
+    };
     window.addEventListener("hashchange", update);
     return () => window.removeEventListener("hashchange", update);
   }, []);
-  const Page = pages.get(page) ?? ArticleListPage;
+  function goToArticlePage(page: string, articlePage: number) {
+    setRoute({ page, articlePage });
+    window.location.hash = page;
+  }
+  const Page = pages.get(page);
   const editing = page.startsWith("edit/");
   return (
     <AdminWorkspace page={page}>
       {editing || page === "new" ? (
         <Suspense fallback={<LoadingState />}>
-          <ArticleEditor key={page} id={editing ? Number(page.slice(5)) : undefined} />
+          <ArticleEditor key={page} id={editing ? Number(page.slice(5)) : undefined}
+            onSaved={() => goToArticlePage("articles", articlePage)} />
         </Suspense>
-      ) : (
+      ) : Page ? (
         <Page />
+      ) : (
+        <ArticleListPage initialPage={articlePage}
+          onEdit={(id, currentPage) => goToArticlePage('edit/' + id, currentPage)} />
       )}
     </AdminWorkspace>
   );

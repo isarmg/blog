@@ -97,9 +97,9 @@ export function useAdminPage<T>(
   path: string,
   validate: ResponseValidator<Page<T>>,
   loadError: string,
-  { size = 20, filters = "" }: { size?: number; filters?: string } = {},
+  { size = 20, filters = "", initialPage = 1 }: { size?: number; filters?: string; initialPage?: number } = {},
 ) {
-  const [selection, setSelection] = useState({ page: 1 });
+  const [selection, setSelection] = useState({ page: initialPage });
   const [result, setResult] = useState<{
     client: typeof client;
     selection: typeof selection;

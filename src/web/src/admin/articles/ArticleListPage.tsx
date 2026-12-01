@@ -14,14 +14,17 @@ import {
 } from "@xcss/web/admin-ui";
 import { AdminPager, useAdminPage } from "../pagination";
 
-export function ArticleListPage() {
+export function ArticleListPage({ initialPage, onEdit }: {
+  initialPage: number;
+  onEdit: (id: number, page: number) => void;
+}) {
   const { client, notify } = useAdminApplication();
-  const { data, pagination, loadFailure, busy, setCurrentPage, reload } = useAdminPage(
+  const { data, pagination, loadFailure, busy, currentPage, setCurrentPage, reload } = useAdminPage(
     client,
     "/api/v1/content/articles",
     isArticlePage,
     t("文章加载失败", "Unable to load articles"),
-    { size: 15 },
+    { size: 15, initialPage },
   );
   const [failure, setFailure] = useState("");
   const [deleting, setDeleting] = useState(false);
@@ -122,11 +125,7 @@ export function ArticleListPage() {
                 <td>{formatUtcTime(item.create_time) || "—"}</td>
                 <td>
                   <div className="xcss-actions">
-                    <Button
-                      onClick={() => {
-                        window.location.hash = `edit/${item.id}`;
-                      }}
-                    >
+                    <Button onClick={() => onEdit(item.id, currentPage)}>
                       {t("编辑", "Edit")}
                     </Button>
                     <Button
