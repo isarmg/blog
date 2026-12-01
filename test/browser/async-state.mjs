@@ -543,6 +543,14 @@ try {
   for (const engine of [chromium, firefox]) {
     const browser = await engine.launch();
     try {
+      const editor = await browser.newPage({ locale: 'en' });
+      try {
+        const errors = [];
+        editor.on('pageerror', error => errors.push(error.message));
+        await mockApi(editor, { authenticated: true });
+        await articleRecovery(editor, base);
+        assert.deepEqual(errors, []);
+      } finally { await editor.close(); }
       const page = await browser.newPage({ locale: 'en', viewport: { width: 1280, height: 900 } });
       const errors = [], modules = [];
       page.on('pageerror', error => errors.push(error.message));
@@ -738,7 +746,6 @@ try {
       await expect(page.getByLabel('Cover image URL', { exact: true })).toHaveValue('');
       assert.deepEqual(await page.evaluate(() => window.asyncNotices), [], 'a cancelled upload cannot mutate or notify the new editor');
 
-      await articleRecovery(page, base);
       await noteCreationRecovery(page);
       await updateCreationRecovery(page);
 
