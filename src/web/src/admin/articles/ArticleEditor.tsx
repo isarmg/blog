@@ -24,6 +24,7 @@ import {
 } from "@xcss/web/admin-ui";
 import { FilePicker } from "../media/FilePicker";
 import { categoryOptions, usePublicCategories } from "../category-options";
+import { shouldConfirmCreation, type CreationRequest } from "../creation-request";
 import { ArticleNewsEditor } from "./ArticleNewsEditor";
 
 const emptyArticle: ArticleInput = {
@@ -93,7 +94,8 @@ export function ArticleEditor({ id }: { id?: number }) {
   const articleReady = loadedId === id;
   const [labelFailure, setLabelFailure] = useState(""),
     [labelAttempt, setLabelAttempt] = useState(0);
-  const creation = useRef<{ key?: string; id?: number }>({});
+  const [targetId, setTargetId] = useState(id);
+  const [pendingCreation, setPendingCreation] = useState<CreationRequest | null>(null);
   const { categories, categoryFailure, retryCategories } = usePublicCategories();
   useEffect(() => {
     const controller = new AbortController();
@@ -213,22 +215,27 @@ export function ArticleEditor({ id }: { id?: number }) {
       }
     }
   }
-  async function save(event: React.FormEvent) {
-    event.preventDefault();
-    if (!articleReady || uploadRequest.current || saveRequest.current) return;
+  async function save(retry?: CreationRequest) {
+    if (!articleReady || uploadRequest.current || saveRequest.current || (pendingCreation && !retry)) return;
+    if (!retry && (!article.article_title.trim() || [...article.article_title].length > 120)) {
+      setFailure(t("标题须为 1–120 个字符。", "Enter a title. Use no more than 120 characters."));
+      return;
+    }
     const passwordIssue = article.view_status
       ? null
       : articlePasswordError(article.password, hasExistingPassword);
-    if (passwordIssue) {
+    if (!retry && passwordIssue) {
       setFailure(passwordIssue);
       return;
     }
+    const body = JSON.stringify(article);
+    let creation: CreationRequest | undefined;
     const controller = new AbortController();
     saveRequest.current = controller;
     setSaving(true);
     setFailure("");
     try {
-      const targetId = id ?? creation.current.id;
+      if (!targetId) creation = retry ?? { key: crypto.randomUUID(), body };
       const saved = await client.request(
         targetId
           ? `/api/v1/content/articles/${targetId}`
@@ -236,45 +243,30 @@ export function ArticleEditor({ id }: { id?: number }) {
         isArticle,
         {
           method: targetId ? "PUT" : "POST",
-          headers: targetId
-            ? undefined
-            : { "Idempotency-Key": (creation.current.key ??= crypto.randomUUID()) },
-          body: JSON.stringify(article),
+          headers: creation ? { "Idempotency-Key": creation.key } : undefined,
+          body: creation?.body ?? body,
           signal: controller.signal,
         },
       );
       if (controller.signal.aborted || saveRequest.current !== controller)
         return;
-      if (!id) creation.current.id = saved.id;
+      setPendingCreation(null);
+      setTargetId(saved.id);
       setHasExistingPassword(saved.password_required === 1);
-      notify(t("文章已保存", "Article saved"));
-      window.location.hash = "articles";
-    } catch (reason) {
-      if (!controller.signal.aborted) {
-        const status =
-          reason && typeof reason === "object" && "status" in reason
-            ? reason.status
-            : undefined;
-        setFailure(
-          status === 409 && !id && !creation.current.id
-            ? t(
-                "创建请求内容冲突，请返回文章列表确认是否已创建。",
-                "This creation request conflicts with an earlier attempt. Check the article list to confirm whether it was created.",
-              )
-            : publicErrorMessage(
-                reason,
-                !id && !creation.current.id
-                  ? t(
-                      "尚未确认文章是否已创建，请保留原内容重试。",
-                      "Article creation is not yet confirmed. Retry with the original content unchanged.",
-                    )
-                  : t(
-                      "文章保存失败，请重试。",
-                      "Unable to save article. Please retry.",
-                    ),
-              ),
-        );
+      if (retry && body !== retry.body) {
+        notify(t("原文章已确认，当前修改尚未保存。", "Original article confirmed. Your changes are not saved yet."));
+      } else {
+        notify(t("文章已保存", "Article saved"));
+        window.location.hash = "articles";
       }
+    } catch (reason) {
+      if (controller.signal.aborted) return;
+      if (creation && shouldConfirmCreation(reason, retry !== undefined)) {
+        setPendingCreation(creation);
+        return;
+      }
+      setPendingCreation(null);
+      setFailure(publicErrorMessage(reason, t("文章保存失败，请重试。", "Unable to save article. Please retry.")));
     } finally {
       if (saveRequest.current === controller) {
         saveRequest.current = null;
@@ -293,7 +285,7 @@ export function ArticleEditor({ id }: { id?: number }) {
       <PageHeader>
         <div>
           <h1>
-            {id ? t("编辑文章", "Edit article") : t("新增文章", "Add article")}
+            {targetId ? t("编辑文章", "Edit article") : t("新增文章", "Add article")}
           </h1>
           <p>
             {t(
@@ -314,6 +306,14 @@ export function ArticleEditor({ id }: { id?: number }) {
         </ErrorState>
       )}
       {failure && <ErrorState>{failure}</ErrorState>}
+      {pendingCreation && (
+        <ErrorState
+          onRetry={saving || uploading ? undefined : () => void save(pendingCreation)}
+          retryLabel={t("确认原文章提交", "Confirm original article")}
+        >
+          {t("文章提交结果尚未确认。请确认原提交。", "Article submission is not yet confirmed. Confirm the original submission.")}
+        </ErrorState>
+      )}
       {!articleReady ? (
         <>
           {loadFailure ? (
@@ -333,12 +333,11 @@ export function ArticleEditor({ id }: { id?: number }) {
         </>
       ) : (
         <>
-          <form className="editor-form" onSubmit={(event) => void save(event)}>
+          <form className="editor-form" onSubmit={(event) => { event.preventDefault(); void save(); }}>
             <fieldset className="xocs-fieldset" disabled={saving}>
               <FormField label={t("标题", "Title")}>
                 <TextField
                   required
-                  maxLength={120}
                   value={article.article_title}
                   onChange={(event) =>
                     change("article_title", event.target.value)
@@ -586,7 +585,7 @@ export function ArticleEditor({ id }: { id?: number }) {
                 >
                   {t("取消", "Cancel")}
                 </Button>
-                <Button type="submit" disabled={saving || uploading}>
+                <Button type="submit" disabled={saving || uploading || !!pendingCreation}>
                   {uploading
                     ? t("上传中…", "Uploading…")
                     : saving

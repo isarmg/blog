@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium, firefox, expect } from './dependencies.mjs';
+import { articleRecovery } from './article-creation.mjs';
 import { preview } from '../tools/assets/test-preview.mjs';
 import { article, fixtureImageBytes, mockApi, pageOf, summary } from './browser-fixtures.mjs';
 import { expectSvgCorner, paintedSurfaceColor } from './painted-surface.mjs';
@@ -737,6 +738,7 @@ try {
       await expect(page.getByLabel('Cover image URL', { exact: true })).toHaveValue('');
       assert.deepEqual(await page.evaluate(() => window.asyncNotices), [], 'a cancelled upload cannot mutate or notify the new editor');
 
+      await articleRecovery(page, base);
       await noteCreationRecovery(page);
       await updateCreationRecovery(page);
 
