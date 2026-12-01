@@ -203,12 +203,8 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
     setContentVideo("");
     setInvalidContentVideo(false);
     setFailure("");
-    requestAnimationFrame(() => {
-      if (contentField.current === field) {
-        field.focus();
-        field.setSelectionRange(inserted.cursor, inserted.cursor);
-      }
-    });
+    field.focus();
+    field.setSelectionRange(inserted.cursor, inserted.cursor);
   }
 
   async function upload(file: File, target: "cover" | "image" | "attachment" | "body") {

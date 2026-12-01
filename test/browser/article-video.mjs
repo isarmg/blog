@@ -165,7 +165,12 @@ try {
 
       const beforeReplace = await body.inputValue(), replaceAt = beforeReplace.indexOf('乙');
       await selectText(body, replaceAt, replaceAt + 1);
-      await contentUrl.fill(directVideo); await insert.click();
+      await contentUrl.fill(directVideo);
+      const focusAfterInsert = await insert.evaluate(button => {
+        button.click();
+        return document.activeElement?.getAttribute('aria-label');
+      });
+      assert.equal(focusAfterInsert, names.body, 'Insertion restores focus before the next input can begin');
       const replaced = await body.inputValue();
       assert.ok(!replaced.includes('乙') && replaced.startsWith('甲😀') && replaced.endsWith('尾'), replaced);
       assert.ok(replaced.indexOf('youtube') < replaced.indexOf(directVideo), 'Video blocks follow insertion order');
