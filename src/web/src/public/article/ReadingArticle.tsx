@@ -10,6 +10,15 @@ import { ArticleNews } from "./ArticleNews";
 import { ReadingLayout } from "./ReadingLayout";
 import { ImageLightbox, PublicDialog, type ImagePreview } from "../../shared/MediaPreview";
 
+function articleListHref() {
+  const source = new URL(document.referrer, window.location.origin);
+  if (source.origin === window.location.origin &&
+      (source.pathname === "/sort" || source.pathname === "/search")) {
+    return languageHref(source.pathname + source.search);
+  }
+  return languageHref("/sort");
+}
+
 function ArticleVideo({ url, poster }: { url: string; poster: string | null }) {
   const html = videoMarkup(url, poster);
   return html ? <div className="article-featured-media" dangerouslySetInnerHTML={{ __html: html }} /> : null;
@@ -125,7 +134,7 @@ export function ReadingArticle({ article, focusAfterUnlock = false }: { article:
           tabIndex={focusAfterUnlock ? -1 : undefined}
           aria-label={focusAfterUnlock ? article.article_title : undefined}
         >
-          <a href={languageHref("/")}>{t("← 返回文章", "← Back to articles")}</a>
+          <a href={articleListHref()}>{t("← 返回文章", "← Back to articles")}</a>
           {article.video_url && <ArticleVideo url={article.video_url} poster={article.article_cover} /> }
           {article.password_required === 0 && (
             <ArticleNews articleId={article.id} />

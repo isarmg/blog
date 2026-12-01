@@ -1843,6 +1843,46 @@ async function staleCategoryFilters(browser) {
   } finally { await page.close(); }
 }
 
+async function articleListReturn(browser) {
+  const page = await browser.newPage({ locale: 'en', viewport: { width: 1280, height: 900 } });
+  const articles = Array.from({ length: 13 }, (_, index) => ({
+    ...summary, id: index + 1, article_title: 'Coast story ' + (index + 1), sort_id: 1, label_id: 7,
+  }));
+  const last = articles.at(-1);
+  const articleUrl = base + '/article/' + last.id + '?lang=en';
+  const card = page.getByRole('link', { name: last.article_title, exact: true });
+  const back = page.locator('.reading-article').getByRole('link', { name: '← Back to articles', exact: true });
+  try {
+    await mockApi(page, { authenticated: false });
+    await page.route('**/api/v1/categories', route => route.fulfill({ json: [
+      { id: 1, sort_name: 'Coast', sort_description: null, priority: 0, article_count: 13 },
+    ] }));
+    await page.route('**/api/v1/labels?sort_id=1', route => route.fulfill({ json: [
+      { id: 7, sort_id: 1, label_name: 'Weekend', label_description: null, article_count: 13 },
+    ] }));
+    await page.route('**/api/v1/articles?*', route => route.fulfill({ json: pageOf(articles, new URL(route.request().url())) }));
+    await page.route('**/api/v1/articles/' + last.id, route => route.fulfill({ json: {
+      ...article, ...last,
+    } }));
+    for (const path of ['/search?lang=en&q=Coast+story&page=2', '/sort?lang=en&sort_id=1&label_id=7&page=2']) {
+      await page.goto(base + path);
+      await card.click();
+      await expect(page).toHaveURL(articleUrl);
+      await expect(back).toHaveAttribute('href', path);
+      await page.goBack();
+      await expect(page).toHaveURL(base + path);
+      await expect(card).toBeVisible();
+      await page.goForward();
+      await expect(page).toHaveURL(articleUrl);
+      await back.click();
+      await expect(page).toHaveURL(base + path);
+      await expect(card).toBeVisible();
+    }
+    await page.goto(articleUrl);
+    await expect(back).toHaveAttribute('href', '/sort?lang=en');
+  } finally { await page.close(); }
+}
+
 async function homeAnnouncementLayout(browser) {
   const page = await browser.newPage({ locale: 'en', viewport: { width: 320, height: 720 }, reducedMotion: 'reduce' });
   const normal = 'New field recordings.';
@@ -2420,6 +2460,7 @@ try {
       await browsePagerRecovery(browser);
       await filterRetryFocus(browser);
       await staleCategoryFilters(browser);
+      await articleListReturn(browser);
       await homeAnnouncementLayout(browser);
       await renderedLanguage(browser);
       await correctedPage(browser);
