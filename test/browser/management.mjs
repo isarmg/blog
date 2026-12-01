@@ -55,7 +55,8 @@ try {
             return route.fulfill({ status: 503, json: { code: 'unavailable', message: 'SECRET', retryable: true, request_id: 'private-id' } });
           }
           const resource = { id: noteImage ? 1 : 2, original_name: filename, path: `/media/${'a'.repeat(64)}.png`, resource_type: 'image', size: image.buffer.length, status: 1, create_time: null };
-          media = [resource]; return json({ id: resource.id, path: resource.path, mime_type: image.mimeType, size: resource.size });
+          media = [resource, ...media.filter(item => item.id !== resource.id)];
+          return json({ id: resource.id, path: resource.path, mime_type: image.mimeType, size: resource.size });
         }
         if (pathname === '/api/v1/content/notes') return json(pageOf(notes.map(note => ({ ...note, username: author })), url));
         if (pathname === '/api/v1/content/notes/1') {
@@ -64,10 +65,15 @@ try {
         }
         if (pathname === '/api/v1/notes/page') return json({ ...pageOf(notes.filter(note => note.is_public).map(note => ({ ...note, username: author, like_count: 0 })), url) });
         if (pathname === '/api/v1/content/resources') { fileListReads++; return json(pageOf(media, url)); }
-        if (pathname === '/api/v1/content/resources/1') {
-          assert.equal(method, 'DELETE'); assert.deepEqual(request.postDataJSON(), { path: media[0].path });
-          if (notes.some(note => note.image_path === media[0].path)) return route.fulfill({ status: 409, json: { code: 'content.in_use', message: 'SECRET internal data', retryable: false, request_id: 'private-id' } });
-          media = []; return json({ deleted: true });
+        const resourceId = /^\/api\/v1\/content\/resources\/(\d+)$/.exec(pathname)?.[1];
+        if (resourceId) {
+          const resource = media.find(item => item.id === Number(resourceId));
+          assert.ok(resource);
+          assert.equal(method, 'DELETE');
+          assert.deepEqual(request.postDataJSON(), { path: resource.path });
+          if (notes.some(note => note.image_path === resource.path)) return route.fulfill({ status: 409, json: { code: 'content.in_use', message: 'SECRET internal data', retryable: false, request_id: 'private-id' } });
+          media = media.filter(item => item !== resource);
+          return json({ deleted: true });
         }
         if (pathname === '/api/v1/content/articles/1') {
           if (method === 'PUT') { const input = request.postDataJSON(); adminArticle = { ...adminArticle, ...input, view_status: Number(input.view_status), recommend_status: Number(input.recommend_status), comment_status: Number(input.comment_status) }; }
@@ -268,6 +274,9 @@ try {
       await page.setViewportSize({ width: 320, height: 568 });
       await expect(page.getByText('No files yet', { exact: true })).toBeVisible();
       const readsAfterDelete = fileListReads;
+      const other = { id: 1, original_name: 'Existing photo.png', path: `/media/${'b'.repeat(64)}.png`,
+        resource_type: 'image', size: 8, status: 1, create_time: null };
+      media.push(other);
       // Create the File in the browser because the chooser fixture fills in a MIME type.
       await page.locator('input[type=file]').evaluate((input, fixture) => {
         const selection = new DataTransfer();
@@ -293,10 +302,26 @@ try {
       await expect(uploadFile).toBeFocused();
       await page.keyboard.press('Enter');
       await expect(page.getByRole('table', { name: 'File list', exact: true })).toContainText(fileName);
-      await expect(page.getByText(media[0].path, { exact: true })).toBeVisible();
+      const latestPath = media[0].path;
+      const latestNotice = page.getByText(latestPath, { exact: true });
+      await expect(latestNotice).toBeVisible();
       await expect(uploadFailure).toHaveCount(0);
       assert.equal(fileUploadAttempts, 2);
       assert.equal(fileListReads, readsAfterDelete + 1);
+
+      const deleteFile = name => page.getByRole('row').filter({ hasText: name })
+        .getByRole('button', { name: 'Delete', exact: true }).click();
+      await deleteFile(other.original_name);
+      await expect(page.getByRole('row').filter({ hasText: other.original_name })).toHaveCount(0);
+      await expect(latestNotice).toBeVisible();
+      notes[0].image_path = latestPath;
+      await deleteFile(fileName);
+      await expect(page.getByRole('alert').filter({ hasText: 'This file is referenced' })).toBeVisible();
+      await expect(latestNotice).toBeVisible();
+      notes[0].image_path = null;
+      await deleteFile(fileName);
+      await expect(page.getByText('No files yet', { exact: true })).toBeVisible();
+      await expect(latestNotice).toHaveCount(0);
 
       await page.goto(`${base}/admin?lang=en#edit/1`);
       const password = page.getByLabel('Article access password', { exact: true });

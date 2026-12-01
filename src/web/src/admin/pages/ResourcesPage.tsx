@@ -116,6 +116,7 @@ export function ResourcesPage() {
         body: JSON.stringify({ path: item.path }),
       });
       if (controller.signal.aborted) return;
+      setUploaded((current) => current === item.path ? "" : current);
       reload();
       notify(t("文件已删除", "File deleted"));
     } catch (reason) {
