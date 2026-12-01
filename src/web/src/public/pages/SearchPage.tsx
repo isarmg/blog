@@ -4,7 +4,7 @@ import { t } from "@xcss/web/admin-ui/i18n";
 import { ArticleCard } from "../ArticleCard";
 import { ArticleCardCover } from "../ArticleCardCover";
 import { BrowseError, BrowsePager, useBrowseFocus } from "../BrowsePager";
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { PublicChrome } from "../PublicChrome";
 import { languageHref } from "../../shared/language";
 import {
@@ -49,6 +49,13 @@ function SearchForm({ term, onSearch }: { term: string; onSearch: (term: string)
   );
 }
 
+function rememberOpenedResult(event: MouseEvent<HTMLElement>) {
+  if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey ||
+      event.metaKey || event.shiftKey || !(event.target instanceof Element)) return;
+  const href = event.target.closest<HTMLAnchorElement>("a.original-list-card")?.href;
+  if (href) window.history.replaceState({ ...window.history.state, searchReturnHref: href }, "");
+}
+
 export function SearchPage() {
   const { params, navigate } = useBrowseParams();
   const term = (params.get("q") || "").trim(),
@@ -63,6 +70,19 @@ export function SearchPage() {
   );
   const result = data.value;
   const { resultsRef, pagerRef, retryProps } = useBrowseFocus(data);
+  const returnHandled = useRef(false);
+  useLayoutEffect(() => {
+    if (!result || returnHandled.current) return;
+    returnHandled.current = true;
+    const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+    const href: unknown = window.history.state?.searchReturnHref;
+    if (navigation?.type !== "back_forward" || typeof href !== "string" ||
+        document.activeElement !== document.body) return;
+    const links = resultsRef.current?.querySelectorAll<HTMLAnchorElement>("a.original-list-card");
+    const opened = links && [...links].find(link => link.href === href);
+    opened?.focus({ preventScroll: true });
+    opened?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+  }, [result, resultsRef]);
   const matchTerm = result?.items.length ? term : "";
   const pattern = useMemo(
     () => matchTerm ? new RegExp(matchTerm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "giu") : null,
@@ -96,6 +116,7 @@ export function SearchPage() {
       </div>
       <section
         ref={resultsRef}
+        onClick={rememberOpenedResult}
         className="original-article-list"
         tabIndex={-1}
         aria-label={t("搜索结果", "Search results")}

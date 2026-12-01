@@ -1910,6 +1910,59 @@ async function staleCategoryFilters(browser) {
   } finally { await page.close(); }
 }
 
+
+async function searchBackRestoresOpenedResult(browser) {
+  const page = await browser.newPage({ locale: 'en', viewport: { width: 320, height: 640 } });
+  const rows = Array.from({ length: 25 }, (_, index) => ({
+    ...summary, id: index + 1, article_title: 'Coastal chart ' + (index + 1),
+  }));
+  const opened = rows[19], next = rows[20];
+  let hold = false, release;
+  await mockApi(page, { authenticated: false });
+  await page.route(url => url.pathname === '/search', async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, headers: { ...response.headers(), 'cache-control': 'no-store, max-age=0' } });
+  });
+  await page.route('**/api/v1/articles?*', route => {
+    const send = () => route.fulfill({ json: pageOf(rows, new URL(route.request().url())) });
+    if (hold) { hold = false; release = send; return; }
+    return send();
+  });
+  await page.route('**/api/v1/articles/20', route => route.fulfill({
+    json: { ...article, id: opened.id, article_title: opened.article_title },
+  }));
+  const url = base + '/search?lang=en&q=coastal+chart&page=2';
+  const input = page.getByRole('textbox', { name: 'Search titles or content', exact: true });
+  const item = page.getByRole('link', { name: opened.article_title, exact: true });
+  const heading = page.getByRole('heading', { name: opened.article_title, level: 1, exact: true });
+  try {
+    await page.goto(url);
+    await expect(item).toBeVisible();
+    await expect(item).not.toBeFocused();
+    await page.evaluate(() => history.replaceState({ fixtureOwner: 'preserved' }, ''));
+    await item.press('Enter');
+    await expect(heading).toBeVisible();
+    await page.goBack({ waitUntil: 'commit' });
+    await expect(page).toHaveURL(url);
+    await expect(input).toHaveValue('coastal chart');
+    await expect(item).toBeFocused();
+    await expect(item).toBeInViewport({ ratio: 0.99 });
+    assert.equal(await page.evaluate(() => history.state.fixtureOwner), 'preserved');
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: next.article_title, exact: true })).toBeFocused();
+
+    await page.goForward({ waitUntil: 'commit' });
+    await expect(heading).toBeVisible();
+    hold = true;
+    await page.goBack({ waitUntil: 'commit' });
+    await expect.poll(() => Boolean(release)).toBe(true);
+    await input.focus();
+    await release();
+    await expect(item).toBeVisible();
+    await expect(input).toBeFocused();
+  } finally { await page.close(); }
+}
+
 async function articleListReturn(browser) {
   const page = await browser.newPage({ locale: 'en', viewport: { width: 1280, height: 900 } });
   const articles = Array.from({ length: 13 }, (_, index) => ({
@@ -2530,6 +2583,7 @@ try {
       await filterRetryFocus(browser);
       await staleCategoryFilters(browser);
       await articleListReturn(browser);
+      await searchBackRestoresOpenedResult(browser);
       await homeAnnouncementLayout(browser);
       await renderedLanguage(browser);
       await correctedPage(browser);
