@@ -21,6 +21,56 @@ const cases = [
   ['links', 'title', linkRecord],
 ];
 
+async function checkPublishedArticleSave(page) {
+  const writes = [];
+  let pending;
+  await page.route('**/api/v1/content/labels', route => route.fulfill({ json: [
+    { id: 1, sort_id: 1, label_name: 'Existing tag', label_description: null },
+  ] }));
+  await page.route('**/api/v1/content/articles/1', route => {
+    if (route.request().method() !== 'PUT') return route.fallback();
+    const input = route.request().postDataJSON();
+    writes.push(input);
+    if (writes.length === 1) { pending = route; return; }
+    const { article_title, article_content } = input;
+    return route.fulfill({ json: { ...article, article_title, article_content } });
+  });
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(`${base}admin?lang=en#edit/1`);
+  const title = page.getByLabel('Title', { exact: true });
+  const content = page.getByLabel('Markdown content', { exact: true });
+  const save = page.getByRole('button', { name: /^(Save article|Saving…)$/ });
+  await expect(page.getByRole('combobox', { name: 'Tags', exact: true })).toContainText('Existing tag');
+  await title.click();
+  await title.fill('Revised published title');
+  await content.click();
+  await content.fill('Revised published text');
+  const lastField = page.getByRole('checkbox', { name: 'Allow comments', exact: true });
+  await lastField.scrollIntoViewIfNeeded();
+  await lastField.focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(save).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => Boolean(pending)).toBe(true);
+  await expect(save).toBeDisabled();
+  await expect(save).toBeFocused();
+  await page.keyboard.press('Enter');
+  await settle(page);
+  assert.equal(writes.length, 1);
+  await failed(pending);
+  await expect(page.getByRole('alert').filter({ hasText: 'The service is temporarily unavailable.' }))
+    .toBeInViewport({ ratio: 1 });
+  await expect(save).toBeFocused();
+  await expect(save).toBeInViewport({ ratio: 1 });
+  await expect(title).toHaveValue('Revised published title');
+  await expect(content).toHaveValue('Revised published text');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('region', { name: 'Articles', exact: true })).toBeVisible();
+  assert.equal(writes.length, 2);
+  assert.deepEqual(writes[1], writes[0]);
+}
+
 async function checkModerationLightbox(page) {
   await page.setViewportSize({ width: 320, height: 640 });
   const list = page.getByRole('region', { name: 'Message list', exact: true });
@@ -606,6 +656,7 @@ try {
         editor.on('pageerror', error => errors.push(error.message));
         await mockApi(editor, { authenticated: true });
         await articleRecovery(editor, base);
+        await checkPublishedArticleSave(editor);
         assert.deepEqual(errors, []);
       } finally { await editor.close(); }
       const page = await browser.newPage({ locale: 'en', viewport: { width: 1280, height: 900 } });

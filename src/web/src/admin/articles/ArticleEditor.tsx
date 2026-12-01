@@ -69,6 +69,15 @@ export function ArticleEditor({ id }: { id?: number }) {
     };
   }, [id]);
   const [failure, setFailure] = useState("");
+  const [saveFailure, setSaveFailure] = useState("");
+  const saveFeedback = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const area = saveFeedback.current;
+    const focused = document.activeElement;
+    if (saveFailure && area && (area.contains(focused) || focused === document.body)) {
+      area.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+    }
+  }, [saveFailure]);
   const [previewDraft, setPreviewDraft] = useState("");
   useEffect(() => {
     if (!preview) return;
@@ -121,6 +130,7 @@ export function ArticleEditor({ id }: { id?: number }) {
     const controller = new AbortController();
     setLoadFailure("");
     setFailure("");
+    setSaveFailure("");
     if (!id) {
       setArticle(emptyArticle);
       setHasExistingPassword(false);
@@ -221,6 +231,7 @@ export function ArticleEditor({ id }: { id?: number }) {
   }
   async function save(retry?: CreationRequest) {
     if (!articleReady || uploadRequest.current || saveRequest.current || (pendingCreation && !retry)) return;
+    setSaveFailure("");
     if (!retry && (!article.article_title.trim() || [...article.article_title].length > 120)) {
       setFailure(t("标题须为 1–120 个字符。", "Enter a title. Use no more than 120 characters."));
       return;
@@ -271,7 +282,7 @@ export function ArticleEditor({ id }: { id?: number }) {
         return;
       }
       setPendingCreation(null);
-      setFailure(publicErrorMessage(reason, t("文章保存失败，请重试。", "Unable to save article. Please retry.")));
+      setSaveFailure(publicErrorMessage(reason, t("文章保存失败，请重试。", "Unable to save article. Please retry.")));
     } finally {
       if (saveRequest.current === controller) {
         saveRequest.current = null;
@@ -578,6 +589,9 @@ export function ArticleEditor({ id }: { id?: number }) {
                   </FormField>
                 </div>
               )}
+            </fieldset>
+            <div ref={saveFeedback} className="xocs-article-save">
+              {saveFailure && <ErrorState>{saveFailure}</ErrorState>}
               <div className="xcss-actions">
                 <Button
                   disabled={saving}
@@ -590,7 +604,8 @@ export function ArticleEditor({ id }: { id?: number }) {
                 >
                   {t("取消", "Cancel")}
                 </Button>
-                <Button type="submit" disabled={saving || uploading || !!pendingCreation}>
+                <Button type="submit" disabled={uploading || !!pendingCreation}
+                  aria-disabled={saving} tabIndex={saving ? -1 : undefined}>
                   {uploading
                     ? t("上传中…", "Uploading…")
                     : saving
@@ -598,7 +613,7 @@ export function ArticleEditor({ id }: { id?: number }) {
                       : t("保存文章", "Save article")}
                 </Button>
               </div>
-            </fieldset>
+            </div>
           </form>
           {id && <ArticleNewsEditor key={id} id={id} onUnfinishedChange={onUnfinishedUpdateChange} />}
         </>
