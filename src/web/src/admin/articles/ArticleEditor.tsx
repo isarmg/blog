@@ -11,7 +11,7 @@ import { isArticle, isEditorLabels } from "../../api/contracts";
 import { publicErrorMessage } from "../../api/client";
 import type { ArticleInput } from "../../api/admin-contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAdminApplication } from "@xcss/web/admin-shell";
 import {
   Button,
@@ -95,6 +95,10 @@ export function ArticleEditor({ id }: { id?: number }) {
   const [labelFailure, setLabelFailure] = useState(""),
     [labelAttempt, setLabelAttempt] = useState(0);
   const [targetId, setTargetId] = useState(id);
+  const unfinishedUpdate = useRef(false);
+  const onUnfinishedUpdateChange = useCallback((unfinished: boolean) => {
+    unfinishedUpdate.current = unfinished;
+  }, []);
   const [pendingCreation, setPendingCreation] = useState<CreationRequest | null>(null);
   const { categories, categoryFailure, retryCategories } = usePublicCategories();
   useEffect(() => {
@@ -257,7 +261,8 @@ export function ArticleEditor({ id }: { id?: number }) {
         notify(t("原文章已确认，当前修改尚未保存。", "Original article confirmed. Your changes are not saved yet."));
       } else {
         notify(t("文章已保存", "Article saved"));
-        window.location.hash = "articles";
+        if (unfinishedUpdate.current) change("password", null);
+        else window.location.hash = "articles";
       }
     } catch (reason) {
       if (controller.signal.aborted) return;
@@ -595,7 +600,7 @@ export function ArticleEditor({ id }: { id?: number }) {
               </div>
             </fieldset>
           </form>
-          {id && <ArticleNewsEditor key={id} id={id} />}
+          {id && <ArticleNewsEditor key={id} id={id} onUnfinishedChange={onUnfinishedUpdateChange} />}
         </>
       )}
     </section>

@@ -4,7 +4,7 @@ import { formatUtcTime } from "../../shared/utc-time";
 import { isNewsEntry, type NewsEntry } from "../../api/contracts";
 import { publicErrorMessage } from "../../api/client";
 import { t } from "@xcss/web/admin-ui/i18n";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useAdminApplication } from "@xcss/web/admin-shell";
 import {
   Button,
@@ -29,7 +29,13 @@ function editableUpdate({ id, content, create_time }: NewsEntry) {
   return { id, content, date };
 }
 
-export function ArticleNewsEditor({ id }: { id: number }) {
+export function ArticleNewsEditor({
+  id,
+  onUnfinishedChange,
+}: {
+  id: number;
+  onUnfinishedChange: (unfinished: boolean) => void;
+}) {
   const { client, notify } = useAdminApplication();
   const path = `/api/v1/content/articles/${id}/news`;
   const { data, pagination, loadFailure, busy, currentPage: page, setCurrentPage, reload } = useAdminPage(
@@ -51,6 +57,10 @@ export function ArticleNewsEditor({ id }: { id: number }) {
   const dirty =
     content !== (editing?.content ?? "") ||
     date !== (editing?.date ?? "");
+  const unfinished = dirty || saving || pendingCreation !== null;
+  useLayoutEffect(() => {
+    onUnfinishedChange(unfinished);
+  }, [unfinished, onUnfinishedChange]);
   function reset() {
     setContent("");
     setDate("");

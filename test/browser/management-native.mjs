@@ -375,12 +375,22 @@ for (const engine of [chromium, firefox].filter(engine=>requestedEngines.include
     const newsRow = value => page.getByRole('table', { name: 'Article updates', exact: true }).getByRole('row').filter({ hasText: value });
     await expect(newsRow(own.news.content)).toContainText('2026-10-12 12:34:56 UTC');
     await newsRow(own.news.content).getByRole('button', { name: 'Edit', exact: true }).click();
-    await page.getByRole('textbox', { name: 'Update content', exact: true }).fill(`${token} edited update`);
-    await page.getByLabel('Update time (UTC)', { exact: true }).fill('2026-10-13T01:02:03');
+    const updateContent = page.getByRole('textbox', { name: 'Update content', exact: true });
+    const updateTime = page.getByLabel('Update time (UTC)', { exact: true });
+    const editedUpdate = `${token} edited update`, renamedArticle = `${token} renamed article`;
+    await updateContent.fill(editedUpdate);
+    await updateTime.fill('2026-10-13T01:02:03');
+    await page.getByLabel('Title', { exact: true }).fill(renamedArticle);
+    own.article = await click('PUT', `/api/v1/content/articles/${own.article.id}`, page.getByRole('button', { name: 'Save article', exact: true }));
+    assert.equal(own.article.article_title, renamedArticle);
+    await expect(updateContent).toHaveValue(editedUpdate);
+    await expect(updateTime).toHaveValue('2026-10-13T01:02:03');
+    await expect(newsRow(own.news.content)).toBeVisible();
     own.news = await click('PUT', `${newsPath}/${own.news.id}`, page.getByRole('button', { name: 'Save changes', exact: true }));
     assert.equal(own.news.create_time, '2026-10-13 01:02:03');
     await expect(newsRow(own.news.content)).toContainText('2026-10-13 01:02:03 UTC');
     await publicPage.goto(`${base}/article/${own.article.id}?lang=en`);
+    await expect(publicPage.getByRole('heading', { name: renamedArticle, exact: true })).toBeVisible();
     await expect(publicPage.getByText(own.news.content, { exact: true })).toBeVisible();
     await expect(publicPage.locator('.article-news')).toContainText('2026-10-13 01:02:03 UTC');
 
