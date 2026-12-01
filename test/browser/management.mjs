@@ -113,6 +113,7 @@ try {
       }));
       await page.setViewportSize({ width: 320, height: 900 });
       await page.goto(`${base}/admin?lang=en#articles`);
+      await expect(page.getByText('Titles of password-protected articles remain visible to readers.', { exact: true })).toBeVisible();
       const articleTable = page.getByRole('region', { name: 'Article list', exact: true });
       const title = articleTable.getByText(longTitle, { exact: true });
       await expect.poll(() => title.evaluate(node => node.getClientRects().length)).toBeGreaterThan(1);

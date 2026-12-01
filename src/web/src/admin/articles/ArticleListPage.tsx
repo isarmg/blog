@@ -82,7 +82,7 @@ export function ArticleListPage() {
         <div>
           <h1>{t("文章管理", "Articles")}</h1>
           <p>
-            {t("管理公开文章与草稿。", "Manage published articles and drafts.")}
+            {t("密码保护的文章仍会在前台显示标题。", "Titles of password-protected articles remain visible to readers.")}
           </p>
         </div>
       </PageHeader>
