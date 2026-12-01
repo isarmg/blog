@@ -2,15 +2,14 @@
 set -euo pipefail
 source_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 product="blog"
-output=""
-while (($#)); do
-  case "$1" in
-    --output-dir) output="${2:?missing output directory}"; shift 2 ;;
-    /*) [[ -z "$output" ]] || { echo 'Duplicate output directory' >&2; exit 2; }; output="$1"; shift ;;
-    *) echo 'Usage: package-linux-x86_64.sh --output-dir ABSOLUTE' >&2; exit 2 ;;
-  esac
-done
-[[ "$output" = /* && -d "$output" ]] || { echo 'Existing absolute output directory is required.' >&2; exit 2; }
+if [[ ${1:-} == --output-dir ]]; then
+  shift
+fi
+if [[ $# != 1 || "$1" != /* || ! -d "$1" ]]; then
+  echo 'Usage: package-linux-x86_64.sh --output-dir EXISTING_ABSOLUTE_DIRECTORY' >&2
+  exit 2
+fi
+output="$1"
 [[ -z "$(git -C "$source_root" status --porcelain=v1 --untracked-files=all)" ]] || { echo 'Release source must be clean.' >&2; exit 1; }
 source_revision="$(git -C "$source_root" rev-parse --verify HEAD)"
 version="$(python3 - "$source_root/src/server/Cargo.toml" <<'VERSION'

@@ -416,5 +416,21 @@ fn distribution_checks_authored_paths_against_the_physical_product_root() -> Res
             if path == link
     ));
     assert!(!root.join("generated/output").exists());
+
+    options.dist = Some(link.join("new-parent/nested/output"));
+    assert!(matches!(
+        distribution(&options),
+        Err(DistributionError::Source(inventory::InventoryError::InspectPath { path, .. }))
+            if path == link
+    ));
+    assert!(!root.join("generated/new-parent").exists());
+
+    let file = root.join("file");
+    fs::write(&file, "not a directory")?;
+    options.dist = Some(file.join("output"));
+    assert!(matches!(
+        distribution(&options),
+        Err(DistributionError::CreateParent { path, .. }) if path == file
+    ));
     Ok(())
 }

@@ -1,9 +1,7 @@
 import type { ComponentType } from "react";
 
-const loadHome = () => import("./pages/HomePage").then(module => module.HomePage);
-
 const pages = new Map<string, () => Promise<ComponentType>>([
-  ["/", loadHome],
+  ["/", () => import("./pages/HomePage").then(module => module.HomePage)],
   ["/jotting", () => import("./pages/JournalPage").then(module => module.JournalPage)],
   ["/menory", () => import("./pages/JourneyPage").then(module => module.JourneyPage)],
   ["/message", () => import("./pages/MessagePage").then(module => module.MessagePage)],
@@ -16,12 +14,9 @@ const pages = new Map<string, () => Promise<ComponentType>>([
 ]);
 
 export function loadPublicPage(pathname: string): Promise<ComponentType> {
-  const article = /^\/article\/([^/]+)$/.exec(pathname);
+  const article = /^\/article\/(\d+)$/.exec(pathname);
   if (article) {
-    const id = article[1];
-    return /^\d+$/.test(id)
-      ? import("./article/ArticlePage").then(module => module.createArticlePage(id))
-      : loadHome();
+    return import("./article/ArticlePage").then(module => module.createArticlePage(article[1]));
   }
   return pages.get(pathname)?.() ?? import("./pages/NotFoundPage").then(module => module.NotFoundPage);
 }

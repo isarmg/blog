@@ -49,7 +49,7 @@ async fn independent_installations_share_cpu_budget_but_not_attempt_counts() {
     }
     assert!(matches!(
         first_state.admit_login_attempt(),
-        Err(AuthenticationStateError::LoginAttemptsExceeded { .. })
+        Err(LoginAttemptsExceeded { .. })
     ));
     assert_eq!(second_state.admit_login_attempt(), Ok(()));
 }

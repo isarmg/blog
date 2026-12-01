@@ -2,7 +2,6 @@ import {
   insertVideoBlock,
   rebaseSelection,
   renderMarkdown,
-  videoMarkup,
   type TextSelection,
 } from "../../shared/markdown";
 import { imageTypes, uploadMedia, videoTypes } from "../media/upload-media";
@@ -181,15 +180,15 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
   function insertVideo(url: string, selected?: TextSelection) {
     const field = contentField.current;
     if (!field) return;
-    if (!videoMarkup(url)) {
-      setInvalidContentVideo(true);
-      return;
-    }
     const selection = selected ? rebaseSelection(selected, field.value) : {
       start: field.selectionStart, end: field.selectionEnd,
     };
     const inserted = insertVideoBlock(field.value, selection.start, selection.end, url);
-    if (!inserted) {
+    if (inserted === "invalid-url") {
+      setInvalidContentVideo(true);
+      return;
+    }
+    if (inserted === "unfinished-markdown") {
       setFailure(t("当前格式尚未结束，请先补全格式或把光标移到完整段落之间。", "The current formatting is unfinished. Complete it or place the cursor between complete paragraphs."));
       return;
     }
@@ -205,8 +204,8 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
     });
   }
 
-  async function upload(file: File | undefined, target: "cover" | "image" | "attachment" | "body") {
-    if (!articleReady || !file || uploadRequest.current || saveRequest.current) return;
+  async function upload(file: File, target: "cover" | "image" | "attachment" | "body") {
+    if (!articleReady || uploadRequest.current || saveRequest.current) return;
     const controller = new AbortController();
     uploadRequest.current = controller;
     setUploading(true);
@@ -412,11 +411,7 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
                   label={t("上传封面图片", "Upload cover image")}
                   accept={imageTypes}
                   disabled={uploading || saving}
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    event.target.value = "";
-                    void upload(file, "cover");
-                  }}
+                  onSelect={(file) => void upload(file, "cover")}
                 />
               </div>
               <FormField label={t("Markdown 正文", "Markdown content")}>
@@ -450,11 +445,7 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
                     label={t("插入正文图片", "Insert content image")}
                     accept={imageTypes}
                     disabled={uploading || saving}
-                    onChange={(event) => {
-                      const file = event.target.files?.[0];
-                      event.target.value = "";
-                      void upload(file, "image");
-                    }}
+                    onSelect={(file) => void upload(file, "image")}
                   />
                 </div>
                 {preview && (
@@ -493,11 +484,7 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
                   {t("插入视频", "Insert video")}
                 </Button>
                 <FilePicker label={t("上传正文视频", "Upload content video")} accept={videoTypes}
-                  disabled={uploading} onChange={event => {
-                    const file = event.currentTarget.files?.[0];
-                    event.currentTarget.value = "";
-                    void upload(file, "body");
-                  }}
+                  disabled={uploading} onSelect={(file) => void upload(file, "body")}
                 />
               </div>
               <div className="form-grid">
@@ -510,11 +497,7 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
                   />
                 </FormField>
                 <FilePicker label={t("上传文章视频", "Upload article video")} accept={videoTypes}
-                  disabled={uploading} onChange={event => {
-                    const file = event.currentTarget.files?.[0];
-                    event.currentTarget.value = "";
-                    void upload(file, "attachment");
-                  }}
+                  disabled={uploading} onSelect={(file) => void upload(file, "attachment")}
                 />
               </div>
               <div className="check-row">

@@ -5,12 +5,9 @@ import {
   isFamilies,
   isLinkClasses,
   isNotePage,
-  type Family,
-  type LinkClass,
 } from "../../api/contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEventHandler, type Ref } from "react";
-import { publicErrorMessage, request } from "../../api/client";
 import { ImageLightbox, safeImageUrl, type ImagePreview } from "../../shared/MediaPreview";
 import { BrowsePager, useBrowseFocus } from "../BrowsePager";
 import { useBrowseData } from "../browse";
@@ -40,10 +37,11 @@ function Avatar({
   name: string;
   src: string | null | undefined;
 }) {
+  const avatar = safeImageUrl(src);
   return (
     <span className="love-avatar">
-      {safeImageUrl(src) ? (
-        <img src={safeImageUrl(src)!} alt="" />
+      {avatar ? (
+        <img src={avatar} alt="" />
       ) : (
         <span aria-hidden="true">{Array.from(name)[0]}</span>
       )}
@@ -67,9 +65,13 @@ function Feedback({ message, onRetry, buttonRef }: {
 
 export function LovePage() {
   const site = useSiteInfo();
-  const [love, setLove] = useState<Family | null>(null);
-  const [familyFailure, setFamilyFailure] = useState("");
-  const [familyVersion, setFamilyVersion] = useState(0);
+  const family = useBrowseData(
+    "/api/v1/family",
+    isFamilies,
+    t("故事加载失败", "Unable to load our story"),
+    true,
+  );
+  const love = family.value?.[0];
   const [tab, setTab] = useState<Tab>("photos");
   const [notePage, setNotePage] = useState(1);
   const noteRequest = useBrowseData(
@@ -87,9 +89,14 @@ export function LovePage() {
     : noteRequest;
   const notes = noteData.value;
   const { resultsRef, pagerRef, retryProps } = useBrowseFocus(noteData);
-  const [classes, setClasses] = useState<LinkClass[]>([]);
-  const [classFailure, setClassFailure] = useState("");
-  const [classAttempt, setClassAttempt] = useState(0);
+  const photoClasses = useBrowseData(
+    "/api/v1/links/classes?kind=lovePhoto",
+    isLinkClasses,
+    t("相册分类加载失败", "Unable to load photo categories"),
+    true,
+  );
+  const classes = photoClasses.value ?? [];
+  const classFailure = photoClasses.error;
   const [classify, setClassify] = useState("");
   const photoPages = usePhotoPages(classify, { active: tab === "photos", detailedErrors: true });
   const { items: photos, busy: photoBusy, pageAction, endMessage } = photoPages;
@@ -103,44 +110,6 @@ export function LovePage() {
     if (correctingNotePage) setNotePage(lastNotePage);
   }, [correctingNotePage, lastNotePage]);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    setFamilyFailure("");
-    void request("/api/v1/family", isFamilies, { signal: controller.signal })
-      .then((value) => {
-        if (!controller.signal.aborted) setLove(value[0] ?? null);
-      })
-      .catch((reason) => {
-        if (!controller.signal.aborted)
-          setFamilyFailure(
-            publicErrorMessage(
-              reason,
-              t("故事加载失败", "Unable to load our story"),
-            ),
-          );
-      });
-    return () => controller.abort();
-  }, [familyVersion]);
-  useEffect(() => {
-    const controller = new AbortController();
-    setClassFailure("");
-    void request("/api/v1/links/classes?kind=lovePhoto", isLinkClasses, {
-      signal: controller.signal,
-    })
-      .then((value) => {
-        if (!controller.signal.aborted) setClasses(value);
-      })
-      .catch((reason) => {
-        if (!controller.signal.aborted)
-          setClassFailure(
-            publicErrorMessage(
-              reason,
-              t("相册分类加载失败", "Unable to load photo categories"),
-            ),
-          );
-      });
-    return () => controller.abort();
-  }, [classAttempt]);
   useLayoutEffect(() => {
     const focused = document.activeElement;
     if (!focused?.matches(":focus-visible")) return;
@@ -185,7 +154,7 @@ export function LovePage() {
       const destination = (photoFailure ? pageAction.current : null) ?? photoHeading.current;
       destination?.focus();
     }
-    if (classFailure) setClassAttempt((value) => value + 1);
+    if (classFailure) photoClasses.retry();
     if (photoFailure) photoPages.retry();
   };
   function showTab(value: Tab) {
@@ -260,11 +229,8 @@ export function LovePage() {
           </svg>
         </section>
         <div className="love-content">
-          {familyFailure && (
-            <Feedback
-              message={familyFailure}
-              onRetry={() => setFamilyVersion((value) => value + 1)}
-            />
+          {family.error && (
+            <Feedback message={family.error} onRetry={family.retry} />
           )}
           <LoveTimer
             since={since}

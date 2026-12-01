@@ -250,11 +250,20 @@ fn resolve_distribution(
     validate_distribution(root, &output)?;
     let parent = output.parent().ok_or(DistributionError::MissingName)?;
     let name = output.file_name().ok_or(DistributionError::MissingName)?;
+    let ancestor = first_existing_ancestor(parent).map_err(|(path, source)| {
+        inventory::InventoryError::InspectPath {
+            path: path.to_owned(),
+            source,
+        }
+    })?;
+    inventory::physical(ancestor)?;
     fs::create_dir_all(parent).map_err(|source| DistributionError::CreateParent {
         path: parent.to_path_buf(),
         source,
     })?;
-    inventory::physical(parent)?;
+    if ancestor != parent {
+        inventory::physical(parent)?;
+    }
     let output = parent
         .canonicalize()
         .map_err(|source| DistributionError::CanonicalizeParent {
@@ -480,7 +489,7 @@ pub fn build(options: &Options) -> Result<()> {
     Ok(())
 }
 
-pub(crate) fn build_locked(options: &Options, owner: &BuildLock) -> Result<()> {
+pub(crate) fn build_locked(options: &Options, owner: &BuildLock) -> Result<PathBuf> {
     owner.validate(&options.root)?;
     let dist = distribution(options)?;
     validate_generated(&dist)?;
@@ -537,7 +546,7 @@ pub(crate) fn build_locked(options: &Options, owner: &BuildLock) -> Result<()> {
             .map(|(path, bytes)| (path.as_path(), bytes.as_slice())),
     )?;
     println!("Built {}", dist.display());
-    Ok(())
+    Ok(dist)
 }
 
 #[cfg(test)]

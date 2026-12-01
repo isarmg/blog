@@ -2,25 +2,33 @@ import { mediaBackground } from "../../shared/site-media";
 import { isWallPost, isWallPosts, type WallPost } from "../../api/contracts";
 import { publicErrorMessage, request } from "../../api/client";
 import { t } from "@xcss/web/admin-ui/i18n";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { PublicChrome, useSiteInfo } from "../PublicChrome";
 import { PublicComments } from "../PublicComments";
 import { appendUnseenById } from "../append-unseen";
+import { BrowseError } from "../BrowsePager";
+import { useBrowseData } from "../browse";
 import { safeHttpUrl } from "../http-url";
+import { exceedsCharacterLimit, normalizeText } from "../text-input";
 
-function MessageComposer({ error, setError, onPublished }: {
-  error: string;
-  setError: (message: string) => void;
+const messageCharacterLimit = 60;
+
+function MessageComposer({ wallError, retryWall, onPublished }: {
+  wallError: string;
+  retryWall: () => void;
   onPublished: (saved: WallPost) => void;
 }) {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   const editor = useRef<HTMLInputElement>(null);
-  const message = draft.trim();
+  const message = normalizeText(draft);
+  const tooLong = exceedsCharacterLimit(message, messageCharacterLimit);
+  const lengthMessageId = useId();
 
   async function publish(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!message || busy) return;
+    if (!message || tooLong || busy) return;
     const form = event.currentTarget;
     setBusy(true);
     setError("");
@@ -48,20 +56,27 @@ function MessageComposer({ error, setError, onPublished }: {
         <input
           ref={editor}
           aria-label={t("发送弹幕", "Send a message")}
-          maxLength={60}
+          aria-invalid={tooLong || undefined}
+          aria-describedby={tooLong ? lengthMessageId : undefined}
+          maxLength={2 * messageCharacterLimit}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           placeholder={t("留下点什么啦～", "Leave a message…")}
         />
         <button
           type="submit"
-          disabled={!message}
+          disabled={!message || tooLong}
           aria-disabled={busy || undefined}
           tabIndex={busy ? -1 : undefined}
         >
           {busy ? t("发射中…", "Sending…") : t("发射", "Send")}
         </button>
       </form>
+      {tooLong && (
+        <p id={lengthMessageId} role="status">
+          {t("弹幕最多 {0} 字。", "Messages can be at most {0} characters.", [messageCharacterLimit])}
+        </p>
+      )}
       <p className="message-anonymous">
         {t(
           "弹幕将匿名发布，无需登录。",
@@ -69,29 +84,19 @@ function MessageComposer({ error, setError, onPublished }: {
         )}
       </p>
       {error && <p role="alert">{error}</p>}
+      <BrowseError error={wallError} onRetry={retryWall} />
     </div>
   );
 }
 
 export function MessagePage() {
   const site = useSiteInfo();
-  const [items, setItems] = useState<WallPost[]>([]);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    const controller = new AbortController();
-    void request("/api/v1/tree-hole", isWallPosts, {
-      signal: controller.signal,
-    })
-      .then((loaded) => setItems((current) => appendUnseenById(current, loaded)))
-      .catch(() => {
-        if (!controller.signal.aborted)
-          setError(t("留言加载失败", "Unable to load messages"));
-      });
-    return () => controller.abort();
-  }, []);
+  const wall = useBrowseData("/api/v1/tree-hole", isWallPosts, t("留言加载失败", "Unable to load messages"));
+  const [published, setPublished] = useState<WallPost[]>([]);
+  const items = appendUnseenById(published, wall.value ?? []);
 
   function prependMessage(saved: WallPost) {
-    setItems((current) => [
+    setPublished((current) => [
       saved,
       ...current.filter((item) => item.id !== saved.id),
     ]);
@@ -123,7 +128,7 @@ export function MessagePage() {
               );
             })}
           </div>
-          <MessageComposer error={error} setError={setError} onPublished={prependMessage} />
+          <MessageComposer wallError={wall.error} retryWall={wall.retry} onPublished={prependMessage} />
         </section>
         <div className="message-comment-wrap">
           <PublicComments kind="message" />

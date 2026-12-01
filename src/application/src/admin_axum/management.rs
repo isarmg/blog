@@ -1,9 +1,11 @@
 use super::{
     AdapterState, AdministratorStore, HeaderMap, IntoResponse, Method, PasswordWorkError, Request,
-    RequestId, Response, Router, State, StatusCode, Uri, authenticate_request, body, error,
-    no_store, now_micros, post, request_id,
+    RequestId, Response, Router, State, StatusCode, Uri, authenticate_with_token, body, error,
+    no_store, now_micros, post, request_id, session_cookie,
 };
 use crate::admin_core::{AdministratorManagementContext, ManagementError};
+use crate::contracts::AdministratorAccountRequest;
+
 pub(super) fn account_routes<Store: AdministratorStore + 'static>(
     router: Router<AdapterState<Store>>,
 ) -> Router<AdapterState<Store>> {
@@ -19,29 +21,28 @@ async fn account<Store: AdministratorStore + 'static>(
         Ok(value) => value,
         Err(response) => return *response,
     };
-    let id = context_id(&context);
-    let input = match input::<crate::contracts::AdministratorAccountRequest>(
-        request,
-        &state.body_admission,
-        id.as_ref(),
-    )
-    .await
+    let id = context.request_id.as_ref();
+    let input: AdministratorAccountRequest = match state
+        .body_admission
+        .read_json(request, body::Scope::Management, id)
+        .await
     {
         Ok(value) => value,
         Err(response) => return *response,
     };
-    mutation_response(
-        state
-            .service
-            .update_own_account(
-                &context,
-                &input.username,
-                &input.current_password,
-                input.new_password.as_deref(),
-            )
-            .await,
-        id.as_ref(),
-    )
+    match state
+        .service
+        .update_own_account(
+            &context,
+            &input.username,
+            &input.current_password,
+            input.new_password.as_deref(),
+        )
+        .await
+    {
+        Ok(()) => no_store(StatusCode::NO_CONTENT.into_response()),
+        Err(failure) => management_error(&failure, id),
+    }
 }
 
 async fn authorize<Store: AdministratorStore + 'static>(
@@ -51,13 +52,15 @@ async fn authorize<Store: AdministratorStore + 'static>(
     method: &Method,
 ) -> Result<AdministratorManagementContext, Box<Response>> {
     let id = request_id(headers)?;
-    let identity = authenticate_request(
+    let token = session_cookie(headers, &state.cookie_name, id.as_ref())?;
+    let identity = authenticate_with_token(
         &state.service,
         headers,
         uri,
         method,
-        &state.product_id,
         state.mode,
+        token,
+        id.as_ref(),
     )
     .await?;
     Ok(AdministratorManagementContext {
@@ -67,31 +70,8 @@ async fn authorize<Store: AdministratorStore + 'static>(
     })
 }
 
-fn context_id(context: &AdministratorManagementContext) -> Option<RequestId> {
-    context.request_id.clone()
-}
-
-async fn input<T: serde::de::DeserializeOwned>(
-    request: Request,
-    admission: &body::BodyAdmission,
-    id: Option<&RequestId>,
-) -> Result<T, Box<Response>> {
-    let bytes = admission.read(request, body::Scope::Management, id).await?;
-    serde_json::from_slice(&bytes).map_err(|_| Box::new(invalid(id)))
-}
-
 fn invalid(id: Option<&RequestId>) -> Response {
     error(StatusCode::BAD_REQUEST, "admin.invalid_request", false, id)
-}
-
-fn mutation_response<E: std::error::Error + Send + Sync + 'static>(
-    result: Result<(), ManagementError<E>>,
-    id: Option<&RequestId>,
-) -> Response {
-    match result {
-        Ok(()) => no_store(StatusCode::NO_CONTENT.into_response()),
-        Err(failure) => management_error(&failure, id),
-    }
 }
 
 fn management_error<E: std::error::Error + Send + Sync + 'static>(

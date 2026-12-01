@@ -8,6 +8,16 @@ const base = server.url.origin;
 const image = { name: 'note.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64') };
 const fileName = '新文件.png';
 
+async function selectImageWithoutMimeType(input, name) {
+  // The chooser fixture supplies a MIME type; construct a File without one.
+  await input.evaluate((element, fixture) => {
+    const selection = new DataTransfer();
+    selection.items.add(new File([Uint8Array.from(fixture.bytes)], fixture.name));
+    element.files = selection.files;
+    element.dispatchEvent(new Event('change', { bubbles: true }));
+  }, { name, bytes: [...image.buffer] });
+}
+
 async function checkArticleListReturn(page) {
   const rows = Array.from({ length: 17 }, (_, index) => ({
     ...summary, id: 17 - index, article_title: 'Field notes ' + (17 - index),
@@ -21,7 +31,7 @@ async function checkArticleListReturn(page) {
     if (request.method() === 'PUT') edited.article_title = request.postDataJSON().article_title;
     return route.fulfill({ json: { ...article, id: edited.id, article_title: edited.article_title } });
   });
-  await page.goto(base + '/admin?lang=en#articles');
+  await page.goto(base + '/admin?lang=en#edit/invalid');
   const table = page.getByRole('table', { name: 'Article list', exact: true });
   const title = page.getByRole('textbox', { name: 'Title', exact: true });
   const pageNumber = number => page.getByText('Page ' + number + ' · 17 articles', { exact: true });
@@ -86,7 +96,7 @@ try {
           const noteImage = filename === image.name;
           assert.ok(noteImage || filename === fileName);
           assert.equal(request.headers()['x-file-name'], encodeURIComponent(filename));
-          assert.equal(request.headers()['content-type'], noteImage ? image.mimeType : 'application/octet-stream');
+          assert.equal(request.headers()['content-type'], 'application/octet-stream');
           assert.deepEqual(request.postDataBuffer(), image.buffer);
           if (!noteImage && ++fileUploadAttempts === 1) {
             return route.fulfill({ status: 503, json: { code: 'unavailable', message: 'SECRET', retryable: true, request_id: 'private-id' } });
@@ -299,7 +309,8 @@ try {
       await page.goto(`${base}/admin?lang=en#notes`);
       let noteRow = page.getByRole('row').filter({ hasText: 'Existing note' }); await noteRow.getByRole('button', { name: 'Edit', exact: true }).click();
       await page.getByLabel('Note content', { exact: true }).fill('Edited note');
-      const dialog = page.waitForEvent('filechooser'); await page.getByRole('button', { name: 'Choose file: Note image', exact: true }).click(); await (await dialog).setFiles(image);
+      await selectImageWithoutMimeType(page.getByLabel('Note image', { exact: true }), image.name);
+      await expect(page.getByRole('button', { name: 'Remove image', exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toBeEnabled();
       await page.getByRole('checkbox', { name: 'Publicly visible', exact: true }).uncheck();
       await page.getByRole('button', { name: 'Save changes', exact: true }).click();
@@ -310,6 +321,9 @@ try {
       await page.goto(`${base}/admin?lang=en#resources`); const fileRow = page.getByRole('row').filter({ hasText: image.name });
       await fileRow.getByRole('button', { name: 'Delete', exact: true }).click(); await expect(page.getByRole('alert').first()).toContainText('referenced'); await expect(fileRow).toBeVisible();
       await expect(page.locator('body')).not.toContainText('SECRET');
+      await page.getByRole('button', { name: 'Try again', exact: true }).click();
+      await expect(page.getByRole('alert')).toHaveCount(0);
+      await expect(fileRow).toBeVisible();
       await page.goto(`${base}/admin?lang=en#notes`); noteRow = page.getByRole('row').filter({ hasText: 'Edited note' }); await noteRow.getByRole('button', { name: 'Edit', exact: true }).click();
       await page.getByRole('button', { name: 'Remove image', exact: true }).click(); await page.getByRole('button', { name: 'Save changes', exact: true }).click(); await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toHaveCount(0); assert.equal(notes[0].image_path, null);
       await page.goto(`${base}/admin?lang=en#resources`); await fileRow.getByRole('button', { name: 'Delete', exact: true }).click(); await expect(fileRow).toHaveCount(0); assert.deepEqual(media, []);
@@ -319,13 +333,7 @@ try {
       const other = { id: 1, original_name: 'Existing photo.png', path: `/media/${'b'.repeat(64)}.png`,
         resource_type: 'image', size: 8, status: 1, create_time: null };
       media.push(other);
-      // Create the File in the browser because the chooser fixture fills in a MIME type.
-      await page.locator('input[type=file]').evaluate((input, fixture) => {
-        const selection = new DataTransfer();
-        selection.items.add(new File([Uint8Array.from(fixture.bytes)], fixture.name));
-        input.files = selection.files;
-        input.dispatchEvent(new Event('change', { bubbles: true }));
-      }, { name: fileName, bytes: [...image.buffer] });
+      await selectImageWithoutMimeType(page.locator('input[type=file]'), fileName);
       const filePicker = page.getByRole('button', { name: 'Choose file: Upload image (PNG, JPEG, GIF, WebP)', exact: true });
       const uploadFile = page.getByRole('button', { name: 'Upload', exact: true });
       await filePicker.focus();

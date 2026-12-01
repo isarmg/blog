@@ -111,7 +111,7 @@ async fn shutdown_reports_the_original_state_close_failure() {
     assert_eq!(io_failure.kind(), std::io::ErrorKind::NotFound);
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn shutdown_polls_a_paused_health_probe_while_draining_product_requests() {
     let scope = crate::server_runtime::WorkScope::new();
     let checking = scope.clone();
@@ -146,11 +146,16 @@ async fn shutdown_polls_a_paused_health_probe_while_draining_product_requests() 
         grace: Duration::from_secs(1),
         forced: Duration::from_secs(1),
     };
+    let started = tokio::time::Instant::now();
     let serving = tokio::spawn(runtime.serve(server, Router::new()));
-    tokio::time::timeout(Duration::from_secs(1), entry.recv())
-        .await
-        .unwrap()
-        .unwrap();
+    tokio::time::timeout(
+        crate::server_runtime::HEALTH_REFRESH_INTERVAL + Duration::from_secs(1),
+        entry.recv(),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    assert!(started.elapsed() >= crate::server_runtime::HEALTH_REFRESH_INTERVAL);
     handle.shutdown();
     let report = tokio::time::timeout(Duration::from_secs(1), serving)
         .await

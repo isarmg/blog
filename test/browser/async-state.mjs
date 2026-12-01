@@ -265,6 +265,7 @@ async function checkImagePickerKeyboard(page) {
 async function checkFriendApproval(page) {
   const listPath = '**/api/v1/content/links?*';
   const statusPath = '**/api/v1/content/links/*/status';
+  const deletePath = '**/api/v1/content/links/1';
   const friends = [1, 2].map(id => ({ ...linkRecord, id, title: `Friend ${id}`, link_type: 'friendUrl', status: 0 }));
   const writes = [], reads = [];
   const held = new Map();
@@ -279,13 +280,24 @@ async function checkFriendApproval(page) {
     writes.push({ id, method: request.method(), body: request.postDataJSON() });
     held.set(id, route);
   });
+  await page.route(deletePath, route => {
+    assert.equal(route.request().method(), 'DELETE');
+    friends.shift();
+    return route.fulfill({ json: { deleted: true } });
+  });
   try {
     await page.goto(`${base}admin?lang=en&scenario=approval#links`);
     const table = page.getByRole('table', { name: 'Content resource list', exact: true });
     const row = id => table.getByRole('row', { name: new RegExp(`Friend ${id}\\b`) });
     const approve = id => row(id).getByRole('button', { name: 'Approve', exact: true });
     const expected = id => ({ id, method: 'PUT', body: { active: true } });
-    await row(1).getByRole('button', { name: 'Edit', exact: true }).focus();
+    const edit = row(1).getByRole('button', { name: 'Edit', exact: true });
+    const title = page.getByRole('textbox', { name: 'Title', exact: true });
+    const visibility = page.getByRole('checkbox', { name: 'Show publicly', exact: true });
+    await edit.click();
+    await title.fill('Unsaved friend title');
+    await expect(visibility).not.toBeChecked();
+    await edit.focus();
     await page.keyboard.press('Tab');
     await expect(approve(1)).toBeFocused();
     await page.keyboard.press('Enter');
@@ -306,21 +318,28 @@ async function checkFriendApproval(page) {
       await held.get(friend.id).fulfill({ json: friend });
       await expect(row(friend.id).getByRole('cell', { name: 'Public', exact: true })).toBeVisible();
     }
+    await expect(title).toHaveValue('Unsaved friend title');
+    await expect(visibility).toBeChecked();
     await expect(page.getByRole('alert')).toHaveCount(0);
     assert.deepEqual(reads, Array(3).fill('?page=1&size=20'));
+    await row(1).getByRole('button', { name: 'Delete', exact: true }).click();
+    await expect(row(1)).toHaveCount(0);
+    await expect(title).toHaveValue('');
+    await expect(page.getByRole('heading', { name: 'Add resource', exact: true })).toBeVisible();
   } finally {
     await page.unroute(listPath);
     await page.unroute(statusPath);
+    await page.unroute(deletePath);
   }
 }
 
-async function checkCommentDeleteLifecycle(page) {
-  const listPath = '**/api/v1/content/comments?*';
-  const deletePath = /\/api\/v1\/content\/comments\/[123]$/;
-  const comments = [1, 2, 3, 4].map(id => ({
-    id, source: 0, comment_type: 'message', user_id: null, username: null,
-    comment_content: `Moderation target ${id}`, create_time: null,
-  }));
+async function checkModerationDeleteLifecycle(page, kind) {
+  const [, field, record] = cases.find(([name]) => name === kind);
+  const isComment = kind === 'comments';
+  const apiPath = `/api/v1/content/${kind}`;
+  const listPath = `**${apiPath}?*`;
+  const deletePath = new RegExp(`${apiPath}/[123]$`);
+  const records = [1, 2, 3, 4].map(id => ({ ...record, id, [field]: `Moderation target ${id}` }));
   const deletes = [], confirms = [], reads = [];
   const held = new Map();
   const observeDialog = dialog => confirms.push(dialog.type());
@@ -328,12 +347,12 @@ async function checkCommentDeleteLifecycle(page) {
   await page.route(listPath, route => {
     const url = new URL(route.request().url());
     reads.push(url.search);
-    return route.fulfill({ json: pageOf(comments, url) });
+    return route.fulfill({ json: pageOf(records, url) });
   });
   function removeRecord(id) {
-    const index = comments.findIndex(comment => comment.id === id);
+    const index = records.findIndex(record => record.id === id);
     assert.notEqual(index, -1);
-    comments.splice(index, 1);
+    records.splice(index, 1);
   }
   await page.route(deletePath, route => {
     const request = route.request(), id = Number(new URL(request.url()).pathname.split('/').at(-1));
@@ -348,8 +367,8 @@ async function checkCommentDeleteLifecycle(page) {
   });
   try {
     const url = `${base}admin?lang=en`;
-    await page.goto(`${url}&scenario=comment-delete#comments`);
-    const table = page.getByRole('table', { name: 'Comment list', exact: true });
+    await page.goto(`${url}&scenario=delete#${kind}`);
+    const table = page.getByRole('table', { name: isComment ? 'Comment list' : 'Message list', exact: true });
     const row = id => table.getByRole('row', { name: new RegExp(`Moderation target ${id}\\b`) });
     const remove = id => row(id).getByRole('button', { name: 'Delete', exact: true });
     await remove(1).focus();
@@ -361,7 +380,7 @@ async function checkCommentDeleteLifecycle(page) {
     assert.deepEqual(confirms, ['confirm', 'confirm']);
 
     await failed(held.get(1));
-    await expect(page.getByRole('alert')).toHaveText('Unable to delete comment');
+    await expect(page.getByRole('alert')).toHaveText(isComment ? 'Unable to delete comment' : 'Unable to delete message');
     await expect(row(1)).toBeVisible();
     await remove(1).press('Enter');
     await expect.poll(() => deletes).toEqual([1, 2, 1]);
@@ -373,8 +392,8 @@ async function checkCommentDeleteLifecycle(page) {
     }
     await expect(page.getByRole('alert')).toHaveCount(0);
 
-    await page.goto(`${url}&scenario=comment-departure#comments`);
-    await page.evaluate(() => { window.asyncHold = { path: '/api/v1/content/comments/3', method: 'DELETE' }; window.asyncHeld = null; });
+    await page.goto(`${url}&scenario=departure#${kind}`);
+    await page.evaluate(path => { window.asyncHold = { path, method: 'DELETE' }; window.asyncHeld = null; }, `${apiPath}/3`);
     await remove(3).press('Enter');
     await expect.poll(() => page.evaluate(() => Boolean(window.asyncHeld))).toBe(true);
     const nav = page.getByRole('navigation', { name: 'Administration navigation', exact: true });
@@ -383,9 +402,9 @@ async function checkCommentDeleteLifecycle(page) {
     await expect.poll(() => page.evaluate(() => window.asyncHeld.signal?.aborted)).toBe(true);
     await page.evaluate(() => window.asyncHeld.release());
     await settle(page);
-    await expect(page.getByText('Comment deleted', { exact: true })).toHaveCount(0);
+    await expect(page.getByText(isComment ? 'Comment deleted' : 'Message deleted', { exact: true })).toHaveCount(0);
 
-    await nav.getByRole('button', { name: 'Comments', exact: true }).click();
+    await nav.getByRole('button', { name: isComment ? 'Comments' : 'Message board', exact: true }).click();
     await expect(row(4)).toBeVisible();
     await expect(row(3)).toHaveCount(0);
     assert.deepEqual(deletes, [1, 2, 1, 3]);
@@ -690,7 +709,8 @@ try {
       await checkFileUploadDeparture(page);
       await checkImagePickerKeyboard(page);
       await checkFriendApproval(page);
-      await checkCommentDeleteLifecycle(page);
+      await checkModerationDeleteLifecycle(page, 'comments');
+      await checkModerationDeleteLifecycle(page, 'tree-hole');
       await checkHomeSectionSaveFocus(page);
       for (const [kind, field, record] of cases) {
         const reads = [], pending = [];

@@ -13,7 +13,7 @@ import { ImageLightbox, PublicDialog, type ImagePreview } from "../../shared/Med
 function articleListHref() {
   const source = new URL(document.referrer, window.location.origin);
   if (source.origin === window.location.origin &&
-      (source.pathname === "/sort" || source.pathname === "/search")) {
+      ["/sort", "/search", "/menory"].includes(source.pathname)) {
     return languageHref(source.pathname + source.search);
   }
   return languageHref("/sort");

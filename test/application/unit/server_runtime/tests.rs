@@ -289,7 +289,11 @@ fn core_identity_requires_a_full_source_sha256() {
 async fn shutdown_before_subscribing_is_retained() {
     let runtime = ServerRuntime::builder(descriptor()).build().unwrap();
     let handle = runtime.handle();
+    assert!(handle.diagnostics().await.health.ready);
     handle.shutdown();
+    let health = handle.health().await;
+    assert!(!health.ready);
+    assert_eq!(handle.diagnostics().await.health, health);
     let mut signal = handle.shutdown_signal();
     tokio::time::timeout(Duration::from_secs(1), wait_for_shutdown(&mut signal))
         .await
@@ -297,7 +301,6 @@ async fn shutdown_before_subscribing_is_retained() {
     tokio::time::timeout(Duration::from_secs(1), runtime.run_until_shutdown())
         .await
         .unwrap();
-    assert!(!handle.health().await.ready);
 }
 
 #[tokio::test(start_paused = true)]

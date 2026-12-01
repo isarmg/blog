@@ -8,14 +8,14 @@ async fn admission_is_bounded_and_rejections_do_not_extend_window() {
     }
     assert_eq!(
         state.admit_login_attempt(),
-        Err(AuthenticationStateError::LoginAttemptsExceeded {
+        Err(LoginAttemptsExceeded {
             retry_after_seconds: 60
         })
     );
     tokio::time::advance(std::time::Duration::from_millis(59_500)).await;
     assert_eq!(
         state.admit_login_attempt(),
-        Err(AuthenticationStateError::LoginAttemptsExceeded {
+        Err(LoginAttemptsExceeded {
             retry_after_seconds: 1
         })
     );

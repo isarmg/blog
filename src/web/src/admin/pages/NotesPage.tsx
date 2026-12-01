@@ -16,8 +16,8 @@ import {
 } from "@xcss/web/admin-ui";
 import { FilePicker } from "../media/FilePicker";
 import { ModerationPhoto } from "../media/ModerationPhoto";
-import { ImageLightbox, safeImageUrl } from "../../shared/MediaPreview";
-import { imageMimeTypes, imageTypes, requestMediaUpload } from "../media/upload-media";
+import { ImageLightbox } from "../../shared/MediaPreview";
+import { imageTypes, uploadMedia } from "../media/upload-media";
 import { AdminPager, useAdminPage } from "../pagination";
 import { shouldConfirmCreation, type CreationRequest } from "../creation-request";
 import { isTextLengthValid } from "../text-length";
@@ -109,26 +109,14 @@ export function NotesPage() {
     loadDraft(item);
     setFailure("");
   }
-  async function uploadImage(file: File | undefined) {
-    if (!file || savePending.current || uploadPending.current) return;
-    if (
-      file.size > 10 * 1024 * 1024 ||
-      !imageMimeTypes.includes(file.type)
-    ) {
-      setFailure(
-        t(
-          "请选择不超过 10 MB 的 PNG、JPEG、GIF 或 WebP 图片",
-          "Choose a PNG, JPEG, GIF, or WebP image up to 10 MB",
-        ),
-      );
-      return;
-    }
+  async function uploadImage(file: File) {
+    if (savePending.current || uploadPending.current) return;
     const controller = new AbortController();
     uploadPending.current = controller;
     setUploading(true);
     setFailure("");
     try {
-      const result = await requestMediaUpload(client, "image", file, controller.signal);
+      const result = await uploadMedia(client, "image", file, controller.signal);
       if (controller.signal.aborted || uploadPending.current !== controller)
         return;
       setImagePath(result.path);
@@ -338,24 +326,15 @@ export function NotesPage() {
             filename={filename}
             disabled={busy}
             accept={imageTypes}
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = "";
-              void uploadImage(file);
-            }}
+            onSelect={(file) => void uploadImage(file)}
           />
           {imagePath && (
             <div>
-              <button
-                type="button"
-                className="moderation-photo"
-                onClick={() => setLightbox(safeImageUrl(imagePath))}
-              >
-                <img
-                  src={imagePath}
-                  alt={t("查看随笔图片", "View note image")}
-                />
-              </button>
+              <ModerationPhoto
+                src={imagePath}
+                label={t("查看随笔图片", "View note image")}
+                onOpen={setLightbox}
+              />
               <Button
                 disabled={busy}
                 onClick={() => {

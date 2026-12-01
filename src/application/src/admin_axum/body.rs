@@ -9,6 +9,7 @@ use axum::{
     response::Response,
 };
 use bytes::Bytes;
+use serde::de::DeserializeOwned;
 use std::sync::{Arc, OnceLock};
 use tokio::sync::{Semaphore, SemaphorePermit, TryAcquireError};
 
@@ -75,7 +76,18 @@ impl BodyAdmission {
         }
     }
 
-    pub(super) async fn read(
+    pub(super) async fn read_json<T: DeserializeOwned>(
+        &self,
+        request: Request,
+        scope: Scope,
+        id: Option<&RequestId>,
+    ) -> Result<T, Box<Response>> {
+        let bytes = self.read(request, scope, id).await?;
+        serde_json::from_slice(&bytes)
+            .map_err(|_| Box::new(error(StatusCode::BAD_REQUEST, scope.invalid(), false, id)))
+    }
+
+    async fn read(
         &self,
         request: Request,
         scope: Scope,

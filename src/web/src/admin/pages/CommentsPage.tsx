@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { isCommentPage, isDeleted } from "../../api/admin-contracts";
 import { formatUtcTime } from "../../shared/utc-time";
 import { t } from "@xcss/web/admin-ui/i18n";
@@ -12,11 +12,12 @@ import {
   Table,
 } from "@xcss/web/admin-ui";
 import { AdminPager, useAdminPage } from "../pagination";
+import { useRowMutation } from "../row-mutation";
 
 export function CommentsPage() {
   const { client, notify } = useAdminApplication();
   const heading = useRef<HTMLHeadingElement>(null);
-  const deletePending = useRef(new Map<number, AbortController>());
+  const mutate = useRowMutation(client);
   const [failure, setFailure] = useState("");
   const {
     data,
@@ -30,43 +31,24 @@ export function CommentsPage() {
     isCommentPage,
     t("评论加载失败", "Unable to load comments"),
   );
-  useEffect(() => {
-    const pending = deletePending.current;
-    return () => {
-      for (const controller of pending.values()) controller.abort();
-      pending.clear();
-    };
-  }, [client]);
-
-  async function remove(id: number) {
-    const pending = deletePending.current;
-    if (
-      pending.has(id) ||
-      !window.confirm(
+  function remove(id: number) {
+    return mutate(id, async (signal) => {
+      if (!window.confirm(
         t(
           "删除这条评论？如果是顶层评论，会同时删除该楼层的全部回复。",
           "Delete this comment? If it is a top-level comment, all replies in its thread will also be deleted.",
         ),
-      )
-    )
-      return;
-    const controller = new AbortController();
-    pending.set(id, controller);
-    setFailure("");
-    try {
-      await client.request(`/api/v1/content/comments/${id}`, isDeleted, {
-        method: "DELETE",
-        signal: controller.signal,
-      });
-      if (controller.signal.aborted) return;
-      notify(t("评论已删除", "Comment deleted"));
-      reload();
-    } catch {
-      if (!controller.signal.aborted)
-        setFailure(t("删除评论失败", "Unable to delete comment"));
-    } finally {
-      if (pending.get(id) === controller) pending.delete(id);
-    }
+      )) return;
+      setFailure("");
+      try {
+        await client.request(`/api/v1/content/comments/${id}`, isDeleted, { method: "DELETE", signal });
+        if (signal.aborted) return;
+        notify(t("评论已删除", "Comment deleted"));
+        reload();
+      } catch {
+        if (!signal.aborted) setFailure(t("删除评论失败", "Unable to delete comment"));
+      }
+    });
   }
   return (
     <section className="xcss-content-stack">

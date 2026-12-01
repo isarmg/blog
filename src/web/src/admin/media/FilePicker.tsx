@@ -1,41 +1,42 @@
-import { useId, useRef, type InputHTMLAttributes, type RefObject } from "react";
+import { useId, useRef } from "react";
 import { Button } from "@xcss/web/admin-ui";
 import { t } from "@xcss/web/admin-ui/i18n";
 
-type FilePickerProps = Omit<
-  InputHTMLAttributes<HTMLInputElement>,
-  "type" | "value" | "children"
-> & {
+type FilePickerProps = {
   label: string;
   filename?: string;
-  inputRef?: RefObject<HTMLInputElement | null>;
+  accept: string;
+  disabled?: boolean;
+  onSelect: (file: File) => void;
 };
 
 /** Keep the native file dialog and change event behind a shared, painted button. */
 export function FilePicker({
   label,
   filename = "",
-  inputRef,
+  accept,
   disabled,
-  id,
-  ...props
+  onSelect,
 }: FilePickerProps) {
-  const generatedId = useId();
-  const localRef = useRef<HTMLInputElement | null>(null);
-  const fieldRef = inputRef ?? localRef;
-  const inputId = id ?? generatedId;
+  const inputId = useId();
+  const fieldRef = useRef<HTMLInputElement>(null);
   const filenameId = `${inputId}-filename`;
   return (
     <div className="xcss-form-field">
       <label htmlFor={inputId}>{label}</label>
       <div className="xocs-file-picker">
         <input
-          {...props}
           id={inputId}
           ref={fieldRef}
           type="file"
+          accept={accept}
           hidden
           disabled={disabled}
+          onChange={(event) => {
+            const file = event.currentTarget.files?.[0];
+            event.currentTarget.value = "";
+            if (file) onSelect(file);
+          }}
         />
         <Button
           aria-disabled={disabled}

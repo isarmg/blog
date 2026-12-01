@@ -14,11 +14,13 @@ import {
 import { ImageLightbox } from "../../shared/MediaPreview";
 import { ModerationPhoto } from "../media/ModerationPhoto";
 import { AdminPager, useAdminPage } from "../pagination";
+import { useRowMutation } from "../row-mutation";
 
 const MessageThumbnail = memo(ModerationPhoto);
 
 export function TreeHolePage() {
   const { client, notify } = useAdminApplication();
+  const mutate = useRowMutation(client);
   const [failure, setFailure] = useState("");
   const {
     data,
@@ -33,19 +35,19 @@ export function TreeHolePage() {
     t("留言加载失败", "Unable to load messages"),
   );
   const [lightbox, setLightbox] = useState<string | null>(null);
-  async function remove(id: number) {
-    if (!window.confirm(t("确定删除这条留言？", "Delete this message?")))
-      return;
-    setFailure("");
-    try {
-      await client.request(`/api/v1/content/tree-hole/${id}`, isDeleted, {
-        method: "DELETE",
-      });
-      reload();
-      notify(t("留言已删除", "Message deleted"));
-    } catch {
-      setFailure(t("删除留言失败", "Unable to delete message"));
-    }
+  function remove(id: number) {
+    return mutate(id, async (signal) => {
+      if (!window.confirm(t("确定删除这条留言？", "Delete this message?"))) return;
+      setFailure("");
+      try {
+        await client.request(`/api/v1/content/tree-hole/${id}`, isDeleted, { method: "DELETE", signal });
+        if (signal.aborted) return;
+        reload();
+        notify(t("留言已删除", "Message deleted"));
+      } catch {
+        if (!signal.aborted) setFailure(t("删除留言失败", "Unable to delete message"));
+      }
+    });
   }
   return (
     <section className="xcss-content-stack">

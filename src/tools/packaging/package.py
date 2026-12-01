@@ -14,6 +14,10 @@ CHECKSUM = 'share/package.sha256'
 MAX_FILES = 8192
 MAX_BYTES = 2 * 1024 * 1024 * 1024
 MAX_METADATA_BYTES = 16 * 1024 * 1024
+REQUIRED_BUILD_METADATA = frozenset({
+    'blog-identity.json', 'blog-build-identity.json', 'blog-schema.json',
+    'blog-state-contract.json', 'blog-browser-assets.json', 'contracts/install.json', 'frontend.json',
+})
 _UNSTABLE_FILE = 'file changed while reading or exceeded its bound'
 
 
@@ -294,10 +298,8 @@ def verify_contents(root, manifest):
     required = {'bin/blog', 'libexec/blog-setup', 'libexec/package.py',
                 'libexec/install.py', 'libexec/maintenance.py',
                 'install.sh', 'maintenance.sh', 'share/config/config.json.example',
-                'share/build/blog-identity.json', 'share/build/blog-schema.json',
-                'share/build/blog-state-contract.json', 'share/build/blog-browser-assets.json',
-                'share/build/contracts/install.json', 'share/build/frontend.json',
-                'share/build/blog-build-identity.json', 'share/build/server.blog-assets.json'}
+                'share/build/server.blog-assets.json',
+                *(f'share/build/{name}' for name in REQUIRED_BUILD_METADATA)}
     if not required <= {entry['path'] for entry in manifest['files']}:
         raise ValueError('package is missing required runtime or installation material')
     verify_build_material(root, manifest)

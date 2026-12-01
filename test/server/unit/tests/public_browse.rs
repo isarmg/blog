@@ -16,6 +16,38 @@ async fn articles(app: &Router, query: &str) -> serde_json::Value {
 }
 
 #[tokio::test]
+async fn article_get_returns_the_incremented_view_count_and_head_is_read_only() {
+    let (_dir, app, pool) = setup().await;
+    sqlx::query("INSERT INTO article(id,user_id,sort_id,label_id,article_title,article_content,view_count) VALUES(1,1,1,1,'A title','A body',5)")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let request = |method| {
+        app.clone().oneshot(
+            Request::builder()
+                .method(method)
+                .uri("/api/v1/articles/1")
+                .body(Body::empty())
+                .unwrap(),
+        )
+    };
+    let first = request("GET").await.unwrap();
+    assert_eq!(first.status(), StatusCode::OK);
+    assert_eq!(body_json(first).await["view_count"], 6);
+    let head = request("HEAD").await.unwrap();
+    assert_eq!(head.status(), StatusCode::OK);
+    assert!(to_bytes(head.into_body(), 0).await.unwrap().is_empty());
+    let second = request("GET").await.unwrap();
+    assert_eq!(second.status(), StatusCode::OK);
+    assert_eq!(body_json(second).await["view_count"], 7);
+    let stored: i64 = sqlx::query_scalar("SELECT view_count FROM article WHERE id=1")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(stored, 7);
+}
+
+#[tokio::test]
 async fn public_browse_filters_count_and_page_in_the_same_stable_order() {
     let (_dir, app, pool) = setup().await;
     for id in 1..=28 {
@@ -96,6 +128,23 @@ async fn public_search_treats_punctuation_as_literal_and_keeps_utf8_terms() {
         articles(&app, "search=DR&sort_id=1&label_id=1&page=2&size=1").await,
         serde_json::json!({"items": [], "total": 1, "page": 2, "size": 1})
     );
+}
+
+#[tokio::test]
+async fn body_search_snippet_includes_the_full_match_and_context() {
+    let (_dir, app, pool) = setup().await;
+    let term = "春".repeat(198) + "🙂";
+    let content = format!("{}before {term} after", "padding ".repeat(50));
+    sqlx::query("INSERT INTO article(user_id,sort_id,label_id,article_title,article_content) VALUES(1,1,1,'A title',?)")
+        .bind(content)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let encoded = percent_encoding::utf8_percent_encode(&term, percent_encoding::NON_ALPHANUMERIC);
+    let page = articles(&app, &format!("search={encoded}")).await;
+    assert_eq!(page["total"], 1);
+    let snippet = page["items"][0]["search_snippet"].as_str().unwrap();
+    assert!(snippet.contains(&format!("before {term} after")));
 }
 
 #[tokio::test]

@@ -152,7 +152,6 @@ impl ServerRuntime {
             () = &mut runtime => { handle.shutdown(); },
             () = listeners.wait() => { listeners_failed = true; handle.shutdown(); },
         }
-        handle.state.write().await.shutting_down = true;
         stop.cancel();
         if let Some(participant) = &server.participant {
             participant.quiesce();
@@ -257,7 +256,8 @@ impl HttpServer {
             .as_ref()
             .map_or((0, 0), |p| p.active_tasks());
         let background = handle
-            .diagnostics()
+            .state
+            .read()
             .await
             .tasks
             .values()

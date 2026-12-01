@@ -15,7 +15,7 @@ use tokio_util::{sync::CancellationToken, task::TaskTracker};
 #[derive(Clone, Debug, Default)]
 pub struct TrackedTasks {
     tracker: TaskTracker,
-    closed: Arc<Mutex<bool>>,
+    registration: Arc<Mutex<()>>,
 }
 
 #[derive(Clone, Copy, Debug, thiserror::Error)]
@@ -36,8 +36,11 @@ impl TrackedTasks {
         F: Future + Send + 'static,
         F::Output: Send + 'static,
     {
-        let closed = self.closed.lock().expect("task registration lock poisoned");
-        if *closed {
+        let _registration = self
+            .registration
+            .lock()
+            .expect("task registration lock poisoned");
+        if self.tracker.is_closed() {
             return Err(WorkClosed);
         }
         // Registration and closing are serialized. The future owns its real
@@ -59,14 +62,15 @@ impl TrackedTasks {
     /// # Panics
     /// A previous caller poisoned the registration lock.
     pub fn close(&self) {
-        *self.closed.lock().expect("task registration lock poisoned") = true;
+        let _registration = self
+            .registration
+            .lock()
+            .expect("task registration lock poisoned");
         self.tracker.close();
     }
-    /// # Panics
-    /// A previous caller poisoned the registration lock.
     #[must_use]
     pub fn is_closed(&self) -> bool {
-        *self.closed.lock().expect("task registration lock poisoned")
+        self.tracker.is_closed()
     }
     #[must_use]
     pub fn len(&self) -> usize {

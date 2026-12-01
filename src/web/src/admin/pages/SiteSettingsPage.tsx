@@ -23,7 +23,7 @@ const SiteMediaField = memo(function SiteMediaField({ field, label, value, onCha
   label: string;
   value: string | null;
   onChange: (field: SiteMediaFieldKey, value: string | null) => void;
-  onUpload: (field: SiteMediaFieldKey, file: File | undefined) => void;
+  onUpload: (field: SiteMediaFieldKey, file: File) => void;
 }) {
   const video = field === "toolbox_video";
   const preview = safeMediaUrl(value);
@@ -36,11 +36,7 @@ const SiteMediaField = memo(function SiteMediaField({ field, label, value, onCha
       <FilePicker
         label={t("上传：{0}", "Upload {0}", [label])}
         accept={video ? videoTypes : imageTypes}
-        onChange={event => {
-          const file = event.currentTarget.files?.[0];
-          event.currentTarget.value = "";
-          onUpload(field, file);
-        }}
+        onSelect={(file) => onUpload(field, file)}
       />
       <Button
         type="button"
@@ -150,8 +146,8 @@ export function SiteSettingsPage() {
     });
   }, []);
 
-  const upload = useCallback(async (key: SiteMediaFieldKey, file: File | undefined) => {
-    if (!file || uploadPending.current || savePending.current) return;
+  const upload = useCallback(async (key: SiteMediaFieldKey, file: File) => {
+    if (uploadPending.current || savePending.current) return;
     const controller = new AbortController();
     uploadPending.current = controller;
     setUploading(true);

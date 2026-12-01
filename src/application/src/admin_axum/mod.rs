@@ -49,7 +49,6 @@ impl VerifiedAdministrator {
 static REQUEST_ID_HEADER: HeaderName = HeaderName::from_static("x-request-id");
 
 struct AdapterState<Store> {
-    product_id: String,
     cookie_name: Arc<str>,
     mode: AdministratorOriginMode,
     service: Arc<AdministratorService<Store>>,
@@ -59,7 +58,6 @@ struct AdapterState<Store> {
 impl<Store> Clone for AdapterState<Store> {
     fn clone(&self) -> Self {
         Self {
-            product_id: self.product_id.clone(),
             cookie_name: Arc::clone(&self.cookie_name),
             mode: self.mode,
             service: Arc::clone(&self.service),
@@ -93,7 +91,6 @@ where
     let product_id = product_id.into();
     let cookie_name = cookies::session_cookie_name(&product_id, mode)?;
     let state = AdapterState {
-        product_id,
         cookie_name: cookie_name.into(),
         mode,
         service,
@@ -129,16 +126,28 @@ where
         ))
     })?;
     let token = session_cookie(headers, &cookie_name, id.as_ref())?;
+    authenticate_with_token(service, headers, uri, method, mode, token, id.as_ref()).await
+}
+
+async fn authenticate_with_token<Store: AdministratorStore>(
+    service: &AdministratorService<Store>,
+    headers: &HeaderMap,
+    uri: &Uri,
+    method: &Method,
+    mode: AdministratorOriginMode,
+    token: &str,
+    id: Option<&RequestId>,
+) -> Result<crate::admin_core::AuthenticatedIdentity, Box<Response>> {
     let now = now_micros()?;
     let identity = service
-        .authenticate_session(&token, now)
+        .authenticate_session(token, now)
         .await
-        .map_err(|failure| Box::new(service_error(&failure, id.as_ref())))?;
+        .map_err(|failure| Box::new(service_error(&failure, id)))?;
     if !matches!(
         *method,
         Method::GET | Method::HEAD | Method::OPTIONS | Method::TRACE
     ) {
-        require_same_origin_with_uri(mode, headers, uri, id.as_ref())?;
+        require_same_origin_with_uri(mode, headers, uri, id)?;
         let values = header_values(headers, crate::admin_auth::CSRF_HEADER);
         crate::admin_auth::require_csrf_token_matches_hash(&values, identity.csrf_hash()).map_err(
             |_| {
@@ -146,7 +155,7 @@ where
                     StatusCode::FORBIDDEN,
                     "auth.csrf_rejected",
                     false,
-                    id.as_ref(),
+                    id,
                 ))
             },
         )?;
@@ -158,50 +167,37 @@ async fn login<Store>(State(state): State<AdapterState<Store>>, request: Request
 where
     Store: AdministratorStore + 'static,
 {
-    let (parts, body) = request.into_parts();
-    let request_id = match request_id(&parts.headers) {
+    let request_id = match request_id(request.headers()) {
         Ok(value) => value,
         Err(response) => return *response,
     };
-    if let Err(response) =
-        require_same_origin_with_uri(state.mode, &parts.headers, &parts.uri, request_id.as_ref())
-    {
+    if let Err(response) = require_same_origin_with_uri(
+        state.mode,
+        request.headers(),
+        request.uri(),
+        request_id.as_ref(),
+    ) {
         return *response;
     }
     if let Err(response) =
-        validate_login_cookie(&parts.headers, &state.cookie_name, request_id.as_ref())
+        validate_login_cookie(request.headers(), &state.cookie_name, request_id.as_ref())
     {
         return *response;
     }
-    let bytes = match state
+    let input: AdministratorLoginRequest = match state
         .body_admission
-        .read(
-            Request::from_parts(parts, body),
-            body::Scope::Login,
-            request_id.as_ref(),
-        )
+        .read_json(request, body::Scope::Login, request_id.as_ref())
         .await
     {
         Ok(value) => value,
         Err(response) => return *response,
-    };
-    let input: AdministratorLoginRequest = match serde_json::from_slice(&bytes) {
-        Ok(value) => value,
-        Err(_) => {
-            return error(
-                StatusCode::BAD_REQUEST,
-                "auth.invalid_request",
-                false,
-                request_id.as_ref(),
-            );
-        }
     };
     let now = match now_micros() {
         Ok(value) => value,
         Err(response) => return *response,
     };
     let context = crate::admin_core::LoginContext {
-        request_id: request_id.clone(),
+        request_id,
         now_micros: now,
     };
     match state
@@ -210,24 +206,20 @@ where
         .await
     {
         Ok(authenticated) => {
-            let Ok(cookie) = cookies::session_set_cookie(
-                &state.product_id,
+            let cookie = cookies::session_set_cookie(
+                &state.cookie_name,
                 state.mode,
                 &authenticated.session_token,
-            ) else {
-                return error(
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    "platform.cookie_failed",
-                    false,
-                    request_id.as_ref(),
-                );
-            };
+            );
             VerifiedAdministrator::attach(
                 authenticated.administrator.username().to_owned(),
-                json_with_cookie(StatusCode::OK, &authenticated.administrator, &cookie),
+                with_cookie(
+                    axum::Json(authenticated.administrator).into_response(),
+                    cookie,
+                ),
             )
         }
-        Err(failure) => service_error(&failure, request_id.as_ref()),
+        Err(failure) => service_error(&failure, context.request_id.as_ref()),
     }
 }
 
@@ -247,10 +239,10 @@ where
         Ok(value) => value,
         Err(response) => return *response,
     };
-    match state.service.restore_session(&token, now).await {
-        Ok(authenticated) => VerifiedAdministrator::attach(
-            authenticated.administrator.username().to_owned(),
-            no_store(axum::Json(authenticated.administrator).into_response()),
+    match state.service.restore_session(token, now).await {
+        Ok(administrator) => VerifiedAdministrator::attach(
+            administrator.username().to_owned(),
+            no_store(axum::Json(administrator).into_response()),
         ),
         Err(failure) => service_error(&failure, request_id.as_ref()),
     }
@@ -264,80 +256,58 @@ where
         Ok(value) => value,
         Err(response) => return *response,
     };
-    let identity = match authenticate_request(
+    let token = match session_cookie(request.headers(), &state.cookie_name, request_id.as_ref()) {
+        Ok(value) => value,
+        Err(response) => return *response,
+    };
+    let identity = match authenticate_with_token(
         &state.service,
         request.headers(),
         request.uri(),
         request.method(),
-        &state.product_id,
         state.mode,
+        token,
+        request_id.as_ref(),
     )
     .await
     {
         Ok(identity) => identity,
         Err(response) => return *response,
     };
-    let token = match session_cookie(request.headers(), &state.cookie_name, request_id.as_ref()) {
-        Ok(value) => value,
-        Err(response) => return *response,
-    };
     let now = match now_micros() {
         Ok(value) => value,
         Err(response) => return *response,
     };
-    match state.service.logout(&token, now, request_id.clone()).await {
-        Ok(()) => {
-            let Ok(cookie) = cookies::session_clear_cookie(&state.product_id, state.mode) else {
-                return error(
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    "platform.cookie_failed",
-                    false,
-                    request_id.as_ref(),
-                );
-            };
-            let mut response = StatusCode::NO_CONTENT.into_response();
-            match HeaderValue::from_str(&cookie) {
-                Ok(value) => {
-                    response.headers_mut().insert(header::SET_COOKIE, value);
-                    VerifiedAdministrator::attach(
-                        identity.username().to_owned(),
-                        no_store(response),
-                    )
-                }
-                Err(_) => error(
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    "platform.cookie_failed",
-                    false,
-                    request_id.as_ref(),
-                ),
-            }
-        }
+    match state.service.logout(token, now, request_id.clone()).await {
+        Ok(()) => VerifiedAdministrator::attach(
+            identity.username().to_owned(),
+            with_cookie(
+                StatusCode::NO_CONTENT.into_response(),
+                cookies::session_clear_cookie(&state.cookie_name, state.mode),
+            ),
+        ),
         Err(failure) => service_error(&failure, request_id.as_ref()),
     }
 }
 
 fn request_id(headers: &HeaderMap) -> Result<Option<RequestId>, Box<Response>> {
-    let values: Vec<_> = headers.get_all(&REQUEST_ID_HEADER).iter().collect();
-    match values.as_slice() {
-        [] => Ok(None),
-        [value] => {
-            let value = value.to_str().map_err(|_| {
+    let values = headers.get_all(&REQUEST_ID_HEADER);
+    let mut values = values.iter();
+    match (values.next(), values.next()) {
+        (None, None) => Ok(None),
+        (Some(value), None) => value
+            .to_str()
+            .ok()
+            .and_then(|value| RequestId::new(value).ok())
+            .map(Some)
+            .ok_or_else(|| {
                 Box::new(error(
                     StatusCode::BAD_REQUEST,
                     "request.invalid_id",
                     false,
                     None,
                 ))
-            })?;
-            RequestId::new(value.to_owned()).map(Some).map_err(|_| {
-                Box::new(error(
-                    StatusCode::BAD_REQUEST,
-                    "request.invalid_id",
-                    false,
-                    None,
-                ))
-            })
-        }
+            }),
         _ => Err(Box::new(error(
             StatusCode::BAD_REQUEST,
             "request.duplicate_id",
@@ -356,7 +326,7 @@ fn require_same_origin_with_uri(
     let mut hosts = header_values(headers, crate::admin_auth::HOST_HEADER);
     if hosts.is_empty() {
         if let Some(authority) = uri.authority() {
-            hosts.push(authority.as_str().as_bytes().to_vec());
+            hosts.push(authority.as_str().as_bytes());
         }
     } else if uri.authority().is_some() {
         return Err(Box::new(error(
@@ -383,11 +353,11 @@ fn require_same_origin_with_uri(
     })
 }
 
-fn header_values(headers: &HeaderMap, name: &'static str) -> Vec<Vec<u8>> {
+fn header_values<'a>(headers: &'a HeaderMap, name: &'static str) -> Vec<&'a [u8]> {
     headers
         .get_all(name)
         .iter()
-        .map(|value| value.as_bytes().to_vec())
+        .map(HeaderValue::as_bytes)
         .collect()
 }
 
@@ -404,12 +374,12 @@ fn validate_login_cookie(
             request_id,
         ))
     };
-    let values: Vec<_> = headers.get_all(header::COOKIE).iter().collect();
-    if values.is_empty() {
-        return Ok(());
-    }
-    let [value] = values.as_slice() else {
-        return Err(invalid());
+    let values = headers.get_all(header::COOKIE);
+    let mut values = values.iter();
+    let value = match (values.next(), values.next()) {
+        (None, None) => return Ok(()),
+        (Some(value), None) => value,
+        _ => return Err(invalid()),
     };
     let header = value.to_str().map_err(|_| invalid())?;
     let mut found = false;
@@ -425,39 +395,28 @@ fn validate_login_cookie(
     Ok(())
 }
 
-fn session_cookie(
-    headers: &HeaderMap,
+fn session_cookie<'a>(
+    headers: &'a HeaderMap,
     name: &str,
     request_id: Option<&RequestId>,
-) -> Result<String, Box<Response>> {
-    let values: Vec<_> = headers.get_all(header::COOKIE).iter().collect();
-    let [value] = values.as_slice() else {
-        return Err(Box::new(error(
-            StatusCode::UNAUTHORIZED,
-            "auth.session_required",
-            false,
-            request_id,
-        )));
-    };
-    let header = value.to_str().map_err(|_| {
+) -> Result<&'a str, Box<Response>> {
+    let values = headers.get_all(header::COOKIE);
+    let mut values = values.iter();
+    match (values.next(), values.next()) {
+        (Some(value), None) => value
+            .to_str()
+            .ok()
+            .and_then(|header| crate::admin_auth::parse_cookie_value(header, name)),
+        _ => None,
+    }
+    .ok_or_else(|| {
         Box::new(error(
             StatusCode::UNAUTHORIZED,
             "auth.session_required",
             false,
             request_id,
         ))
-    })?;
-    let token = crate::admin_auth::parse_cookie_value(header, name)
-        .filter(|value| crate::admin_auth::is_token_shape(value))
-        .ok_or_else(|| {
-            Box::new(error(
-                StatusCode::UNAUTHORIZED,
-                "auth.session_required",
-                false,
-                request_id,
-            ))
-        })?;
-    Ok(token.to_owned())
+    })
 }
 
 fn now_micros() -> Result<u64, Box<Response>> {
@@ -487,9 +446,9 @@ where
     StoreError: std::error::Error + Send + Sync + 'static,
 {
     match failure {
-        ServiceError::LoginAttemptsExceeded {
+        ServiceError::LoginAttemptsExceeded(crate::admin_core::LoginAttemptsExceeded {
             retry_after_seconds,
-        } => {
+        }) => {
             let mut response = error_with_details(
                 StatusCode::TOO_MANY_REQUESTS,
                 crate::admin_core::LOGIN_ATTEMPTS_ERROR_CODE,
@@ -571,20 +530,9 @@ where
     }
 }
 
-fn json_with_cookie<T: serde::Serialize>(status: StatusCode, value: &T, cookie: &str) -> Response {
-    let mut response = (status, axum::Json(value)).into_response();
-    match HeaderValue::from_str(cookie) {
-        Ok(value) => {
-            response.headers_mut().insert(header::SET_COOKIE, value);
-            no_store(response)
-        }
-        Err(_) => error(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "platform.cookie_failed",
-            false,
-            None,
-        ),
-    }
+fn with_cookie(mut response: Response, cookie: HeaderValue) -> Response {
+    response.headers_mut().insert(header::SET_COOKIE, cookie);
+    no_store(response)
 }
 
 fn error(

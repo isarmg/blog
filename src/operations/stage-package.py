@@ -138,9 +138,7 @@ def build(binary, metadata, output, *, kind='candidate'):
         name = path.relative_to(metadata).as_posix()
         package.relative('share/build/' + name)
         material[name] = package.read_regular(path)
-    required = ('blog-identity.json', 'blog-build-identity.json', 'blog-schema.json',
-                'blog-state-contract.json', 'blog-browser-assets.json', 'contracts/install.json', 'frontend.json')
-    if any(name not in material for name in required):
+    if not package.REQUIRED_BUILD_METADATA <= material.keys():
         raise ValueError('exact native/frontend installation metadata is incomplete')
     native = package.loads(material['blog-identity.json'])
     if any(native.get(key) != value for key, value in expected.items()):

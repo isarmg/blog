@@ -91,7 +91,7 @@ function characterBoundary(text: string, offset: number) {
 }
 
 export function insertVideoBlock(text: string, start: number, end: number, source: string) {
-  if (!videoMarkup(source)) return null;
+  if (!videoMarkup(source)) return 'invalid-url';
   let from = characterBoundary(text, start);
   let to = characterBoundary(text, end);
   const lineOffsets = [0];
@@ -119,7 +119,7 @@ export function insertVideoBlock(text: string, start: number, end: number, sourc
   const found = markdown.parse(result, {}).some(token =>
     token.type === 'fence' && token.level === 0 && token.info.trim() === 'video' && token.map?.[0] === line,
   );
-  return found ? { text: result, cursor: prefix.length + block.length } : null;
+  return found ? { text: result, cursor: prefix.length + block.length } : 'unfinished-markdown';
 }
 
 export type TextSelection = { text: string; start: number; end: number };

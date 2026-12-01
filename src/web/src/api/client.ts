@@ -24,7 +24,8 @@ export function publicErrorMessage(
   if (error instanceof DisplayError) return error.message;
   if (!isApiClientError(error)) return fallback;
   const { status } = error;
-  if (status >= 200 && status < 300) return invalidResponseMessage();
+  if ((status >= 200 && status < 300) || (status === 0 && error.code === "invalid_response_shape"))
+    return invalidResponseMessage();
   if (status === 400)
     return t("请检查输入内容后重试。", "Check the input and try again.");
   if (status === 401)

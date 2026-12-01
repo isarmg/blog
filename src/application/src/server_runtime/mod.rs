@@ -161,12 +161,14 @@ impl RuntimeHandle {
         self.shutdown.subscribe()
     }
     pub async fn health(&self) -> HealthSnapshot {
-        let mut health = self.state.read().await.health();
-        health.ready &= !*self.shutdown.borrow();
-        health
+        let state = self.state.read().await;
+        let shutting_down = *self.shutdown.borrow();
+        state.health(shutting_down)
     }
     pub async fn diagnostics(&self) -> Diagnostics {
-        self.state.read().await.diagnostics()
+        let state = self.state.read().await;
+        let shutting_down = *self.shutdown.borrow();
+        state.diagnostics(shutting_down)
     }
 }
 
@@ -175,33 +177,34 @@ struct RuntimeState {
     schema_identity: Option<crate::schema_identity::SchemaIdentity>,
     checks: BTreeMap<String, bool>,
     tasks: BTreeMap<String, TaskSnapshot>,
-    shutting_down: bool,
 }
 
 impl RuntimeState {
-    fn health(&self) -> HealthSnapshot {
-        let critical_failed = self.tasks.values().any(|t| {
+    fn live(&self) -> bool {
+        !self.tasks.values().any(|t| {
             t.criticality == TaskCriticality::Critical
                 && !matches!(t.state, TaskState::Running | TaskState::Stopped)
-        });
+        })
+    }
+
+    fn health(&self, shutting_down: bool) -> HealthSnapshot {
+        let live = self.live();
         let degraded = self.tasks.values().any(|t| {
             t.criticality == TaskCriticality::Degrading
                 && !matches!(t.state, TaskState::Running | TaskState::Stopped)
         });
         HealthSnapshot {
-            live: !critical_failed,
-            ready: !self.shutting_down
-                && !critical_failed
-                && self.checks.values().all(|ready| *ready),
+            live,
+            ready: !shutting_down && live && self.checks.values().all(|ready| *ready),
             degraded,
         }
     }
-    fn diagnostics(&self) -> Diagnostics {
+    fn diagnostics(&self, shutting_down: bool) -> Diagnostics {
         Diagnostics {
             request_id: None,
             schema_identity: self.schema_identity.clone(),
             product: self.product.clone(),
-            health: self.health(),
+            health: self.health(shutting_down),
             checks: self.checks.clone(),
             tasks: self.tasks.clone(),
         }
@@ -274,25 +277,23 @@ impl ServerRuntime {
                     .get_mut(&registration.name)
                     .expect("invariant: every supervised task has a registered state")
                     .state = task_state;
-                if !guard.health().live {
+                if !guard.live() {
                     task_handle.shutdown();
                 }
             });
         }
-        self.refresh_health().await;
-        let mut health_interval = tokio::time::interval(HEALTH_REFRESH_INTERVAL);
+        let mut health_interval = tokio::time::interval_at(
+            tokio::time::Instant::now() + HEALTH_REFRESH_INTERVAL,
+            HEALTH_REFRESH_INTERVAL,
+        );
         health_interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         loop {
-            if *runtime_shutdown.borrow() {
-                break;
-            }
             tokio::select! {
+                biased;
                 () = wait_for_shutdown(&mut runtime_shutdown) => break,
                 _ = health_interval.tick() => self.refresh_health().await,
             }
         }
-        self.handle.state.write().await.shutting_down = true;
-        self.handle.shutdown();
         // The process HTTP owner enforces the hard deadline. Dropping its
         // waiter must not abort tasks that still hold persistent obligations.
         joins.close();
@@ -403,7 +404,6 @@ impl ServerRuntimeBuilder {
                     schema_identity: self.schema_identity,
                     checks: check_states,
                     tasks: task_states,
-                    shutting_down: false,
                 })),
                 shutdown,
             },

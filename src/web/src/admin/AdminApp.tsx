@@ -1,6 +1,7 @@
 import "../styles/shared";
 import "../styles/admin.css";
 import { fetchJsonResponse } from "../api/client";
+import { isId } from "../api/contracts";
 import { lazy, Suspense, useEffect, useState, type ComponentType } from "react";
 import { createAdministratorApiClient } from "@xcss/web/admin-web";
 import { createXcssAdminApplication, AccountPage } from "@xcss/web/admin-shell";
@@ -52,7 +53,10 @@ const pages = new Map<string, ComponentType>([
 ]);
 
 function adminPage() {
-  return window.location.hash.slice(1) || "articles";
+  const page = window.location.hash.slice(1);
+  if (pages.has(page) || page === "new" ||
+      (page.startsWith("edit/") && isId(Number(page.slice(5))))) return page;
+  return "articles";
 }
 
 function AdminPages() {

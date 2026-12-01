@@ -13,6 +13,7 @@ const cases = [
   { name: 'love target added', page: '/love', endpoint: '/api/v1/love-comments', article: 0, payload: { ...submission, article_id: 1 } },
   { name: 'message target null', page: '/message', endpoint: '/api/v1/message-comments', article: 0, payload: { ...submission, article_id: null } },
   { name: 'unknown field', page: '/article/1', endpoint: '/api/v1/comments', article: 1, payload: { ...submission, article_id: 1, unexpected: true } },
+  { name: 'content over the server limit', page: '/message', endpoint: '/api/v1/message-comments', article: 0, payload: { ...submission, content: '🦉'.repeat(1025) } },
   { name: 'article target matches', page: '/article/1', endpoint: '/api/v1/comments', article: 1, payload: { ...submission, article_id: 1 }, valid: true },
   { name: 'message target matches', page: '/message', endpoint: '/api/v1/message-comments', article: 0, payload: submission, valid: true },
   { name: 'love target matches', page: '/love', endpoint: '/api/v1/love-comments', article: 0, payload: submission, valid: true },

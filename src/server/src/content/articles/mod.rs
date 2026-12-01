@@ -95,16 +95,15 @@ macro_rules! article_presentation_columns {
 const ARTICLE_PRESENTATION_COLUMNS: &str = article_presentation_columns!();
 
 macro_rules! article_detail_query {
-    ($visibility:literal) => {
+    ($prefix:literal, $suffix:literal) => {
         concat!(
-            "SELECT ",
+            $prefix,
             article_presentation_columns!(),
             ",user_id,article_content,video_url,
     (SELECT username FROM user WHERE user.id=article.user_id) AS username,
     comment_status,CASE WHEN password IS NULL THEN 0 ELSE 1 END AS password_required,
     tips,update_time",
-            " FROM article WHERE id=? AND deleted=0",
-            $visibility
+            $suffix
         )
     };
 }
@@ -118,14 +117,39 @@ where
     E: sqlx::Executor<'executor, Database = sqlx::Sqlite>,
 {
     let sql = match audience {
-        ArticleAudience::Administrator => article_detail_query!(""),
-        ArticleAudience::Public => article_detail_query!(" AND view_status=1 AND password IS NULL"),
+        ArticleAudience::Administrator => {
+            article_detail_query!("SELECT ", " FROM article WHERE id=? AND deleted=0")
+        }
+        ArticleAudience::Public => article_detail_query!(
+            "SELECT ",
+            " FROM article WHERE id=? AND deleted=0 AND view_status=1 AND password IS NULL"
+        ),
     };
     sqlx::query_as::<_, ArticleDetail>(sql)
         .bind(id)
         .fetch_optional(executor)
         .await?
         .ok_or_else(absent)
+}
+
+async fn record_article_view(
+    pool: &sqlx::SqlitePool,
+    id: i64,
+    verified_password_hash: Option<&str>,
+) -> Result<Option<ArticleDetail>, AppError> {
+    // Check access as part of the write, including after password verification waits.
+    let mut rows = sqlx::query_as(article_detail_query!(
+        "UPDATE article SET view_count=view_count+1
+         WHERE id=?1 AND deleted=0 AND password IS ?2 AND (?2 IS NOT NULL OR view_status=1)
+         RETURNING ",
+        ""
+    ))
+    .bind(id)
+    .bind(verified_password_hash)
+    // Consume the statement to completion so an implicit commit error reaches the caller.
+    .fetch_all(pool)
+    .await?;
+    Ok(rows.pop())
 }
 
 pub(super) async fn require_public_article(

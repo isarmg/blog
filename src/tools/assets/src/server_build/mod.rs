@@ -136,7 +136,6 @@ pub fn build(options: &crate::Options, request: BuildRequest<'_>) -> Result<Path
         dist: Some(options.dist.clone().unwrap_or(default_dist)),
         ..options.clone()
     };
-    let dist = crate::distribution(&selected)?;
     let stamp = source_stamp(root)?;
     let source = if mode != NativeMode::Development {
         if requested_revision.is_some_and(|value| value != stamp.source_revision) {
@@ -152,9 +151,11 @@ pub fn build(options: &crate::Options, request: BuildRequest<'_>) -> Result<Path
         }
         "unbound".into()
     };
-    if selection != BuildSelection::Rust {
-        crate::build_locked(&selected, &owner)?;
-    }
+    let dist = if selection == BuildSelection::Rust {
+        crate::distribution(&selected)?
+    } else {
+        crate::build_locked(&selected, &owner)?
+    };
     if selection == BuildSelection::Web {
         owner.release()?;
         return Ok(dist);

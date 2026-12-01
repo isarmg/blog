@@ -1,7 +1,7 @@
 //! Public article reads, password verification, and bounded password work.
-use super::{ArticleAudience, ArticleDetail, load_article};
+use super::{ArticleAudience, ArticleDetail, load_article, record_article_view};
 use crate::{ApiResult, AppError, AppState, absent, invalid};
-use axum::{Json, extract::State};
+use axum::{Json, extract::State, http::Method};
 use blog_application::{
     admin_auth::{Password, verify_password},
     error::HttpStatus,
@@ -14,12 +14,15 @@ use tokio::sync::Semaphore;
 pub(super) async fn public_article(
     State(state): State<AppState>,
     Path(id): Path<i64>,
+    method: Method,
 ) -> ApiResult<ArticleDetail> {
-    let article = load_article(&state.pool, id, ArticleAudience::Public).await?;
-    sqlx::query("UPDATE article SET view_count=view_count+1 WHERE id=?")
-        .bind(id)
-        .execute(&state.pool)
-        .await?;
+    let article = if method == Method::HEAD {
+        load_article(&state.pool, id, ArticleAudience::Public).await?
+    } else {
+        record_article_view(&state.pool, id, None)
+            .await?
+            .ok_or_else(absent)?
+    };
     Ok(Json(article))
 }
 
@@ -66,24 +69,12 @@ pub(super) async fn unlock_article(
     if !allowed {
         return Err(AppError::Public(HttpStatus::Forbidden, "访问密码错误"));
     }
-    // Recheck access after waiting/hashing, and read the body under the same
-    // writer boundary so a concurrent password change cannot expose new content.
-    let mut transaction = state.pool.begin_with("BEGIN IMMEDIATE").await?;
-    let changed = sqlx::query(
-        "UPDATE article SET view_count=view_count+1 WHERE id=? AND deleted=0 AND password=?",
-    )
-    .bind(id)
-    .bind(stored)
-    .execute(&mut *transaction)
-    .await?;
-    if changed.rows_affected() != 1 {
-        return Err(AppError::Public(
+    let article = record_article_view(&state.pool, id, Some(&stored))
+        .await?
+        .ok_or(AppError::Public(
             HttpStatus::Forbidden,
             "文章访问权限已变更，请重试",
-        ));
-    }
-    let article = load_article(&mut *transaction, id, ArticleAudience::Administrator).await?;
-    transaction.commit().await?;
+        ))?;
     Ok(Json(article))
 }
 

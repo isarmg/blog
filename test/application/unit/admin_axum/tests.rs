@@ -418,26 +418,25 @@ async fn successful_login_uses_admin_cookie_and_contract() {
 
 #[test]
 fn administrator_session_cookies_follow_the_origin_mode() {
-    use super::cookies::{session_clear_cookie, session_set_cookie};
+    use super::cookies::{session_clear_cookie, session_cookie_name, session_set_cookie};
 
     let token = "A".repeat(43);
+    let production = AdministratorOriginMode::ProductionHttps;
+    let development = AdministratorOriginMode::LoopbackDevelopmentHttp;
+    let production_name = session_cookie_name("example-product", production).unwrap();
+    let development_name = session_cookie_name("example-product", development).unwrap();
     assert_eq!(
-        session_set_cookie(
-            "example-product",
-            AdministratorOriginMode::ProductionHttps,
-            &token
-        )
-        .unwrap(),
+        session_set_cookie(&production_name, production, &token)
+            .to_str()
+            .unwrap(),
         format!(
             "__Host-admin-example-product-session={token}; Path=/; HttpOnly; Secure; SameSite=Strict"
         )
     );
     assert!(
-        !session_clear_cookie(
-            "example-product",
-            AdministratorOriginMode::LoopbackDevelopmentHttp
-        )
-        .unwrap()
-        .contains("Secure")
+        !session_clear_cookie(&development_name, development)
+            .to_str()
+            .unwrap()
+            .contains("Secure")
     );
 }

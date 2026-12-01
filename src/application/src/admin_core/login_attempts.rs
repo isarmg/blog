@@ -17,7 +17,7 @@ struct Window {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, thiserror::Error)]
-pub enum AuthenticationStateError<StoreError = std::convert::Infallible>
+pub enum AuthenticationStateError<StoreError>
 where
     StoreError: std::error::Error + Send + Sync + 'static,
 {
@@ -25,8 +25,12 @@ where
     Unavailable,
     #[error("failed to load authentication admission state")]
     Store(#[source] StoreError),
-    #[error("login attempt limit reached; retry after {retry_after_seconds} seconds")]
-    LoginAttemptsExceeded { retry_after_seconds: u64 },
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, thiserror::Error)]
+#[error("administrator login attempts exceeded; retry after {retry_after_seconds} seconds")]
+pub struct LoginAttemptsExceeded {
+    pub retry_after_seconds: u64,
 }
 
 impl AuthenticationState {
@@ -41,12 +45,12 @@ impl AuthenticationState {
     /// The shared login attempt window is full.
     /// # Panics
     /// A previous caller poisoned the admission lock.
-    pub fn admit_login_attempt(&self) -> Result<(), AuthenticationStateError> {
-        let now = Instant::now();
+    pub fn admit_login_attempt(&self) -> Result<(), LoginAttemptsExceeded> {
         let mut window = self
             .window
             .lock()
             .expect("authentication admission lock poisoned");
+        let now = Instant::now();
         let current = window.get_or_insert(Window {
             started_at: now,
             admitted: 0,
@@ -61,7 +65,7 @@ impl AuthenticationState {
         } else if current.admitted == LOGIN_ATTEMPTS_MAX {
             let retry_after_seconds =
                 remaining.as_secs() + u64::from(remaining.subsec_nanos() != 0);
-            return Err(AuthenticationStateError::LoginAttemptsExceeded {
+            return Err(LoginAttemptsExceeded {
                 retry_after_seconds,
             });
         }

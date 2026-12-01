@@ -4,7 +4,7 @@ mod login_attempts;
 mod management;
 mod records;
 mod store;
-pub use login_attempts::{AuthenticationState, AuthenticationStateError};
+pub use login_attempts::{AuthenticationState, AuthenticationStateError, LoginAttemptsExceeded};
 pub use management::{AdministratorManagementContext, AdministratorMutation, ManagementError};
 
 pub use records::{
@@ -190,21 +190,8 @@ where
             .map_err(|error| match error {
                 AuthenticationStateError::Unavailable => ServiceError::AuthenticationBusy,
                 AuthenticationStateError::Store(source) => ServiceError::Store(source),
-                AuthenticationStateError::LoginAttemptsExceeded {
-                    retry_after_seconds,
-                } => ServiceError::LoginAttemptsExceeded {
-                    retry_after_seconds,
-                },
             })?;
-        state.admit_login_attempt().map_err(|error| match error {
-            AuthenticationStateError::Unavailable => ServiceError::AuthenticationBusy,
-            AuthenticationStateError::Store(impossible) => match impossible {},
-            AuthenticationStateError::LoginAttemptsExceeded {
-                retry_after_seconds,
-            } => ServiceError::LoginAttemptsExceeded {
-                retry_after_seconds,
-            },
-        })?;
+        state.admit_login_attempt()?;
         let normalized =
             crate::admin_auth::normalize_administrator_username(username_candidate).ok();
         let administrator = match normalized.as_deref() {
@@ -278,18 +265,15 @@ where
         &self,
         session_token: &str,
         now_micros: u64,
-    ) -> Result<AuthenticatedSession, ServiceError<Store::StoreError>> {
+    ) -> Result<crate::contracts::AdministratorSession, ServiceError<Store::StoreError>> {
         let identity = self.authenticate_session(session_token, now_micros).await?;
         let csrf_token = crate::admin_auth::derive_csrf_token(session_token)?;
-        Ok(AuthenticatedSession {
-            administrator: crate::contracts::AdministratorSession::new(
-                identity.administrator_id.as_str(),
-                identity.username,
-                &csrf_token,
-            )
-            .map_err(ServiceError::Contract)?,
-            session_token: session_token.to_owned(),
-        })
+        crate::contracts::AdministratorSession::new(
+            identity.administrator_id.as_str(),
+            identity.username,
+            &csrf_token,
+        )
+        .map_err(ServiceError::Contract)
     }
 
     async fn active_session(
@@ -447,8 +431,8 @@ where
 {
     #[error("administrator credentials are invalid")]
     InvalidCredentials,
-    #[error("administrator login attempts exceeded; retry after {retry_after_seconds} seconds")]
-    LoginAttemptsExceeded { retry_after_seconds: u64 },
+    #[error(transparent)]
+    LoginAttemptsExceeded(#[from] LoginAttemptsExceeded),
     #[error("password verification capacity is temporarily exhausted")]
     AuthenticationBusy,
     #[error(transparent)]
@@ -479,8 +463,6 @@ pub enum Error {
     InvalidIdentifier,
     #[error("product ID is not canonical")]
     InvalidProductId,
-    #[error("session token is not one canonical xcss token")]
-    InvalidSessionToken,
     #[error("timestamp does not fit the persisted signed 64-bit representation")]
     InvalidTimestamp,
     #[error("administrator record violates current policy")]

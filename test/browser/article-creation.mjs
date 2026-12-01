@@ -18,7 +18,9 @@ export async function articleRecovery(page, base) {
     if (!['POST', 'PUT'].includes(request.method())) return route.fallback();
     const input = request.postDataJSON(), key = request.headers()['idempotency-key'];
     requests.push({ method: request.method(), path: new URL(request.url()).pathname, input, key });
-    if (request.method() === 'PUT') return route.fulfill({ json: response(input) });
+    if (request.method() === 'PUT') {
+      return route.fulfill({ json: requests.length === 3 ? { id: 77 } : response(input) });
+    }
     assert.ok(key);
     if (!receipts.has(key)) { receipts.set(key, input); return route.abort('failed'); }
     assert.deepEqual(input, receipts.get(key));
@@ -53,9 +55,14 @@ export async function articleRecovery(page, base) {
   assert.equal([...requests[0].input.article_title].length, 100);
   await content.fill('Newer body');
   await page.getByRole('button', { name: 'Save article', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('The operation result could not be confirmed.');
+  await expect(title).toHaveValue('Newer article title');
+  await expect(content).toHaveValue('Newer body');
+  await page.getByRole('button', { name: 'Save article', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Articles', exact: true })).toBeVisible();
   assert.equal(requests[2].method, 'PUT');
   assert.equal(requests[2].key, undefined);
   assert.equal(requests[2].path, '/api/v1/content/articles/77');
   assert.equal(requests[2].input.article_title, 'Newer article title');
+  assert.deepEqual(requests[3], requests[2]);
 }

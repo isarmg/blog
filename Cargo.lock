@@ -224,7 +224,7 @@ dependencies = [
 
 [[package]]
 name = "blog"
-version = "3.1.1"
+version = "3.1.2"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -310,7 +310,7 @@ dependencies = [
 
 [[package]]
 name = "blog-setup"
-version = "3.1.1"
+version = "3.1.2"
 dependencies = [
  "anyhow",
  "blog",

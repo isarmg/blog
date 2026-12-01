@@ -6,7 +6,7 @@ import {
 } from "../../api/admin-contracts";
 import { publicErrorMessage } from "../../api/client";
 import { t } from "@xcss/web/admin-ui/i18n";
-import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { useAdminApplication } from "@xcss/web/admin-shell";
 import {
   Button,
@@ -20,6 +20,7 @@ import {
   TextField,
 } from "@xcss/web/admin-ui";
 import { AdminPager, useAdminPage } from "../pagination";
+import { useRowMutation } from "../row-mutation";
 
 const emptyLink = {
   title: "",
@@ -30,15 +31,15 @@ const emptyLink = {
   link_type: "favorites",
   status: true,
 };
+const emptyEditor = { id: null as number | null, form: emptyLink };
+
 export function LinksPage() {
   const [saving, setSaving] = useState(false);
-  const savePending = useRef(false);
-  const approvalPending = useRef(new Set<number>());
   const editorHeading = useRef<HTMLHeadingElement>(null);
   const focusEditor = useRef(false);
   const { client, notify } = useAdminApplication();
-  const [form, setForm] = useState(emptyLink);
-  const [editing, setEditing] = useState<number | null>(null);
+  const mutate = useRowMutation(client);
+  const [{ id: editing, form }, setEditor] = useState(emptyEditor);
   const [failure, setFailure] = useState("");
   const [kind, setKind] = useState("");
   const [status, setStatus] = useState(-1);
@@ -52,6 +53,7 @@ export function LinksPage() {
     t("资源列表加载失败", "Unable to load resources"),
     { filters: filters.toString() },
   );
+  useEffect(() => setSaving(false), [client]);
   useLayoutEffect(() => {
     if (!focusEditor.current) return;
     focusEditor.current = false;
@@ -67,89 +69,91 @@ export function LinksPage() {
   }
   function edit(item: AdminLink) {
     focusEditor.current = true;
-    setEditing(item.id);
-    setForm({
-      title: item.title || "",
-      classify: item.classify || "",
-      cover: item.cover || "",
-      url: item.url || "",
-      introduction: item.introduction || "",
-      link_type: item.link_type || "favorites",
-      status: item.status === 1,
+    setEditor({
+      id: item.id,
+      form: {
+        title: item.title || "",
+        classify: item.classify || "",
+        cover: item.cover || "",
+        url: item.url || "",
+        introduction: item.introduction || "",
+        link_type: item.link_type || "favorites",
+        status: item.status === 1,
+      },
     });
   }
   function change<K extends keyof typeof emptyLink>(
     key: K,
     value: (typeof emptyLink)[K],
   ) {
-    setForm((current) => ({ ...current, [key]: value }));
+    setEditor((current) => ({ ...current, form: { ...current.form, [key]: value } }));
   }
-  async function save(event: FormEvent) {
+  function save(event: FormEvent) {
     event.preventDefault();
-    if (savePending.current) return;
-    savePending.current = true;
-    setSaving(true);
-    setFailure("");
-    try {
-      await client.request(
-        editing ? `/api/v1/content/links/${editing}` : "/api/v1/content/links",
-        isAdminLink,
-        {
-          method: editing ? "PUT" : "POST",
-          body: JSON.stringify({
-            ...form,
-            classify: form.classify || null,
-            cover: form.cover || null,
-            url: form.url || null,
-            introduction: form.introduction || null,
-          }),
-        },
-      );
-      setForm(emptyLink);
-      setEditing(null);
-      refresh();
-      notify(t("资源已保存", "Resource saved"));
-    } catch (reason) {
-      setFailure(
-        publicErrorMessage(
-          reason,
-          t("保存资源失败", "Unable to save resource"),
-        ),
-      );
-    } finally {
-      savePending.current = false;
-      setSaving(false);
-    }
+    if (saving) return;
+    return mutate(editing, async (signal) => {
+      setSaving(true);
+      setFailure("");
+      try {
+        await client.request(
+          editing ? `/api/v1/content/links/${editing}` : "/api/v1/content/links",
+          isAdminLink,
+          {
+            method: editing ? "PUT" : "POST",
+            signal,
+            body: JSON.stringify({
+              ...form,
+              classify: form.classify || null,
+              cover: form.cover || null,
+              url: form.url || null,
+              introduction: form.introduction || null,
+            }),
+          },
+        );
+        if (signal.aborted) return;
+        setEditor(emptyEditor);
+        refresh();
+        notify(t("资源已保存", "Resource saved"));
+      } catch (reason) {
+        if (!signal.aborted)
+          setFailure(publicErrorMessage(reason, t("保存资源失败", "Unable to save resource")));
+      } finally {
+        if (!signal.aborted) setSaving(false);
+      }
+    });
   }
-  async function remove(id: number) {
-    if (!window.confirm(t("确定删除这条资源？", "Delete this resource?")))
-      return;
-    try {
-      await client.request(`/api/v1/content/links/${id}`, isDeleted, {
-        method: "DELETE",
-      });
-      refresh();
-      notify(t("资源已删除", "Resource deleted"));
-    } catch {
-      setFailure(t("删除资源失败", "Unable to delete resource"));
-    }
+  function remove(id: number) {
+    return mutate(id, async (signal) => {
+      if (!window.confirm(t("确定删除这条资源？", "Delete this resource?"))) return;
+      try {
+        await client.request(`/api/v1/content/links/${id}`, isDeleted, { method: "DELETE", signal });
+        if (signal.aborted) return;
+        setEditor((current) => current.id === id ? emptyEditor : current);
+        refresh();
+        notify(t("资源已删除", "Resource deleted"));
+      } catch {
+        if (!signal.aborted) setFailure(t("删除资源失败", "Unable to delete resource"));
+      }
+    });
   }
-  async function approve(id: number) {
-    const pending = approvalPending.current;
-    if (pending.has(id)) return;
-    pending.add(id);
-    try {
-      await client.request(`/api/v1/content/links/${id}/status`, isAdminLink, {
-        method: "PUT",
-        body: JSON.stringify({ active: true }),
-      });
-      refresh();
-      notify(t("友链已审核通过", "Friend link approved"));
-    } catch (reason) {
-      setFailure(publicErrorMessage(reason, t("审核失败", "Review failed")));
-    } finally {
-      pending.delete(id);
-    }
+  function approve(id: number) {
+    return mutate(id, async (signal) => {
+      try {
+        const approved = await client.request(`/api/v1/content/links/${id}/status`, isAdminLink, {
+          method: "PUT",
+          signal,
+          body: JSON.stringify({ active: true }),
+        });
+        if (signal.aborted) return;
+        setEditor((current) => current.id === id
+          ? { ...current, form: { ...current.form, status: approved.status === 1 } }
+          : current);
+        refresh();
+        notify(t("友链已审核通过", "Friend link approved"));
+      } catch (reason) {
+        if (!signal.aborted) setFailure(publicErrorMessage(reason, t("审核失败", "Review failed")));
+      }
+    });
   }
   return (
     <section className="xcss-content-stack">
@@ -271,12 +275,7 @@ export function LinksPage() {
                   : t("新增资源", "Add resource")}
             </Button>
             {editing && (
-              <Button
-                onClick={() => {
-                  setEditing(null);
-                  setForm(emptyLink);
-                }}
-              >
+              <Button onClick={() => setEditor(emptyEditor)}>
                 {t("取消编辑", "Cancel editing")}
               </Button>
             )}

@@ -55,18 +55,13 @@ jobs:
           RUSTDOCFLAGS: -D warnings
         run: |
           cargo doc --locked --offline -p blog -p blog-setup -p blog-assets
-      - name: Verify and build server
+      - name: Verify server
         run: |
           cargo fmt --all -- --check
           cargo clippy --locked --offline --all-targets --all-features -- -D clippy::pedantic -D warnings
           cargo clippy --locked --offline -p blog-assets --all-targets -- -D warnings
           cargo test --locked --offline --workspace
           npm --prefix src/web run test:unit
-          export BLOG_SOURCE_REVISION="$(git rev-parse HEAD)"
-          test "$BLOG_SOURCE_REVISION" = "${GITHUB_SHA}"
-          cargo run --quiet --locked --offline -p blog-assets -- server --product-root . \
-            --config blog-assets.json --mode release \
-            --rust-only --source-revision "$BLOG_SOURCE_REVISION" --offline
 
       - name: Install browsers
         working-directory: src/web
@@ -76,19 +71,27 @@ jobs:
         working-directory: src/web
         run: npm run test:browser
 
-      - name: End-to-end smoke test
-        env:
-          BLOG_SMOKE_BINARY: ${{ github.workspace }}/target/x86_64-unknown-linux-gnu/release/blog
-          BLOG_SMOKE_MANAGED_CONFIG: 1
-        run: bash test/operations/smoke.sh
-
       - name: Audit locked Rust dependencies
         run: cargo audit --file Cargo.lock --deny yanked
 
       - name: Package Linux x86_64 distribution
         run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           mkdir -p dist
           bash src/operations/package-linux-x86_64.sh --output-dir "$GITHUB_WORKSPACE/dist"
+
+      - name: Smoke test the packaged server
+        env:
+          BLOG_SMOKE_MANAGED_CONFIG: 1
+        run: |
+          archives=(dist/blog-*-linux-x86_64.tar.gz)
+          [[ ${#archives[@]} == 1 && -f "${archives[0]}" ]]
+          archive_name=${archives[0]##*/}
+          server=${archive_name%.tar.gz}/bin/blog
+          smoke_package=$(mktemp -d "$RUNNER_TEMP/blog-release-smoke.XXXXXXXX")
+          trap 'rm -rf -- "$smoke_package"' EXIT
+          tar -xzf "${archives[0]}" -C "$smoke_package" "$server"
+          BLOG_SMOKE_BINARY="$smoke_package/$server" bash test/operations/smoke.sh
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

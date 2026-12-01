@@ -15,6 +15,7 @@ enum TextContext {
 }
 
 fn decoded_reference(value: &str) -> String {
+    const MAX_ENTITY_BYTES: usize = 17;
     let mut decoded = percent_encoding::percent_decode_str(value)
         .decode_utf8_lossy()
         .into_owned();
@@ -26,7 +27,11 @@ fn decoded_reference(value: &str) -> String {
         while let Some(start) = rest.find('&') {
             output.push_str(&rest[..start]);
             let candidate = &rest[start..];
-            let Some(end) = candidate.find(';').filter(|end| *end <= 16) else {
+            let Some(end) = candidate
+                .bytes()
+                .take(MAX_ENTITY_BYTES)
+                .position(|byte| byte == b';')
+            else {
                 output.push('&');
                 rest = &candidate[1..];
                 continue;

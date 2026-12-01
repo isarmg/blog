@@ -1,6 +1,6 @@
 import { formatUtcTime } from "../shared/utc-time";
 import { t } from "@xcss/web/admin-ui/i18n";
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { publicErrorMessage, request, writeRejectionStatus } from "../api/client";
 import {
   type Page,
@@ -10,14 +10,15 @@ import {
 } from "../api/contracts";
 import {
   clearSubmission,
+  commentCharacterLimit,
   loadSubmission,
-  normalizeCommentContent,
   saveSubmission,
   submissionKey,
   type CommentSubmission,
 } from "./comment-submission";
 import { safeImageUrl } from "../shared/MediaPreview";
 import { appendUnseenById } from "./append-unseen";
+import { exceedsCharacterLimit, normalizeText } from "./text-input";
 
 type CommentKind = "article" | "message" | "love";
 const commentPath = (kind: CommentKind) =>
@@ -201,6 +202,9 @@ function CommentThread({
   const [loadedComments, setLoadedComments] = useState<LoadedComments | null>(null);
   const [draft, setDraft] = useState(saved.submission?.content ?? ""),
     [replyTo, setReplyTo] = useState<PublicComment | null>(null);
+  const content = normalizeText(draft);
+  const tooLong = exceedsCharacterLimit(content, commentCharacterLimit);
+  const lengthMessageId = useId();
   const [failure, setFailure] = useState(""),
     [feedback, setFeedback] = useState("");
   const [loadFailure, setLoadFailure] = useState(""),
@@ -251,7 +255,7 @@ function CommentThread({
     if (
       submitting.current ||
       storageFailure ||
-      (!pendingRef.current && !normalizeCommentContent(draft))
+      (!pendingRef.current && (!content || tooLong))
     )
       return;
     submitting.current = true;
@@ -263,7 +267,7 @@ function CommentThread({
       const submission = pendingRef.current ?? {
         request_id: crypto.randomUUID(),
         ...(kind === "article" ? { article_id: articleId } : {}),
-        content: normalizeCommentContent(draft),
+        content,
         parent_comment_id: replyTo?.id ?? null,
       };
       // Persist before sending. An unknown result keeps this exact identity and
@@ -280,7 +284,7 @@ function CommentThread({
         path,
         (value): value is PublicComment =>
           isPublicComment(value) &&
-          value.comment_content === normalizeCommentContent(submission.content),
+          value.comment_content === normalizeText(submission.content),
         { method: "POST", body: JSON.stringify(submission) },
       );
       try {
@@ -433,17 +437,24 @@ function CommentThread({
           ref={editor}
           disabled={busy || !!pending || storageFailure}
           aria-label={t("写下你的想法", "Write your thoughts")}
+          aria-invalid={tooLong || undefined}
+          aria-describedby={tooLong ? lengthMessageId : undefined}
           required
-          maxLength={1024}
+          maxLength={2 * commentCharacterLimit}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           placeholder={t("写下你的想法", "Write your thoughts")}
         />
+        {tooLong && (
+          <p id={lengthMessageId} role="status">
+            {t("评论最多 {0} 字。", "Comments can be at most {0} characters.", [commentCharacterLimit])}
+          </p>
+        )}
         <button
           type="submit"
           disabled={
             storageFailure ||
-            (!pending && !normalizeCommentContent(draft))
+            (!pending && (!content || tooLong))
           }
           aria-disabled={busy || undefined}
           tabIndex={busy ? -1 : undefined}

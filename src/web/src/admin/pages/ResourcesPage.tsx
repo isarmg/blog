@@ -16,7 +16,7 @@ import {
   Table,
 } from "@xcss/web/admin-ui";
 import { FilePicker } from "../media/FilePicker";
-import { imageTypes, requestMediaUpload } from "../media/upload-media";
+import { imageTypes, uploadMedia } from "../media/upload-media";
 import { AdminPager, useAdminPage } from "../pagination";
 
 type ResourceOperation = { kind: "upload" } | { kind: "delete"; id: number };
@@ -26,7 +26,6 @@ export function ResourcesPage() {
   const pending = useRef<AbortController | null>(null);
   const uploading = operation?.kind === "upload";
   const deleting = operation?.kind === "delete" ? operation.id : null;
-  const fileInput = useRef<HTMLInputElement | null>(null);
   const { client, notify } = useAdminApplication();
   const [failure, setFailure] = useState<{
     action: "upload" | "delete";
@@ -70,20 +69,12 @@ export function ResourcesPage() {
   async function upload(event: FormEvent) {
     event.preventDefault();
     if (!file || pending.current) return;
-    if (file.size > 10 * 1024 * 1024) {
-      setFailure({
-        action: "upload",
-        message: t("图片不能超过 10 MB", "Images must not exceed 10 MB"),
-      });
-      return;
-    }
     const controller = startOperation({ kind: "upload" });
     try {
-      const result = await requestMediaUpload(client, "image", file, controller.signal);
+      const result = await uploadMedia(client, "image", file, controller.signal);
       if (controller.signal.aborted) return;
       setUploaded(result.path);
       setFile(null);
-      if (fileInput.current) fileInput.current.value = "";
       reload();
       notify(t("图片已上传", "Image uploaded"));
     } catch (reason) {
@@ -155,7 +146,9 @@ export function ResourcesPage() {
         </div>
       </PageHeader>
       {failure?.action === "delete" && (
-        <ErrorState onRetry={reload}>{failure.message}</ErrorState>
+        <ErrorState onRetry={() => { setFailure(null); reload(); }}>
+          {failure.message}
+        </ErrorState>
       )}
       {loadFailure && <ErrorState onRetry={reload}>{loadFailure}</ErrorState>}
       <fieldset
@@ -168,10 +161,9 @@ export function ResourcesPage() {
               "上传图片（PNG、JPEG、GIF、WebP）",
               "Upload image (PNG, JPEG, GIF, WebP)",
             )}
-            inputRef={fileInput}
             filename={file?.name}
             accept={imageTypes}
-            onChange={(event) => setFile(event.target.files?.[0] || null)}
+            onSelect={setFile}
           />
           <Button type="submit" disabled={!file || uploading}>
             {uploading ? t("上传中…", "Uploading…") : t("上传", "Upload")}

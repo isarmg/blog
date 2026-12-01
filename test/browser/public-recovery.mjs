@@ -183,6 +183,16 @@ async function articleRecovery(browser) {
   } finally { await page.close(); }
 }
 
+async function invalidArticleRoute(browser) {
+  const page = await browser.newPage({ locale: 'en' });
+  try {
+    await mockApi(page, { authenticated: false });
+    await page.goto(`${base}/article/not-an-id?lang=en`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Back to home', exact: true })).toHaveAttribute('href', '/?lang=en');
+  } finally { await page.close(); }
+}
+
 async function articleNewsRetry(browser) {
   const page = await browser.newPage({ locale: 'en', viewport: { width: 1280, height: 900 } });
   let articleReads = 0, updateReads = 0;
@@ -613,13 +623,17 @@ async function guestbookMessageRecovery(browser) {
   const page = await browser.newPage({ locale: 'en', viewport: { width: 320, height: 480 }, reducedMotion: 'reduce' });
   const { promise: rejectedSubmission, resolve: rejectSubmission } = Promise.withResolvers();
   const { promise: pendingWall, resolve: releaseWall } = Promise.withResolvers();
-  const draft = 'A note for the guestbook';
+  const draft = '🦉'.repeat(60);
   const earlier = 'An earlier guestbook note';
   const post = (id, message) => ({ id, user_id: null, username: null, avatar: null, message, image_path: null, create_time: null });
   const submissions = [];
+  let wallReads = 0;
   await mockApi(page, { authenticated: false });
   await page.route('**/api/v1/tree-hole', async route => {
-    await pendingWall;
+    if (++wallReads === 1) {
+      await pendingWall;
+      return unavailable(route);
+    }
     return route.fulfill({ json: [post(1, 'Stale copy of the new post'), post(2, earlier)] });
   });
   await page.route('**/api/v1/tree-hole/guest', async route => {
@@ -637,7 +651,11 @@ async function guestbookMessageRecovery(browser) {
     const editor = form.getByRole('textbox', { name: 'Send a message', exact: true });
     const send = form.getByRole('button', { name: 'Send', exact: true });
     await expect(send).toBeDisabled();
+    await editor.fill('a'.repeat(61));
+    await expect(editor).toHaveAccessibleDescription('Messages can be at most 60 characters.');
+    await expect(send).toBeDisabled();
     await editor.fill(draft);
+    await expect(editor).toHaveValue(draft);
     await page.keyboard.press('Tab');
     await expect(send).toBeFocused();
     await page.keyboard.press('Enter');
@@ -648,7 +666,7 @@ async function guestbookMessageRecovery(browser) {
     await page.keyboard.press('Enter');
     await page.keyboard.press('Space');
     rejectSubmission();
-    const alert = form.getByRole('alert');
+    const alert = form.getByRole('alert').filter({ hasText: 'Too many requests' });
     await expect(alert).toHaveText('Too many requests. Please try again later.');
     await expect(alert).toBeInViewport({ ratio: 1 });
     await expect(editor).toHaveValue(draft);
@@ -656,6 +674,10 @@ async function guestbookMessageRecovery(browser) {
     await expect(send).toBeFocused();
     await expect(send).toBeInViewport({ ratio: 1 });
     assert.deepEqual(submissions, [draft]);
+    releaseWall();
+    const wallAlert = form.getByRole('alert').filter({ hasText: 'Unable to load messages' });
+    await expect(wallAlert).toBeVisible();
+    await expect(alert).toBeVisible();
 
     await page.keyboard.press('Enter');
     await expect(page.locator('.message-barrage-item')).toHaveText(draft);
@@ -663,14 +685,47 @@ async function guestbookMessageRecovery(browser) {
     await expect(editor).toBeFocused();
     await expect(send).toBeDisabled();
     await expect(alert).toHaveCount(0);
+    await expect(wallAlert).toBeVisible();
     assert.deepEqual(submissions, [draft, draft]);
-    releaseWall();
+    await wallAlert.getByRole('button', { name: 'Try again', exact: true }).click();
     await expect(page.locator('.message-barrage-item')).toHaveText([draft, earlier]);
+    await expect(wallAlert).toHaveCount(0);
+    assert.equal(wallReads, 2);
   } finally {
     rejectSubmission();
     releaseWall();
     await page.close();
   }
+}
+
+async function commentCharacterLimit(browser) {
+  const page = await browser.newPage({ locale: 'en' });
+  const submissions = [];
+  await mockApi(page, { authenticated: false });
+  await page.route('**/api/v1/message-comments', route => {
+    const { content } = route.request().postDataJSON();
+    submissions.push(content);
+    return route.fulfill({ json: {
+      id: 1, user_id: null, username: null, avatar: null, comment_content: content,
+      create_time: null, parent_username: null, reply_count: 0,
+    } });
+  });
+  try {
+    await page.goto(`${base}/message?lang=en`);
+    const editor = page.getByRole('textbox', { name: 'Write your thoughts', exact: true });
+    const submit = page.getByRole('button', { name: 'Post anonymous comment', exact: true });
+    await editor.fill('a'.repeat(1025));
+    await expect(editor).toHaveAccessibleDescription('Comments can be at most 1024 characters.');
+    await expect(submit).toBeDisabled();
+
+    const withinLimit = '🦉'.repeat(1024);
+    await editor.fill(withinLimit);
+    await expect(editor).toHaveValue(withinLimit);
+    await expect(submit).toBeEnabled();
+    await submit.click();
+    await expect(page.getByText('Your comment has been posted.', { exact: true })).toBeVisible();
+    assert.deepEqual(submissions, [withinLimit]);
+  } finally { await page.close(); }
 }
 
 async function guestbookReducedMotion(browser) {
@@ -1982,26 +2037,30 @@ async function searchBackRestoresOpenedResult(browser) {
 
 async function articleListReturn(browser) {
   const page = await browser.newPage({ locale: 'en', viewport: { width: 1280, height: 900 } });
-  const articles = Array.from({ length: 13 }, (_, index) => ({
+  const articles = Array.from({ length: 21 }, (_, index) => ({
     ...summary, id: index + 1, article_title: 'Coast story ' + (index + 1), sort_id: 1, label_id: 7,
   }));
   const last = articles.at(-1);
   const articleUrl = base + '/article/' + last.id + '?lang=en';
-  const card = page.getByRole('link', { name: last.article_title, exact: true });
+  const card = page.getByRole('link').filter({ has: page.getByText(last.article_title, { exact: true }) });
   const back = page.locator('.reading-article').getByRole('link', { name: '← Back to articles', exact: true });
   try {
     await mockApi(page, { authenticated: false });
     await page.route('**/api/v1/categories', route => route.fulfill({ json: [
-      { id: 1, sort_name: 'Coast', sort_description: null, priority: 0, article_count: 13 },
+      { id: 1, sort_name: 'Coast', sort_description: null, priority: 0, article_count: articles.length },
     ] }));
     await page.route('**/api/v1/labels?sort_id=1', route => route.fulfill({ json: [
-      { id: 7, sort_id: 1, label_name: 'Weekend', label_description: null, article_count: 13 },
+      { id: 7, sort_id: 1, label_name: 'Weekend', label_description: null, article_count: articles.length },
     ] }));
     await page.route('**/api/v1/articles?*', route => route.fulfill({ json: pageOf(articles, new URL(route.request().url())) }));
     await page.route('**/api/v1/articles/' + last.id, route => route.fulfill({ json: {
       ...article, ...last,
     } }));
-    for (const path of ['/search?lang=en&q=Coast+story&page=2', '/sort?lang=en&sort_id=1&label_id=7&page=2']) {
+    for (const path of [
+      '/search?lang=en&q=Coast+story&page=2',
+      '/sort?lang=en&sort_id=1&label_id=7&page=2',
+      '/menory?lang=en&page=2',
+    ]) {
       await page.goto(base + path);
       await card.click();
       await expect(page).toHaveURL(articleUrl);
@@ -2577,12 +2636,14 @@ try {
     try {
       await homeCoverLayout(browser);
       await articleRecovery(browser);
+      await invalidArticleRoute(browser);
       await articleNewsRetry(browser);
       await readingDetailsLayout(browser);
       await readingLayout(browser);
       await readingProgressAfterLateImage(browser);
       await commentReplyRecovery(browser);
       await guestbookMessageRecovery(browser);
+      await commentCharacterLimit(browser);
       await guestbookReducedMotion(browser);
       await photoRecovery(browser);
       await initialPhotoCollection(browser);

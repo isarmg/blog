@@ -1,5 +1,5 @@
 use super::*;
-use crate::admin_core::LOGIN_ATTEMPTS_MAX;
+use crate::admin_core::{LOGIN_ATTEMPTS_MAX, LoginAttemptsExceeded};
 use std::fs::OpenOptions;
 
 #[tokio::test]
@@ -77,7 +77,7 @@ async fn registry_is_bounded_and_preserves_dropped_unexpired_scopes() {
         .unwrap();
     assert!(matches!(
         state.admit_login_attempt(),
-        Err(AuthenticationStateError::LoginAttemptsExceeded { .. })
+        Err(LoginAttemptsExceeded { .. })
     ));
     drop(state);
     drop(owner);
@@ -123,7 +123,7 @@ async fn fresh_stores_and_pools_share_one_physical_database()
     }
     assert!(matches!(
         second_state.admit_login_attempt(),
-        Err(AuthenticationStateError::LoginAttemptsExceeded { .. })
+        Err(LoginAttemptsExceeded { .. })
     ));
     first.close().await;
     second.close().await;
@@ -135,7 +135,7 @@ async fn fresh_stores_and_pools_share_one_physical_database()
     assert!(Arc::ptr_eq(&first_state, &recreated_state));
     assert!(matches!(
         recreated_state.admit_login_attempt(),
-        Err(AuthenticationStateError::LoginAttemptsExceeded { .. })
+        Err(LoginAttemptsExceeded { .. })
     ));
     recreated.close().await;
     Ok(())
@@ -185,7 +185,7 @@ async fn unlinked_database_scope_stays_pinned_and_new_database_is_independent()
     new.admit_login_attempt()?;
     assert!(matches!(
         old.admit_login_attempt(),
-        Err(AuthenticationStateError::LoginAttemptsExceeded { .. })
+        Err(LoginAttemptsExceeded { .. })
     ));
     second.close().await;
     Ok(())

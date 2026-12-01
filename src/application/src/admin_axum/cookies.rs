@@ -1,5 +1,6 @@
 //! Serialize the administrator session cookie at the HTTP boundary.
 use crate::{admin_auth::AdministratorOriginMode, admin_core::Error};
+use http::HeaderValue;
 
 pub(super) fn session_cookie_name(
     product_id: &str,
@@ -14,35 +15,31 @@ pub(super) fn session_cookie_name(
 }
 
 pub(super) fn session_set_cookie(
-    product_id: &str,
+    name: &str,
     mode: AdministratorOriginMode,
     token: &str,
-) -> Result<String, Error> {
-    if !crate::admin_auth::is_token_shape(token) {
-        return Err(Error::InvalidSessionToken);
-    }
-    let name = session_cookie_name(product_id, mode)?;
-    let secure = match mode {
-        AdministratorOriginMode::ProductionHttps => "; Secure",
-        AdministratorOriginMode::LoopbackDevelopmentHttp => "",
-    };
-    Ok(format!(
-        "{name}={token}; Path=/; HttpOnly{secure}; SameSite=Strict"
-    ))
+) -> HeaderValue {
+    session_cookie(name, mode, token, "")
 }
 
-pub(super) fn session_clear_cookie(
-    product_id: &str,
+pub(super) fn session_clear_cookie(name: &str, mode: AdministratorOriginMode) -> HeaderValue {
+    session_cookie(name, mode, "", "; Max-Age=0")
+}
+
+fn session_cookie(
+    name: &str,
     mode: AdministratorOriginMode,
-) -> Result<String, Error> {
-    let name = session_cookie_name(product_id, mode)?;
+    token: &str,
+    expiration: &str,
+) -> HeaderValue {
     let secure = match mode {
         AdministratorOriginMode::ProductionHttps => "; Secure",
         AdministratorOriginMode::LoopbackDevelopmentHttp => "",
     };
-    Ok(format!(
-        "{name}=; Path=/; HttpOnly{secure}; SameSite=Strict; Max-Age=0"
+    HeaderValue::from_str(&format!(
+        "{name}={token}; Path=/; HttpOnly{secure}; SameSite=Strict{expiration}"
     ))
+    .expect("invariant: the validated cookie name and generated session token are ASCII")
 }
 
 fn require_product_id(value: &str) -> Result<(), Error> {

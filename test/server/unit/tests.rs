@@ -484,6 +484,8 @@ async fn public_visibility_and_password_are_enforced() {
 
 #[tokio::test]
 async fn article_unlock_rechecks_password_after_waiting_for_verification() {
+    use std::{future::poll_fn, task::Poll, time::Duration};
+
     let slots = Arc::new(tokio::sync::Semaphore::new(0));
     let (_dir, app, pool) = setup_with_password_slots(8, slots.clone()).await;
     let old_hash = blog_application::admin_auth::hash_password("ProtectedPassphrase123").unwrap();
@@ -499,18 +501,19 @@ async fn article_unlock_rechecks_password_after_waiting_for_verification() {
             .unwrap(),
     );
     tokio::pin!(request);
-    assert!(
-        tokio::time::timeout(std::time::Duration::from_millis(100), &mut request)
-            .await
-            .is_err()
-    );
-    // A queued verifier reserves this permit. The request is not spawned, so it
-    // cannot resume until explicitly polled again below, after the admin write.
-    slots.add_permits(1);
-    assert!(
-        slots.try_acquire().is_err(),
-        "request must already be queued for verification"
-    );
+    let queued = poll_fn(|context| {
+        assert!(request.as_mut().poll(context).is_pending());
+        slots.add_permits(1);
+        if let Ok(permit) = slots.try_acquire() {
+            permit.forget();
+            return Poll::Pending;
+        }
+        // The queued request reserved the permit. Leave it unpolled until the admin write.
+        Poll::Ready(())
+    });
+    tokio::time::timeout(Duration::from_secs(5), queued)
+        .await
+        .expect("article unlock did not reach the verifier");
     sqlx::query("UPDATE article SET password=?,article_content='new restricted body' WHERE id=2")
         .bind(new_hash)
         .execute(&pool)
@@ -1179,6 +1182,7 @@ async fn article_password_checks_ignore_forwarding_headers_and_failure_history()
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(body_json(response).await["view_count"], 1);
 }
 
 #[tokio::test]

@@ -26,6 +26,17 @@ spec.loader.exec_module(stager)
 
 
 class Staging(unittest.TestCase):
+    def test_release_rejects_multiple_output_directories_before_building(self):
+        script = ROOT / 'src/operations/package-linux-x86_64.sh'
+        with tempfile.TemporaryDirectory() as temporary:
+            for arguments in (('--output-dir', temporary, '--output-dir', temporary),
+                              (temporary, '--output-dir', temporary)):
+                with self.subTest(arguments=arguments):
+                    result = subprocess.run(['bash', script, *arguments], capture_output=True,
+                                            text=True, check=False, timeout=10)
+                    self.assertEqual(result.returncode, 2, result.stderr)
+                    self.assertEqual(list(Path(temporary).iterdir()), [])
+
     def test_release_installs_locked_web_dependencies_before_building_the_snapshot(self):
         script = (ROOT / 'src/operations/package-linux-x86_64.sh').read_text()
         start = script.index('mkdir -m 0700 "$work/metadata"')

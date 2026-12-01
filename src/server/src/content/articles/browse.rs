@@ -18,7 +18,7 @@ pub(super) struct ArticleSummary {
 
 const ARTICLE_SUMMARY_COLUMNS: &str = r"CASE WHEN password IS NULL THEN substr(article_content,1,400) ELSE NULL END AS excerpt,
     CASE WHEN ?2<>'' AND password IS NULL AND article_title NOT LIKE ?3 ESCAPE '\'
-        THEN substr(article_content,max(1,instr(lower(article_content),lower(?2))-48),160)
+        THEN substr(article_content,max(1,instr(lower(article_content),lower(?2))-48),max(160,length(?2)+96))
         ELSE NULL END AS search_snippet";
 
 #[derive(Deserialize)]
@@ -150,7 +150,7 @@ fn article_page_sql(
                 } else {
                     (
                         "article",
-                        " AND (length(?2)<3 OR id IN (SELECT rowid FROM article_search WHERE article_search MATCH ?5))",
+                        " AND id IN (SELECT rowid FROM article_search WHERE article_search MATCH ?5)",
                     )
                 };
                 (

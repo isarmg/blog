@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
@@ -113,5 +113,39 @@ test('release executes both browser suites', () => {
   for (const group of ['admin', 'public']) {
     const suite = webScripts[`test:browser:${group}`];
     assert.ok(suite.match(/node \.\.\/\.\.\/test\/browser\//));
+  }
+});
+
+test('release smoke runs the executable from its upload archive', () => {
+  const packageIndex = releaseWorkflow.indexOf('bash src/operations/package-linux-x86_64.sh');
+  const smokeIndex = releaseWorkflow.indexOf('      - name: Smoke test the packaged server');
+  const uploadIndex = releaseWorkflow.indexOf('      - name: Upload workflow artifact');
+  assert.ok(packageIndex !== -1 && packageIndex < smokeIndex && smokeIndex < uploadIndex);
+  assert.doesNotMatch(releaseWorkflow, /--mode release/);
+  const smoke = releaseWorkflow.slice(smokeIndex, uploadIndex);
+  assert.match(smoke, /BLOG_SMOKE_MANAGED_CONFIG: 1/);
+  const run = smoke.match(/        run: \|\n((?:          .*\n)+)/)?.[1];
+  assert.ok(run, 'missing release smoke shell');
+
+  const directory = mkdtempSync(join(tmpdir(), 'blog-release-smoke-test-'));
+  try {
+    const packageName = 'blog-1.2.3-linux-x86_64';
+    mkdirSync(join(directory, 'dist'));
+    mkdirSync(join(directory, packageName, 'bin'), {recursive: true});
+    writeFileSync(join(directory, packageName, 'bin/blog'), '#!/bin/sh\nprintf "archive server\\n"\n', {mode: 0o755});
+    const tar = spawnSync('tar', ['-czf', `dist/${packageName}.tar.gz`, packageName], {cwd: directory, encoding: 'utf8'});
+    assert.ifError(tar.error);
+    assert.equal(tar.status, 0, tar.stderr);
+    rmSync(join(directory, packageName), {recursive: true});
+    mkdirSync(join(directory, 'test/operations'), {recursive: true});
+    writeFileSync(join(directory, 'test/operations/smoke.sh'), 'exec "$BLOG_SMOKE_BINARY"\n');
+    const result = spawnSync('bash', ['-ec', run], {
+      cwd: directory, encoding: 'utf8', env: {...process.env, RUNNER_TEMP: directory},
+    });
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout.trim(), 'archive server');
+  } finally {
+    rmSync(directory, {recursive: true, force: true});
   }
 });
