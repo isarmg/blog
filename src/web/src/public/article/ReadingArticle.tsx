@@ -3,7 +3,7 @@ import { safeMediaUrl } from "../../shared/site-media";
 import { formatUtcTime } from "../../shared/utc-time";
 import type { Article } from "../../api/contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
-import { useLayoutEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
 import { languageHref } from "../../shared/language";
 import { PublicComments } from "../PublicComments";
 import { ArticleNews } from "./ArticleNews";
@@ -19,7 +19,8 @@ export function ReadingArticle({ article, focusAfterUnlock = false }: { article:
   const readingRef = useRef<HTMLElement | null>(null);
   const [copyrightOpen, setCopyrightOpen] = useState(false);
   const [lightbox, setLightbox] = useState<ImagePreview | null>(null);
-  const [copyStatus, setCopyStatus] = useState("");
+  const clearCopyStatus = useRef<(() => void) | null>(null);
+  useEffect(() => () => clearCopyStatus.current?.(), []);
   useLayoutEffect(() => {
     if (focusAfterUnlock) {
       readingRef.current?.focus({ preventScroll: Boolean(window.location.hash) });
@@ -45,6 +46,11 @@ export function ReadingArticle({ article, focusAfterUnlock = false }: { article:
     holder.content.querySelectorAll("pre").forEach((pre) => {
       const panel = document.createElement("div");
       panel.className = "article-code-panel";
+      const actions = document.createElement("div");
+      actions.className = "article-code-actions";
+      const status = document.createElement("span");
+      status.className = "article-copy-status";
+      status.setAttribute("role", "status");
       const button = document.createElement("button");
       button.type = "button";
       button.className = "article-copy-code";
@@ -53,7 +59,8 @@ export function ReadingArticle({ article, focusAfterUnlock = false }: { article:
       pre.setAttribute("role", "region");
       pre.setAttribute("aria-label", t("代码块", "Code block"));
       pre.before(panel);
-      panel.append(button, pre);
+      actions.append(status, button);
+      panel.append(actions, pre);
     });
     holder.content.querySelectorAll("table").forEach((table) => {
       const scroll = document.createElement("div");
@@ -84,20 +91,22 @@ export function ReadingArticle({ article, focusAfterUnlock = false }: { article:
     if (!(target instanceof Element)) return;
     const button = target.closest(".article-copy-code");
     if (button) {
-      const code =
-        button.parentElement?.querySelector("code")?.textContent || "";
+      const panel = button.closest(".article-code-panel");
+      const status = panel?.querySelector(".article-copy-status");
+      if (!status) return;
+      const code = panel?.querySelector("code")?.textContent || "";
+      let message = t("代码已复制", "Code copied");
       try {
         await navigator.clipboard.writeText(code);
-        setCopyStatus(t("代码已复制", "Code copied"));
-        window.setTimeout(() => setCopyStatus(""), 2000);
       } catch {
-        setCopyStatus(
-          t(
-            "复制失败，请手动选中代码",
-            "Copy failed. Select the code manually.",
-          ),
-        );
+        message = t("复制失败，请手动选中代码", "Copy failed. Select the code manually.");
       }
+      if (!status.isConnected) return;
+      clearCopyStatus.current?.();
+      status.textContent = message;
+      const clear = () => { status.textContent = ""; };
+      const timer = window.setTimeout(clear, 3000);
+      clearCopyStatus.current = () => { window.clearTimeout(timer); clear(); };
       return;
     }
     if (target instanceof HTMLImageElement && target.getAttribute("role") === "button") {
@@ -134,11 +143,6 @@ export function ReadingArticle({ article, focusAfterUnlock = false }: { article:
             }}
             dangerouslySetInnerHTML={{ __html: rendered.html }}
           />
-          {copyStatus && (
-            <span className="article-copy-status" role="status">
-              {copyStatus}
-            </span>
-          )}
           <div className="article-end-info">
             <p>
               {t("文章最后更新于 ", "Last updated ")}

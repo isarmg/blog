@@ -241,11 +241,15 @@ async function readingLayout(browser) {
   const code = '  const report = "This report combines field notes with instrument readings from the independent weather observatory";\n';
   const sections = Array.from({ length: 6 }, (_, index) =>
     `## Section ${index + 1}\n\n${'A paragraph for the reading view. '.repeat(45)}\n\n`).join('') +
-    'Use `build-config` when writing posts.\n\n[Station index](https://example.test/)\n\n' + table + '\n\n```js\n' + code + '```';
+    'Use `build-config` when writing posts.\n\n[Station index](https://example.test/)\n\n' + table + '\n\n```js\n' + code + '```' +
+    ('\n\n' + 'The article continues below the code block. '.repeat(65)).repeat(4);
   let content = sections;
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
-      writeText: async text => { window.copiedArticleCode = text; },
+      writeText: async text => {
+        if (window.denyArticleClipboard) throw new Error('Clipboard unavailable');
+        window.copiedArticleCode = text;
+      },
     } });
   });
   await mockApi(page, { authenticated: false });
@@ -302,8 +306,16 @@ async function readingLayout(browser) {
         await page.keyboard.press('Shift+Tab');
         await expect(copy).toBeFocused();
         await page.keyboard.press('Enter');
-        await expect(reading.getByText('Code copied', { exact: true })).toBeVisible();
+        const copied = codePanel.getByRole('status');
+        await expect(copied).toHaveText('Code copied');
+        await expect(copied).toBeInViewport({ ratio: 1 });
+        await expect(copy).toBeFocused();
         assert.equal(await page.evaluate(() => window.copiedArticleCode), code);
+        await page.evaluate(() => { window.denyArticleClipboard = true; });
+        await page.keyboard.press('Enter');
+        await expect(copied).toHaveText('Copy failed. Select the code manually.');
+        await expect(copied).toBeInViewport({ ratio: 1 });
+        await expect(copy).toBeFocused();
         await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
       }
       const desktop = width > 900;

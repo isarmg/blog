@@ -276,10 +276,13 @@
   margin: 0; padding: 8px 18px 17px; overflow: auto; background: transparent; line-height: 1.65;
   --xcss-server-corner-extent: 0px;
 }
-.original-public .article-copy-code{display:block;inline-size:fit-content;margin:0 16px 8px auto;padding:4px 10px;border:1px solid #ffffff40;background:#ffffff12;color:#fff;cursor:pointer;font-size:.76rem}
+.original-public .article-code-actions {
+  display: flex; align-items: flex-start; gap: 8px; margin: 0 16px 8px;
+}
+.original-public .article-copy-code{flex:none;margin-inline-start:auto;padding:4px 10px;border:1px solid #ffffff40;background:#ffffff12;color:#fff;cursor:pointer;font-size:.76rem}
 .original-public .article-copy-code:hover{background:#ffffff30}
 .original-public .article-markdown img[role=button]{max-width:100%;height:auto;cursor:zoom-in}
-.original-public .article-copy-status{display:block;margin:8px 0;color:#397b70}
+.original-public .article-copy-status { min-width: 0; padding-block: 4px; font-size: .8rem; overflow-wrap: anywhere; }
 .original-public .love-page{min-height:80vh}
 .original-public .love-pair{justify-content:center;font-size:1.45rem}
 .original-public .love-pair span{display:grid;justify-items:center;gap:12px}
