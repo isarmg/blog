@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { chromium, firefox, expect } from './dependencies.mjs';
 import { preview } from '../tools/assets/test-preview.mjs';
-import { article, fixtureImageBytes, fixtureVideo, mockApi, waitForApplication } from './browser-fixtures.mjs';
+import { article, fixtureImage, fixtureImageBytes, fixtureVideo, mockApi, waitForApplication } from './browser-fixtures.mjs';
 import { expectSvgCorner } from './painted-surface.mjs';
 
 const server = await preview();
@@ -28,6 +28,45 @@ async function checkVideoUrlValidation(page) {
   await page.keyboard.press('Enter');
   await expect(body).toHaveValue(['Keep this draft', '', '```video', fixtureVideo, '```', '', ''].join('\n'));
   await expect(body).toBeFocused();
+}
+
+
+async function checkLinkedImagePreview(page) {
+  const editor = new URL('admin?lang=en#edit/1', base).href;
+  const href = '/article/1?lang=en&from_preview=1';
+  const target = new URL(href, base).href;
+  await page.context().route(target, route => route.fulfill({
+    contentType: 'text/html',
+    body: '<h1>Published article</h1>',
+  }));
+  await page.goto(editor);
+  const markdown = alt => '[![' + alt + '](' + fixtureImage + ')](' + href + ')';
+  const body = page.getByRole('textbox', { name: 'Markdown content', exact: true });
+  await body.fill(markdown('Bridge'));
+  await page.getByRole('button', { name: 'Preview content', exact: true }).click();
+  const preview = page.getByRole('region', { name: 'Content preview', exact: true });
+  await expect(preview.getByRole('img', { name: 'Bridge', exact: true })).toBeVisible();
+  const alt = 'Sunrise at the northern bridge', draft = markdown(alt);
+  await body.fill(draft);
+  const link = preview.getByRole('link', { name: alt, exact: true });
+  await expect(link).toHaveAttribute('href', href);
+  await page.getByRole('button', { name: 'Hide preview', exact: true }).focus();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Choose file: Insert content image', exact: true })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(link).toBeFocused();
+  const [tab] = await Promise.all([
+    page.waitForEvent('popup', { timeout: 5_000 }),
+    page.keyboard.press('Enter'),
+  ]);
+  try {
+    await expect(tab).toHaveURL(target);
+    await expect(tab.getByRole('heading', { name: 'Published article', exact: true })).toBeVisible();
+    assert.equal(await tab.evaluate(() => window.opener), null);
+  } finally { await tab.close(); }
+  await expect(page).toHaveURL(editor);
+  await expect(body).toHaveValue(draft);
+  await expect(link).toBeFocused();
 }
 
 try {
@@ -122,6 +161,7 @@ try {
       await page.clock.runFor(1_000);
       await expect(page).toHaveTitle('Articles · blog');
       await page.clock.resume();
+      await checkLinkedImagePreview(page);
       let imageRequests = 0;
       await page.route('**/api/v1/articles/1', route => route.fulfill({ json: {
         ...article, article_content: 'Paragraph\n\n'.repeat(150) + '![Below fold](/__test-lazy.png)',
@@ -145,7 +185,7 @@ try {
       await waitForApplication(page);
       await expect(page).toHaveTitle('BLOG');
       assert.deepEqual(errors, []);
-      console.log(`${engine.name()}: 10 input edits/200 ms produce one preview update; hide/unmount cancel timers; document titles follow pages; offscreen images load on scroll`);
+      console.log(`${engine.name()}: 10 input edits/200 ms produce one preview update; hide/unmount cancel timers; linked previews keep the draft; document titles follow pages; offscreen images load on scroll`);
     } finally { await browser.close(); }
   }
 } finally { await server.close(); }

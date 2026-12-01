@@ -95,6 +95,12 @@ export function ArticleEditor({ id }: { id?: number }) {
     }
   }, [invalidContentVideo]);
   const previewHtml = useMemo(() => preview ? renderMarkdown(previewDraft) : "", [preview, previewDraft]);
+  useLayoutEffect(() => {
+    previewGroup.current?.querySelectorAll<HTMLAnchorElement>("a[href]").forEach((link) => {
+      link.target = "_blank";
+      link.rel = "noopener";
+    });
+  }, [previewHtml]);
   const [loadedId, setLoadedId] = useState<number | null | undefined>(
     id ? null : undefined,
   );
