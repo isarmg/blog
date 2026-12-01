@@ -563,6 +563,39 @@ async fn notes_images_visibility_and_edits_complete_real_request_flow() {
     let mut public_fields = edited;
     public_fields["like_count"] = json!(0);
     assert_eq!(visible["items"][0], public_fields);
+    let visibility = format!("/api/v1/content/notes/{id}/visibility");
+    for is_public in [false, false, true] {
+        let response = admin(
+            &app,
+            &session,
+            "PUT",
+            &visibility,
+            json!({"is_public": is_public}),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::OK);
+        let mut expected = public_fields.clone();
+        expected.as_object_mut().unwrap().remove("like_count");
+        expected["is_public"] = json!(i64::from(is_public));
+        assert_eq!(body_json(response).await, expected);
+        assert_eq!(
+            public(&app, "/api/v1/notes/page").await["total"],
+            i64::from(is_public)
+        );
+    }
+    let response = admin(
+        &app,
+        &session,
+        "PUT",
+        &visibility,
+        json!({"is_public": false, "content": "Not a visibility change"}),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(
+        public(&app, "/api/v1/notes/page").await["items"][0],
+        public_fields
+    );
     let response = admin(
         &app,
         &session,
@@ -645,6 +678,22 @@ async fn notes_bad_image_and_shape_are_rejected_without_mutation() {
     )
     .await;
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    let response = admin(
+        &app,
+        &session,
+        "PUT",
+        "/api/v1/content/notes/10/visibility",
+        json!({"is_public": false}),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT is_public FROM wei_yan WHERE id=10")
+            .fetch_one(&pool)
+            .await
+            .unwrap(),
+        1
+    );
     assert_eq!(
         sqlx::query_scalar::<_, String>("SELECT content FROM wei_yan WHERE id=10")
             .fetch_one(&pool)

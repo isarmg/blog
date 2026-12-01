@@ -12,6 +12,8 @@
 
 所有日期输入、显示和日志日界统一为 UTC。没有时区的数据库时间和日期输入也按 UTC 解释，一天固定为 24 小时。文章进展只接受有效的绝对日期或日期时间；带偏移的时间规范化为 UTC。新建进展时，时间缺失、为 `null` 或空白值均使用创建时刻；编辑进展时，这些值保留原时间。
 
+后台随笔的公开状态可用 `PUT /api/v1/content/notes/{id}/visibility` 单独设置。请求体仅含布尔值 `is_public`。返回更新后的随笔，保留当前正文和图片。编辑表单仍通过 `PUT /api/v1/content/notes/{id}` 保存完整内容。
+
 ## 重试与幂等
 
 文章评论（`POST /api/v1/comments`）、留言板评论（`POST /api/v1/message-comments`）和祝福板评论（`POST /api/v1/love-comments`）要求 JSON 中包含小写 UUIDv4 的 `request_id`。收据与评论在同一事务中保存，标识绑定内容、目标和父评论。重试时若目标仍允许评论，使用同一标识和内容会返回已有记录，不会再插入；改变内容或重试已删除的评论会返回 `409 Conflict`。

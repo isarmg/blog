@@ -197,11 +197,11 @@ for (const engine of [chromium, firefox].filter(engine=>requestedEngines.include
     assert.equal(own.note.content, edited); assert.equal(own.note.is_public, 0);
     await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toHaveCount(0);
     await expect(noteRow(edited)).toBeVisible();
-    own.note = await click('PUT', notePath, noteRow(edited).getByRole('button', { name: 'Publish', exact: true }));
+    own.note = await click('PUT', `${notePath}/visibility`, noteRow(edited).getByRole('button', { name: 'Publish', exact: true }));
     assert.equal(own.note.is_public, 1); await publicNotes(edited, true);
-    own.note = await click('PUT', notePath, noteRow(edited).getByRole('button', { name: 'Hide', exact: true }));
+    own.note = await click('PUT', `${notePath}/visibility`, noteRow(edited).getByRole('button', { name: 'Hide', exact: true }));
     assert.equal(own.note.is_public, 0); await publicNotes(edited, false);
-    own.note = await click('PUT', notePath, noteRow(edited).getByRole('button', { name: 'Publish', exact: true }));
+    own.note = await click('PUT', `${notePath}/visibility`, noteRow(edited).getByRole('button', { name: 'Publish', exact: true }));
     assert.equal(own.note.is_public, 1); await publicNotes(edited, true);
 
     phase = 'Files referenced 409 and real removal';
@@ -211,13 +211,47 @@ for (const engine of [chromium, firefox].filter(engine=>requestedEngines.include
     await click('DELETE', `/api/v1/content/resources/${own.media.id}`, fileRow().getByRole('button', { name: 'Delete', exact: true }), 409);
     await expect(fileRow()).toBeVisible();
     assert.equal((await context.request.get(`${base}${own.media.path}`)).status(), 200);
+    phase = 'A visibility change preserves a newer note edit in another tab';
     await admin('notes', 'Notes');
-    await noteRow(edited).getByRole('button', { name: 'Edit', exact: true }).click();
-    await page.getByRole('button', { name: 'Remove image', exact: true }).click();
-    own.note = await click('PUT', notePath, page.getByRole('button', { name: 'Save changes', exact: true }));
-    assert.equal(own.note.image_path, null);
-    await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toHaveCount(0);
-    await expect(noteRow(edited).getByRole('img')).toHaveCount(0);
+    const staleTab = await context.newPage(), revised = `${token} revised without an image`;
+    staleTab.on('pageerror', error => errors.push(error.message));
+    try {
+      await staleTab.goto(`${base}/admin?lang=en#notes`);
+      const staleRow = staleTab.getByRole('table', { name: 'Note list', exact: true }).getByRole('row').filter({ hasText: edited });
+      const staleDraft = staleTab.getByRole('textbox', { name: 'Note content', exact: true });
+      await staleRow.getByRole('button', { name: 'Edit', exact: true }).click();
+      await expect(staleDraft).toHaveValue(edited);
+      const hide = staleRow.getByRole('button', { name: 'Hide', exact: true });
+      await staleDraft.fill('Unfinished edit');
+      await expect(hide).toBeDisabled();
+      await staleDraft.fill(edited);
+      await expect(hide).toBeEnabled();
+
+      await noteRow(edited).getByRole('button', { name: 'Edit', exact: true }).click();
+      await page.getByRole('textbox', { name: 'Note content', exact: true }).fill(revised);
+      await page.getByRole('button', { name: 'Remove image', exact: true }).click();
+      own.note = await click('PUT', notePath, page.getByRole('button', { name: 'Save changes', exact: true }));
+      assert.equal(own.note.content, revised); assert.equal(own.note.image_path, null);
+      await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toHaveCount(0);
+      await expect(noteRow(revised).getByRole('img')).toHaveCount(0);
+
+      const waiting = staleTab.waitForResponse(response =>
+        new URL(response.url()).pathname === `${notePath}/visibility` && response.request().method() === 'PUT');
+      await hide.click();
+      const response = await waiting;
+      assert.equal(response.status(), 200);
+      assert.deepEqual(response.request().postDataJSON(), { is_public: false });
+      assert.deepEqual(await response.json(), { ...own.note, is_public: 0 });
+      await expect(staleDraft).toHaveValue(revised);
+      await expect(staleTab.getByRole('checkbox', { name: 'Publicly visible', exact: true })).not.toBeChecked();
+      await expect(staleTab.getByRole('button', { name: 'Remove image', exact: true })).toHaveCount(0);
+      await staleTab.reload();
+      await staleTab.getByRole('row').filter({ hasText: revised }).getByRole('button', { name: 'Edit', exact: true }).click();
+      await expect(staleDraft).toHaveValue(revised);
+      await publicNotes(revised, false);
+    } finally {
+      await staleTab.close();
+    }
     await admin('resources', 'Files'); page.once('dialog', dialog => dialog.accept());
     await click('DELETE', `/api/v1/content/resources/${own.media.id}`, fileRow().getByRole('button', { name: 'Delete', exact: true }));
     await expect(fileRow()).toHaveCount(0);

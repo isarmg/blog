@@ -59,6 +59,11 @@ try {
           return json({ id: resource.id, path: resource.path, mime_type: image.mimeType, size: resource.size });
         }
         if (pathname === '/api/v1/content/notes') return json(pageOf(notes.map(note => ({ ...note, username: author })), url));
+        if (pathname === '/api/v1/content/notes/1/visibility') {
+          assert.equal(method, 'PUT'); const input = request.postDataJSON();
+          assert.deepEqual(input, { is_public: true });
+          notes[0] = { ...notes[0], is_public: Number(input.is_public) }; return json(notes[0]);
+        }
         if (pathname === '/api/v1/content/notes/1') {
           assert.equal(method, 'PUT'); const input = request.postDataJSON(); assert.equal(typeof input.is_public, 'boolean');
           notes[0] = { ...notes[0], ...input, username: author, is_public: Number(input.is_public) }; return json(notes[0]);

@@ -85,6 +85,14 @@ export function NotesPage() {
     setFilename("");
     setIsPublic(true);
   }
+  function loadDraft(item: Note) {
+    setEditing(item);
+    setDraft(item.content);
+    setInvalidDraft(false);
+    setImagePath(item.image_path);
+    setIsPublic(item.is_public === 1);
+    setFilename("");
+  }
   function edit(item: Note) {
     if (
       busy ||
@@ -98,12 +106,7 @@ export function NotesPage() {
         ))
     )
       return;
-    setEditing(item);
-    setDraft(item.content);
-    setInvalidDraft(false);
-    setImagePath(item.image_path);
-    setIsPublic(item.is_public === 1);
-    setFilename("");
+    loadDraft(item);
     setFailure("");
   }
   async function uploadImage(file: File | undefined) {
@@ -201,28 +204,26 @@ export function NotesPage() {
     }
   }
   async function toggle(item: Note) {
-    if (savePending.current || uploadPending.current) return;
+    const editSameNote = editing?.id === item.id;
+    if (savePending.current || uploadPending.current || (editSameNote && dirty)) return;
     const controller = new AbortController();
     savePending.current = controller;
     setSaving(true);
     setFailure("");
     const visible = item.is_public !== 1;
-    const input = { content: item.content, image_path: item.image_path, is_public: visible };
     try {
       const saved = await client.request(
-        `/api/v1/content/notes/${item.id}`,
-        (value): value is Note => isNoteWriteResult(value, input, item.id),
+        `/api/v1/content/notes/${item.id}/visibility`,
+        (value): value is Note =>
+          isNote(value) && value.id === item.id && value.is_public === Number(visible),
         {
           method: "PUT",
           signal: controller.signal,
-          body: JSON.stringify(input),
+          body: JSON.stringify({ is_public: visible }),
         },
       );
       if (controller.signal.aborted) return;
-      if (editing?.id === item.id) {
-        setEditing(saved);
-        setIsPublic(visible);
-      }
+      if (editSameNote) loadDraft(saved);
       reload();
       notify(
         visible

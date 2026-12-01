@@ -109,6 +109,10 @@ pub fn admin_routes() -> Router<AppState> {
             axum::routing::put(notes::update_admin_note).delete(notes::delete_note),
         )
         .route(
+            "/api/v1/content/notes/{id}/visibility",
+            axum::routing::put(notes::update_note_visibility),
+        )
+        .route(
             "/api/v1/content/tree-hole/{id}",
             axum::routing::delete(guestbook::delete_tree_hole),
         )

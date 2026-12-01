@@ -179,6 +179,30 @@ pub(super) async fn update_admin_note(
     transaction.commit().await?;
     Ok(Json(note))
 }
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct NoteVisibility {
+    is_public: bool,
+}
+
+pub(super) async fn update_note_visibility(
+    State(state): State<AppState>,
+    axum::Extension(identity): axum::Extension<AuthenticatedIdentity>,
+    Path(id): Path<i64>,
+    crate::ContractJson(input): crate::ContractJson<NoteVisibility>,
+) -> ApiResult<NoteFields> {
+    let mut transaction = crate::content::begin_mutation(&state.pool, &identity).await?;
+    sqlx::query("UPDATE wei_yan SET is_public=? WHERE id=? AND type='friend'")
+        .bind(input.is_public)
+        .bind(id)
+        .execute(&mut *transaction)
+        .await?;
+    let note = load_admin_note(&mut transaction, id).await?;
+    transaction.commit().await?;
+    Ok(Json(note))
+}
+
 pub(super) async fn content_notes(
     State(state): State<AppState>,
     Query(query): Query<PageQuery>,
