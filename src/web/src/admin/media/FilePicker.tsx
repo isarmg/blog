@@ -38,10 +38,13 @@ export function FilePicker({
           disabled={disabled}
         />
         <Button
-          disabled={disabled}
+          aria-disabled={disabled}
+          tabIndex={disabled ? -1 : undefined}
           aria-label={t("选择文件：{0}", "Choose file: {0}", [label])}
           aria-describedby={filenameId}
-          onClick={() => fieldRef.current?.click()}
+          onClick={() => {
+            if (!disabled) fieldRef.current?.click();
+          }}
         >
           {t("选择文件", "Choose file")}
         </Button>

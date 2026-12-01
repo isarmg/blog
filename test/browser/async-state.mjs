@@ -155,6 +155,63 @@ async function checkFileUploadDeparture(page) {
   }
 }
 
+async function checkImagePickerKeyboard(page) {
+  const uploadPath = '**/api/v1/content/upload';
+  const uploaded = `/media/${'b'.repeat(64)}.png`;
+  let pending, opened = 0;
+  const onChooser = () => opened++;
+  page.on('filechooser', onChooser);
+  await page.route(uploadPath, route => { pending = route; });
+  try {
+    await page.goto(`${base}admin?lang=en&scenario=image-picker#new`);
+    const content = page.getByRole('textbox', { name: 'Markdown content', exact: true });
+    const preview = page.getByRole('button', { name: 'Preview content', exact: true });
+    const picker = page.getByRole('button', { name: 'Choose file: Insert content image', exact: true });
+    await content.fill('Article draft');
+    await preview.focus();
+    await page.keyboard.press('Tab');
+    await expect(picker).toBeFocused();
+    async function choose() {
+      pending = null;
+      const chooser = page.waitForEvent('filechooser');
+      await page.keyboard.press('Enter');
+      await (await chooser).setFiles({ name: 'chart.png', mimeType: 'image/png', buffer: fixtureImageBytes });
+      await expect.poll(() => Boolean(pending)).toBe(true);
+      await expect(picker).toBeDisabled();
+      await expect(page.getByLabel('Insert content image', { exact: true })).toBeDisabled();
+      await expect(picker).toBeFocused();
+    }
+
+    await choose();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Space');
+    const box = await picker.boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await settle(page);
+    assert.equal(opened, 1, 'A pending upload ignores Enter, Space and clicks');
+    await failed(pending);
+    await expect(page.getByRole('alert')).toContainText('temporarily unavailable');
+    await expect(picker).toBeFocused();
+    await expect(picker).toBeEnabled();
+    await expect(content).toHaveValue('Article draft');
+
+    await choose();
+    await page.keyboard.press('Shift+Tab');
+    await expect(preview).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(content).toBeFocused();
+    await page.keyboard.press('End');
+    await page.keyboard.insertText(' with newer text');
+    await pending.fulfill({ json: { id: 71, path: uploaded, mime_type: 'image/png', size: fixtureImageBytes.length } });
+    await expect(content).toHaveValue(`Article draft with newer text\n\n![chart.png](${uploaded})\n`);
+    await expect(content).toBeFocused();
+    assert.equal(opened, 2);
+  } finally {
+    page.off('filechooser', onChooser);
+    await page.unroute(uploadPath);
+  }
+}
+
 async function checkFriendApproval(page) {
   const listPath = '**/api/v1/content/links?*';
   const statusPath = '**/api/v1/content/links/*/status';
@@ -580,6 +637,7 @@ try {
 
       await checkResourceEditor(page);
       await checkFileUploadDeparture(page);
+      await checkImagePickerKeyboard(page);
       await checkFriendApproval(page);
       await checkCommentDeleteLifecycle(page);
       await checkHomeSectionSaveFocus(page);
