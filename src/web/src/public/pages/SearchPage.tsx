@@ -83,15 +83,17 @@ export function SearchPage() {
     >
       <SearchForm term={term} onSearch={search} />
       <BrowseError error={data.error} {...retryProps} />
-      {data.busy && <p role="status">{t("正在搜索…", "Searching…")}</p>}
-      {term && result && (
-        <p className="original-search-count">
-          “{term}
-          {t("” 找到 ", "” found ")}
-          {result.total}
-          {t(" 篇文章；标题匹配优先。", " articles; title matches come first.")}
-        </p>
-      )}
+      <div role="status" aria-atomic="true">
+        {data.busy && <p>{t("正在搜索…", "Searching…")}</p>}
+        {term && result && (
+          <p className="original-search-count">
+            “{term}
+            {t("” 找到 ", "” found ")}
+            {result.total}
+            {t(" 篇文章；标题匹配优先。", " articles; title matches come first.")}
+          </p>
+        )}
+      </div>
       <section
         ref={resultsRef}
         className="original-article-list"

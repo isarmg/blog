@@ -1736,6 +1736,42 @@ async function browsePagerRecovery(browser) {
   }
 }
 
+async function searchStatus(browser) {
+  const page = await browser.newPage({ locale: 'en', viewport: { width: 320, height: 640 } });
+  try {
+    await mockApi(page, { authenticated: false });
+    const queries = [];
+    let respond;
+    await page.route('**/api/v1/articles?*', route => {
+      const url = new URL(route.request().url());
+      const query = url.searchParams.get('search');
+      queries.push(query);
+      respond = () => route.fulfill({ json: pageOf(query === 'story' ? [summary] : [], url) });
+    });
+    await page.goto(base + '/search?lang=en');
+    const main = page.locator('#public-content');
+    const input = main.getByRole('textbox', { name: 'Search titles or content', exact: true });
+    const status = main.getByRole('status');
+    await expect(status).toBeEmpty();
+    await expect(status).toHaveAttribute('aria-atomic', 'true');
+    const initial = await status.elementHandle();
+    for (const [keyword, count] of [['story', 1], ['missing', 0]]) {
+      respond = null;
+      await input.click();
+      await input.fill(keyword);
+      await page.keyboard.press('Enter');
+      await expect.poll(() => Boolean(respond)).toBe(true);
+      await expect(status).toHaveText('Searching…');
+      await respond();
+      await expect(status).toHaveText('“' + keyword + '” found ' + count + ' articles; title matches come first.');
+      await expect(input).toBeFocused();
+      assert.equal(await initial.evaluate(node => node.isConnected && node ===
+        document.querySelector('#public-content [role=status]')), true);
+    }
+    assert.deepEqual(queries, ['story', 'missing']);
+  } finally { await page.close(); }
+}
+
 async function filterRetryFocus(browser) {
   const categories = [
     { id: 1, sort_name: 'Coast', sort_description: null, priority: 1, article_count: 2 },
@@ -2487,6 +2523,7 @@ try {
       await toolboxPager(browser);
       await browsePageFallback(browser);
       await browsePagerRecovery(browser);
+      await searchStatus(browser);
       await filterRetryFocus(browser);
       await staleCategoryFilters(browser);
       await articleListReturn(browser);
