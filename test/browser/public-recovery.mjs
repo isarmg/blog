@@ -1457,7 +1457,7 @@ async function toolboxGroups(browser) {
     await page.goto(toolbox + fragment);
     const activeTab = page.locator('.favorite-feature-links').getByRole('button', { pressed: true });
     await expect(page.locator('.favorite-feature-links button > strong')).toHaveText(['Favorites', 'Music', 'Friends']);
-    await expect(activeTab).toHaveAccessibleName(/^Favorites\b/);
+    await expect(activeTab).toHaveAccessibleName("Favorites Browse this site’s saved links");
     const groups = page.locator('.favorite-link-group h2');
     const favorites = ['2', '10', 'constructor', '__proto__', 'My favorites', longGroup];
     await expect(groups).toHaveText(favorites);

@@ -18,7 +18,7 @@ const toolboxTabs = [
   {
     id: "favorites", kind: "favorites",
     title: () => t("收藏夹", "Favorites"),
-    description: () => t("将本网站添加到您的收藏夹吧", "Add this site to your favorites"),
+    description: () => t("浏览本站收藏的链接", "Browse this site’s saved links"),
   },
   {
     id: "music", kind: "funny",
