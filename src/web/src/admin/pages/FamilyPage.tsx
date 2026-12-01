@@ -11,7 +11,9 @@ import {
   PageHeader,
   TextField,
 } from "@xcss/web/admin-ui";
+import { useRowMutation } from "../row-mutation";
 
+const familyPath = "/api/v1/content/family";
 const emptyFamily = {
   bg_cover: "",
   man_cover: "",
@@ -44,6 +46,7 @@ function familyEditor(item?: AdminFamily) {
 }
 export function FamilyPage() {
   const { client, notify } = useAdminApplication();
+  const mutate = useRowMutation(client);
   const [editor, setEditor] = useState<ReturnType<typeof familyEditor> | null>(null);
   const form = editor?.form;
   const editing = editor?.id;
@@ -51,14 +54,14 @@ export function FamilyPage() {
     [failure, setFailure] = useState(""),
     [version, setVersion] = useState(0);
   const saveFeedback = useRef<HTMLDivElement>(null);
-  const savePending = useRef(false);
   useEffect(() => {
     const controller = new AbortController();
     setEditor(null);
     setFailure("");
+    setSaving(false);
     void client
       .request(
-        "/api/v1/content/family",
+        familyPath,
         (value): value is AdminFamily[] =>
           Array.isArray(value) && value.length <= 1 && value.every(isAdminFamily),
         { signal: controller.signal },
@@ -97,13 +100,10 @@ export function FamilyPage() {
       form: { ...current.form, [key]: value },
     });
   }
-  async function save(event: FormEvent) {
+  function save(event: FormEvent) {
     event.preventDefault();
-    if (!form || savePending.current) return;
-    savePending.current = true;
-    setSaving(true);
-    setFailure("");
-    try {
+    if (!form) return;
+    return write(async (signal) => {
       const payload = {
         ...form,
         bg_cover: form.bg_cover || null,
@@ -114,43 +114,39 @@ export function FamilyPage() {
         family_info: form.family_info || null,
       };
       const home = await client.request(
-        editing
-          ? `/api/v1/content/family/${editing}`
-          : "/api/v1/content/family",
+        editing ? `${familyPath}/${editing}` : familyPath,
         isAdminFamily,
-        { method: editing ? "PUT" : "POST", body: JSON.stringify(payload) },
+        { method: editing ? "PUT" : "POST", signal, body: JSON.stringify(payload) },
       );
+      if (signal.aborted) return;
       setEditor(familyEditor(home));
       notify(t("家的资料已保存", "Home details saved"));
-    } catch (reason) {
-      setFailure(publicErrorMessage(reason, t("保存失败", "Unable to save")));
-    } finally {
-      savePending.current = false;
-      setSaving(false);
-    }
+    }, t("保存失败", "Unable to save"));
   }
-  async function remove() {
-    if (
-      !editing ||
-      savePending.current ||
-      !window.confirm(t("确定删除家的资料？", "Delete your home details?"))
-    )
-      return;
-    savePending.current = true;
-    setSaving(true);
-    setFailure("");
-    try {
-      await client.request(`/api/v1/content/family/${editing}`, isDeleted, {
-        method: "DELETE",
-      });
+  function remove() {
+    if (!editing) return;
+    return write(async (signal) => {
+      await client.request(`${familyPath}/${editing}`, isDeleted, { method: "DELETE", signal });
+      if (signal.aborted) return;
       setVersion((value) => value + 1);
       notify(t("家的资料已删除", "Home details deleted"));
-    } catch (reason) {
-      setFailure(publicErrorMessage(reason, t("删除失败", "Unable to delete")));
-    } finally {
-      savePending.current = false;
-      setSaving(false);
-    }
+    },
+    t("删除失败", "Unable to delete"),
+    () => window.confirm(t("确定删除家的资料？", "Delete your home details?")));
+  }
+  function write(action: (signal: AbortSignal) => Promise<void>, error: string, confirm?: () => boolean) {
+    return mutate(null, async (signal) => {
+      if (confirm && !confirm()) return;
+      setSaving(true);
+      setFailure("");
+      try {
+        await action(signal);
+      } catch (reason) {
+        if (!signal.aborted) setFailure(publicErrorMessage(reason, error));
+      } finally {
+        if (!signal.aborted) setSaving(false);
+      }
+    });
   }
   return (
     <section className="xcss-content-stack">

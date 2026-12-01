@@ -5,7 +5,7 @@ import {preview} from '../tools/assets/test-preview.mjs';
 import {mockApi, session} from './browser-fixtures.mjs';
 import {expectRoundedSurface, paintedSurfaceColor} from './painted-surface.mjs';
 
-const server = await preview(process.env.BLOG_WEB_DIST || 'dist');
+const server = await preview();
 const base = server.url.origin;
 try {
   for (const engine of [chromium, firefox]) {
@@ -36,6 +36,8 @@ try {
           await expect(page.locator('html')).toHaveAttribute('data-blog-runtime', 'react');
           await page.evaluate(() => document.fonts.ready);
           await expectRoundedSurface(login);
+          await expect(login).toHaveCSS('clip-path', /^path\(/);
+          await expect(login.locator('input').first()).toHaveCSS('border-top-left-radius', '0px');
           const loginColor = await paintedSurfaceColor(login);
           const loginFont = await login.locator('form').evaluate(element => getComputedStyle(element).fontFamily);
           state.authenticated = true;

@@ -52,7 +52,7 @@ cargo +1.100.0 clippy --locked --offline --workspace --all-targets -- -D warning
 cargo +1.100.0 test --locked --offline --workspace
 npm --prefix src/web run check
 npm --prefix src/web run test:unit
-npm --prefix src/web exec -- playwright install chromium firefox
+npm --prefix src/web exec -- playwright install --only-shell chromium firefox
 npm --prefix src/web run test:browser
 bash test/operations/smoke.sh
 ```

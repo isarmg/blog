@@ -15,7 +15,7 @@ class CandidateWorkflow(unittest.TestCase):
         for command in ('cargo fmt --all -- --check',
                         'cargo clippy --locked --offline --all-targets --all-features -- -D clippy::pedantic -D warnings',
                         'cargo test --locked --offline', 'cargo build --locked --offline',
-                        'npx playwright install --with-deps chromium firefox',
+                        'npx playwright install --with-deps --only-shell chromium firefox',
                         'bash test/operations/smoke.sh', 'npm --prefix src/web run test:unit',
                         'python3 -I -B test/operations/test-installed-lifecycle-adapter.py'):
             self.assertIn(command, SOURCE)

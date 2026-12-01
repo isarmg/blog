@@ -3,22 +3,20 @@
   --public-gutter: clamp(16px, 2.4vw, 56px);
   --public-width: 1920px;
   --public-photo-ratio: 16 / 10;
+  --public-radius-chip: 6px;
+  --public-radius-control: 8px;
+  --public-radius-panel: clamp(12px, 1.4vw, 14px);
+  --public-radius-card: clamp(16px, 1.6vw, 18px);
+  --public-radius-dialog: clamp(16px, 1.8vw, 20px);
   --public-header-height: 38px;
-  --public-surface: #fff;
-  --public-soft: #f4f7f8;
-  --public-ink: #23343f;
-  --public-muted: #60717d;
-  --public-border: #dde6ea;
-  --public-accent: #16796f;
   --public-rose: #a33e60;
   --public-banner-start: #1f5965;
   --public-banner-end: #233c4b;
-  background: var(--public-soft); color: var(--public-ink);
+  color: var(--public-ink);
 }
 .original-public.theme-dark {
-  --public-surface: #202e38; --public-soft: #15212a; --public-ink: #edf3f5;
   --public-banner-start: #183943; --public-banner-end: #142b36;
-  --public-muted: #b0c1cc; --public-border: #3a4c59; --public-accent: #7fe0ca; --public-rose: #ffb0c7;
+  --public-rose: #ffb0c7;
 }
 .original-public :is(button, input, select, textarea) { font: inherit; }
 .original-public :is(button, a, input, select, textarea):focus-visible { outline: 3px solid #2cb7a3; outline-offset: 4px; }
@@ -41,16 +39,9 @@
 }
 .original-public.page-love .public-main.extra-main,
 .original-public.page-message .public-main.extra-main { max-width: none; padding: 0; }
-.original-public .public-header,
-.original-public .public-header.entered,
-.original-public .public-header:hover,
-.original-public.theme-dark .public-header,
-.original-public.theme-dark .public-header.entered,
-.original-public.theme-dark .public-header:hover {
-  height: var(--public-header-height); min-height: var(--public-header-height); gap: 24px; padding: 0 var(--public-gutter);
-  background: #14202aa8; color: #fff;
-  -webkit-backdrop-filter: blur(16px) saturate(140%); backdrop-filter: blur(16px) saturate(140%);
-  transition: transform .2s ease, background .25s, color .25s, box-shadow .25s;
+.original-public .public-header {
+  height: var(--public-header-height);
+  transition: transform .2s ease;
 }
 .original-public .public-header .brand { width: 80px; height: var(--public-header-height); flex-shrink: 0; }
 .original-public .public-nav-frame { display: contents; }
@@ -88,8 +79,8 @@
   box-sizing: border-box;
   overflow: hidden;
   border: 2px solid var(--public-border);
-  background: var(--public-surface);
-  border-radius: var(--xcss-server-corner-control, 27px);
+  background: var(--haze-panel);
+  border-radius: var(--public-radius-control);
 }
 .public-site.original-public .aside-search > .aside-search-field > :is(input, button) {
   border: 0;
@@ -113,24 +104,23 @@
   --article-title-inset: clamp(12px, 1.5vw, 22px);
   position: absolute; inset: 0; overflow: hidden; isolation: isolate;
 }
-.original-public .article-card-cover::after {
-  content: ""; position: absolute; inset: auto 0 0;
-  height: min(100%, calc(3.4 * var(--article-title-size) + 2 * var(--article-title-inset) + 16px));
-  background: linear-gradient(transparent, rgb(6 18 24 / 65%) 40%, rgb(6 18 24 / 84%));
-  mask-image: linear-gradient(transparent, black 40%);
-  pointer-events: none;
-}
-.original-public .article-card-cover:has(> img)::after {
-  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
-}
 .original-public .article-card-title {
-  position: absolute; z-index: 1; inset: auto var(--article-title-inset) var(--article-title-inset);
-  margin: 0; color: #fff; font-size: var(--article-title-size); line-height: 1.35;
+  position: absolute; z-index: 1; inset: auto auto var(--article-title-inset) var(--article-title-inset);
+  box-sizing: border-box; max-inline-size: calc(100% - 2 * var(--article-title-inset));
+  margin: 0; padding: .16em .42em; border-radius: var(--public-radius-chip);
+  background: linear-gradient(110deg, rgb(6 18 24 / 56%), rgb(6 18 24 / 44%));
+  color: #fff; font-size: var(--article-title-size); line-height: 1.35;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 60%);
+}
+.original-public .article-card-cover:has(> img) > .article-card-title {
+  -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
+}
+.original-public .article-card-title > span {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
   overflow: hidden; overflow-wrap: anywhere;
 }
 .original-public .original-list-cover {
-  position: relative; align-self: start; width: 100%; aspect-ratio: var(--public-photo-ratio); padding: 0;
+  position: relative; align-self: stretch; width: 100%; aspect-ratio: var(--public-photo-ratio); padding: 0;
 }
 .original-public .original-list-cover:has(> span) { aspect-ratio: auto; }
 .original-public .original-list-cover > span { grid-area: 1 / 1; }
@@ -156,7 +146,7 @@
 .original-public .original-list-tags span { overflow-wrap: anywhere; }
 .original-public .original-search-count { overflow-wrap: anywhere; }
 .original-public .search-form { max-width: none; margin: 0 0 28px; }
-.original-public .search-form input { min-height: 48px; background: var(--public-surface); color: var(--public-ink); border-color: var(--public-border); }
+.original-public .search-form input { min-height: 48px; background: var(--haze-panel); color: var(--public-ink); border-color: var(--public-border); }
 .original-public :is(.search-form button, .pager button, .travel-more, .comment-form > button[type=submit]) { min-height: 44px; padding: 10px 20px; background: var(--public-accent); color: var(--public-surface); }
 .original-public .pager { justify-content: center; gap: 12px 24px; }
 .original-public .browse-pager[data-visible=false]:not(:focus-within) { display: none; }
@@ -326,7 +316,7 @@ html:has(.original-public dialog[data-preserve-scrollbar]:modal) { scrollbar-gut
 .original-public .article-table-scroll { overflow-x: auto; overflow-wrap: normal; }
 .original-public :is(.article-table-scroll, .article-code-panel > pre):focus-visible { outline: 3px solid var(--public-accent); outline-offset: 4px; }
 .original-public .reading-card a { color: var(--public-accent); }
-.original-public .article-end-info blockquote { border-radius: var(--xcss-server-corner-panel, 42px); }
+.original-public .article-end-info blockquote { border-radius: var(--public-radius-panel); }
 .original-public :is(.article-copyright-dialog, .push-dialog) {
   position: fixed;
   inset: 0;
@@ -345,7 +335,7 @@ html:has(.original-public dialog[data-preserve-scrollbar]:modal) { scrollbar-gut
 .original-public .push-dialog > a {
   background: var(--public-accent);
   color: var(--public-surface);
-  border-radius: var(--xcss-server-corner-control, 27px);
+  border-radius: var(--public-radius-control);
 }
 .original-public :is(.article-copyright-dialog > button, .push-close) {
   position: sticky;
@@ -363,7 +353,7 @@ html:has(.original-public dialog[data-preserve-scrollbar]:modal) { scrollbar-gut
   line-height: 1;
   background: var(--public-soft);
   color: var(--public-ink);
-  border-radius: var(--xcss-server-corner-control, 27px);
+  border-radius: var(--public-radius-control);
 }
 .original-public .article-comments { overflow-wrap: anywhere; }
 .original-public .article-comments h3 { color: var(--public-ink); }
@@ -528,7 +518,7 @@ html:has(.original-public dialog[data-preserve-scrollbar]:modal) { scrollbar-gut
     overflow-y: auto;
     white-space: normal;
   }
-  .original-public .public-mobile-title { display: block; padding: 10px 24px; color: #ced9e1; }
+.original-public .public-mobile-title { display: block; padding: 10px 24px; }
   .original-public .public-header nav > a { height: auto; min-height: 44px; padding: 10px 24px; box-sizing: border-box; font-size: 1rem; }
 }
 @media (max-width: 1180px) {
@@ -607,31 +597,22 @@ html:has(.original-public dialog[data-preserve-scrollbar]:modal) { scrollbar-gut
 }
 
 /* Corner sizes for public page surfaces. */
-.original-public .public-menu-toggle { border-radius: var(--xcss-server-corner-control, 27px); }
-.original-public .original-tag-panel { border-radius: var(--xcss-server-corner-panel, 42px); }
-.original-public :is(.search-form button, .pager button, .travel-more, .comment-form > button[type=submit]) { border-radius: var(--xcss-server-corner-control, 27px); }
+.original-public .public-menu-toggle { border-radius: var(--public-radius-control); }
+.original-public .original-tag-panel { border-radius: var(--public-radius-panel); }
+.original-public :is(.search-form button, .pager button, .travel-more, .comment-form > button[type=submit]) { border-radius: var(--public-radius-control); }
 .original-public .journey-picture { border-radius: 12px; }
-.original-public .wall-list > .wall-card,
-.original-public .wall-list > .wall-card:nth-of-type(even),
-.original-public.page-jotting .wall-list > .wall-card,
-.original-public.page-jotting .wall-list > .wall-card:nth-of-type(even) { border-radius: var(--xcss-server-corner-notification, 48px); }
-.original-public .comment-form textarea { border-radius: var(--xcss-server-corner-control, 27px); }
-.original-public :is(.message-barrage-item, .message-form-wrap button) { border-radius: var(--xcss-server-corner-control, 27px); }
-.original-public :is(.letter-envelope-front, .letter-paper) { border-radius: var(--xcss-server-corner-dialog, 54px); }
-.original-public .public-empty-state { border-radius: var(--xcss-server-corner-notification, 48px); }
-.original-public .public-empty-state button { border-radius: var(--xcss-server-corner-control, 27px); }
-.original-public .public-feedback { border-radius: var(--xcss-server-corner-notification, 48px); }
-.original-public .public-feedback button { border-radius: var(--xcss-server-corner-control, 27px); }
-.original-public .love-pair-card { border-radius: 63px; }
-.original-public .love-letter { border-radius: var(--xcss-server-corner-notification, 48px); }
-.original-public .love-story-card p { border-radius: var(--xcss-server-corner-panel, 42px); }
-.original-public .love-tabs button { border-radius: var(--xcss-server-corner-panel, 42px); }
-.original-public .love-moment-card { border-radius: var(--xcss-server-corner-notification, 48px); }
-.original-public .love-wishes { border-radius: var(--xcss-server-corner-notification, 48px); }
-@media (max-width: 600px) {
-  .original-public .love-pair-card { border-radius: 31.5px; }
-}
+.original-public .comment-form textarea { border-radius: var(--public-radius-control); }
+.original-public .message-form-wrap :is(input, button) { border-radius: var(--public-radius-control); }
+.original-public :is(.letter-envelope-front, .letter-paper) { border-radius: var(--public-radius-dialog); }
+.original-public .public-empty-state { border-radius: var(--public-radius-card); }
+.original-public .public-empty-state button { border-radius: var(--public-radius-control); }
+.original-public .public-feedback { border-radius: var(--public-radius-card); }
+.original-public .public-feedback button { border-radius: var(--public-radius-control); }
+.original-public .love-pair-card { border-radius: var(--public-radius-panel); }
+.original-public .love-letter { border-radius: var(--public-radius-card); }
+.original-public .love-story-card p { border-radius: var(--public-radius-panel); }
+.original-public .love-tabs button { border-radius: var(--public-radius-panel); }
+.original-public .love-moment-card { border-radius: var(--public-radius-card); }
+.original-public .love-wishes { border-radius: var(--public-radius-card); }
 
-.original-public .love-avatar,.original-public .love-avatar img,
-.original-public .love-tab-icon,.original-public .love-heart,
-.original-public .journey-turn,.original-public .reference-petals > span { border-radius: 0px; }
+.original-public .journey-turn,.original-public .reference-petals > span { border-radius: 0; }

@@ -1,18 +1,15 @@
-import { formatUtcTime } from "../../shared/utc-time";
 import { isNotePage } from "../../api/contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useState } from "react";
 import { ImageLightbox, type ImagePreview } from "../../shared/MediaPreview";
 import { BrowseError, BrowsePager, useBrowseFocus } from "../BrowsePager";
-import { NotePhotoButton } from "../NotePhotoButton";
+import { NoteCard } from "../NoteCard";
 import { PublicChrome } from "../PublicChrome";
-import { useBrowseParams, browsePage, pageParam, useBrowseData, useCorrectedPage } from "../browse";
+import { useBrowseParams, useBrowseData, useCorrectedPage } from "../browse";
 import { publicCorner } from "../public-corners";
 
 export function JournalPage() {
-  const { params, navigate } = useBrowseParams();
-  const page = browsePage(params),
-    setPage = (value: number) => navigate({ page: pageParam(value) });
+  const { navigate, page, setPage } = useBrowseParams();
   const [lightbox, setLightbox] = useState<ImagePreview | null>(null);
   const data = useBrowseData(
     `/api/v1/notes/page?page=${page}`,
@@ -35,18 +32,13 @@ export function JournalPage() {
           <BrowseError error={data.error} {...retryProps} />
           {data.busy && <p role="status">{t("正在加载…", "Loading…")}</p>}
           {result?.items.map((item) => (
-            <article ref={publicCorner.card} className="wall-card" key={item.id}>
-              <small>
-                {item.username || t("站长", "Site owner")} ·{" "}
-                {formatUtcTime(item.create_time) || t("最近", "Recently")}
-              </small>
-              <p>{item.content}</p>
-              <NotePhotoButton
-                src={item.image_path}
-                alt={t("动态图片", "Post image")}
-                onPreview={setLightbox}
-              />
-            </article>
+            <NoteCard
+              key={item.id}
+              item={item}
+              className="wall-card"
+              imageAlt={t("动态图片", "Post image")}
+              onPreview={setLightbox}
+            />
           ))}
           {result?.total === 0 && (
             <div ref={publicCorner.card} className="public-empty-state">

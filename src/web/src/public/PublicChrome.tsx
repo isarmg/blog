@@ -66,6 +66,7 @@ export function PublicChrome({
   home = false,
   cover,
   articleMeta,
+  deferFallbackCover = false,
   plainHeader = false,
   subtitle,
   children,
@@ -74,6 +75,7 @@ export function PublicChrome({
   title?: string;
   home?: boolean;
   cover?: string | null;
+  deferFallbackCover?: boolean;
   articleMeta?: {
     author: string | null;
     date: string | null;
@@ -260,11 +262,13 @@ export function PublicChrome({
   const pageCover = pathname === "/menory"
     ? info?.media.journey_background
     : pathname === "/jotting" ? info?.media.journal_background : undefined;
-  const randomCovers = plainHeader ? undefined : info?.random_cover;
+  const needsFallbackCover = !plainHeader && !deferFallbackCover && !cover;
+  const defaultCover = needsFallbackCover ? pageCover || info?.background_image : undefined;
+  const randomCovers = needsFallbackCover && !defaultCover ? info?.random_cover : undefined;
   const fallbackCover = useMemo(() => randomCover(randomCovers), [randomCovers]);
   const heroBackground = plainHeader
     ? undefined
-    : mediaBackground(cover || pageCover || info?.background_image || fallbackCover);
+    : mediaBackground(cover || defaultCover || fallbackCover);
   // The article layout is available before the metadata arrives.
   const articleHero = articleMeta !== undefined;
   const heroVariant = home ? "home-hero" : articleHero ? "article-hero" : "compact-hero";
@@ -276,7 +280,7 @@ export function PublicChrome({
       className={`public-site original-public page-${pathname.slice(1).replace(/[^a-zA-Z0-9_-]/g, "") || "home"}${dark ? " theme-dark" : ""}`}
     >
       <header
-        className={`public-header${scrolled || menuOpen || plainHeader ? " entered" : ""}${plainHeader ? " plain-header" : ""}${headerHidden && !menuOpen ? " header-hidden" : ""}`}
+        className={`public-header${headerHidden && !menuOpen ? " header-hidden" : ""}`}
         onBlur={(event) => {
           const destination = event.relatedTarget;
           if (menuOpen && destination && !event.currentTarget.contains(destination)) {
@@ -284,11 +288,11 @@ export function PublicChrome({
           }
         }}
       >
-        <span className="public-header-surface" ref={publicCorner.control} aria-hidden="true" />
+        <span className="public-header-surface" ref={publicCorner.header} aria-hidden="true" />
         <a ref={brand} className="brand" href={`/${navigationQuery}`} aria-label={t("{0} 首页", "{0} home", [siteName])}>
           {logo ? <img src={logo} alt={siteName} /> : siteName}
         </a>
-        <div ref={publicCorner.panel} className={menuOpen ? "public-nav-frame open" : "public-nav-frame"}>
+        <div ref={publicCorner.menu} className={menuOpen ? "public-nav-frame open" : "public-nav-frame"}>
           <nav id={menuId} ref={menu} aria-label={t("主导航", "Main navigation")}>
             <span className="public-mobile-title">
               {t("欢迎光临", "Welcome")}

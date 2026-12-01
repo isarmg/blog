@@ -1,18 +1,16 @@
 import { formatUtcTime } from "../../shared/utc-time";
+import { safeHttpUrl } from "../../shared/site-media";
 import { isArticlePage } from "../../api/contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { BrowseError, BrowsePager, useBrowseFocus } from "../BrowsePager";
 import { PublicChrome } from "../PublicChrome";
 import { languageHref } from "../../shared/language";
 import { ReferencePetals } from "../ReferencePetals";
-import { useBrowseParams, browsePage, pageParam, useBrowseData, useCorrectedPage } from "../browse";
-import { safeHttpUrl } from "../http-url";
+import { useBrowseParams, useBrowseData, useCorrectedPage } from "../browse";
 import { publicCorner } from "../public-corners";
 
 export function JourneyPage() {
-  const { params, navigate } = useBrowseParams();
-  const page = browsePage(params),
-    setPage = (value: number) => navigate({ page: pageParam(value) });
+  const { navigate, page, setPage } = useBrowseParams();
   const data = useBrowseData(
     `/api/v1/articles?page=${page}&size=20`,
     isArticlePage,

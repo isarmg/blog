@@ -1,6 +1,6 @@
 import { languageHref } from "../../shared/language";
 import { mediaBackground, safeMediaUrl } from "../../shared/site-media";
-import { formatUtcTime, parseUtcDate } from "../../shared/utc-time";
+import { parseUtcDate } from "../../shared/utc-time";
 import {
   isFamilies,
   isLinkClasses,
@@ -11,7 +11,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type MouseEventHandler, t
 import { ImageLightbox, safeImageUrl, type ImagePreview } from "../../shared/MediaPreview";
 import { BrowsePager, useBrowseFocus } from "../BrowsePager";
 import { useBrowseData } from "../browse";
-import { NotePhotoButton } from "../NotePhotoButton";
+import { NoteCard } from "../NoteCard";
 import { PhotoGrid, usePhotoPages } from "../PhotoGallery";
 import { PublicChrome, useSiteInfo } from "../PublicChrome";
 import { PublicComments } from "../PublicComments";
@@ -40,7 +40,7 @@ function Avatar({
 }) {
   const avatar = safeImageUrl(src);
   return (
-    <span className="love-avatar" ref={publicCorner.photo}>
+    <span className="love-avatar">
       {avatar ? (
         <img src={avatar} alt="" />
       ) : (
@@ -415,19 +415,13 @@ export function LovePage() {
                     {notes && (
                       <div className="love-moments-grid">
                         {notes.items.map((item) => (
-                          <article ref={publicCorner.card} className="love-moment-card" key={item.id}>
-                            <small>
-                              {item.username || t("站长", "Site owner")} ·{" "}
-                              {formatUtcTime(item.create_time) ||
-                                t("最近", "Recently")}
-                            </small>
-                            <p>{item.content}</p>
-                            <NotePhotoButton
-                              src={item.image_path}
-                              alt={t("随笔图片", "Note image")}
-                              onPreview={setLightbox}
-                            />
-                          </article>
+                          <NoteCard
+                            key={item.id}
+                            item={item}
+                            className="love-moment-card"
+                            imageAlt={t("随笔图片", "Note image")}
+                            onPreview={setLightbox}
+                          />
                         ))}
                         {notes.items.length === 0 && (
                           <div ref={publicCorner.card} className="public-empty-state">

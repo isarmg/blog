@@ -14,12 +14,15 @@ function navigation(page) {
 
 async function checkResponsiveHeader(page, selected) {
   const menu = navigation(page);
+  const current = menu.locator('[aria-current="page"]');
+  await expect(current).toHaveCSS('border-top-left-radius', '8px');
+  await expect(current).toHaveCSS('clip-path', 'none');
   const route = page.url();
   await page.evaluate(() => document.fonts.ready);
   for (const width of widths) {
     await page.setViewportSize({ width, height: 900 });
     await expect(page).toHaveURL(route);
-    await expect(menu.locator('[aria-current="page"]')).toHaveText(selected);
+    await expect(current).toHaveText(selected);
     const layout = await menu.evaluate(node => {
       const header = node.closest('header');
       const bounds = header.getBoundingClientRect();
@@ -64,6 +67,7 @@ async function checkAccessibility(page) {
 async function checkDashboardPanel(page) {
   const panel = page.locator('.xocs-dashboard-sections .xcss-content-panel').first();
   await expectRoundedSurface(panel);
+  await expect(panel).toHaveCSS('clip-path', /^path\(/);
   const color = await panel.evaluate(node => {
     const sample = document.createElement('span');
     sample.style.backgroundColor = 'var(--xcss-bg-panel)';
@@ -127,6 +131,11 @@ try {
       await page.setViewportSize({ width: 390, height: 900 });
       await checkDashboardPanel(page);
       await checkAccessibility(page);
+      const dashboardPanel = page.locator('.xocs-dashboard-sections .xcss-content-panel').first();
+      await page.emulateMedia({ forcedColors: 'active' });
+      await expect(dashboardPanel).toHaveCSS('clip-path', 'none');
+      await expectRoundedSurface(dashboardPanel);
+      await page.emulateMedia({ forcedColors: 'none' });
       await page.getByRole('button', { name: 'Switch to dark mode', exact: true }).click();
       await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
       await checkDashboardPanel(page);

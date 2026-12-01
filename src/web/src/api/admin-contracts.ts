@@ -64,7 +64,7 @@ export type AdminLink = Link & {
 export type AdminFamily = Family & {
   status: number | null;
 };
-export type UploadedImage = {
+type UploadedImage = {
   id: number;
   path: string;
   mime_type: "image/png" | "image/jpeg" | "image/gif" | "image/webp";
@@ -75,14 +75,14 @@ export type AdminLetter = PublicLetter & { is_public: boolean };
 
 const isNullableInteger = (value: unknown) => value === null || isInteger(value);
 
-export const isComment = (value: unknown): value is Comment =>
+const isComment = (value: unknown): value is Comment =>
   isRecord(value) &&
   isId(value.id) &&
   isCount(value.source) &&
   isNullableId(value.user_id) &&
   typeof value.comment_content === "string" &&
   hasNullableStrings(value, ["comment_type", "username", "create_time"]);
-export const isResource = (value: unknown): value is Resource =>
+const isResource = (value: unknown): value is Resource =>
   isRecord(value) &&
   isId(value.id) &&
   (value.size === null || isCount(value.size)) &&

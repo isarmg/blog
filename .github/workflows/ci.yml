@@ -26,7 +26,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: 26.7.0
+          node-version-file: .node-version
           check-latest: false
       - name: Install locked Web dependencies
         run: npm --prefix src/web ci
@@ -65,7 +65,7 @@ jobs:
           cargo build --locked --offline
       - name: Install browsers
         working-directory: src/web
-        run: npx playwright install --with-deps chromium firefox
+        run: npx playwright install --with-deps --only-shell chromium firefox
       - name: End-to-end smoke test
         run: bash test/operations/smoke.sh
 
@@ -85,7 +85,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: 26.7.0
+          node-version-file: .node-version
           check-latest: false
       - name: Install locked Web dependencies
         run: npm --prefix src/web ci
@@ -93,7 +93,7 @@ jobs:
         run: npm --prefix src/web run build
       - name: Install browsers
         working-directory: src/web
-        run: npx playwright install --with-deps chromium firefox
+        run: npx playwright install --with-deps --only-shell chromium firefox
       - name: Check React pages and interactions
         working-directory: src/web
         env:
@@ -138,7 +138,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: 26.7.0
+          node-version-file: .node-version
           check-latest: false
       - name: Install locked Web dependencies
         run: npm --prefix src/web ci

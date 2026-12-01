@@ -8,12 +8,13 @@
   --haze-blue: #c5dff0;
   --haze-mint: #b9e1db;
   --haze-gold: #f7e6c7;
-  --haze-panel: rgb(255 255 255 / 67%);
-  --haze-paper: rgb(255 255 255 / 90%);
-  --haze-nav: rgb(245 251 251 / 86%);
+  --haze-panel: rgb(248 252 252 / 62%);
+  --haze-nav: rgb(245 251 251 / 56%);
+  --haze-menu: rgb(245 251 251 / 70%);
+  --haze-nav-ink: #11232b;
   --haze-header-offset: 6px;
   --haze-edge: rgb(255 255 255 / 90%);
-  --haze-selected: rgb(22 102 95 / 10%);
+  --haze-selected: rgb(145 221 204 / 18%);
   --haze-shadow: 0 10px 28px rgb(40 77 92 / 11%);
   --haze-banner:
     radial-gradient(ellipse at 81% 18%, var(--haze-gold), transparent 69%),
@@ -36,11 +37,12 @@
   --haze-blue: #283d51;
   --haze-mint: #234748;
   --haze-gold: #434046;
-  --haze-panel: rgb(36 55 67 / 81%);
-  --haze-paper: rgb(32 48 60 / 94%);
-  --haze-nav: rgb(26 42 52 / 89%);
+  --haze-panel: rgb(36 55 67 / 72%);
+  --haze-nav: rgb(26 42 52 / 64%);
+  --haze-menu: rgb(26 42 52 / 70%);
+  --haze-nav-ink: #f5fafa;
   --haze-edge: rgb(181 215 226 / 19%);
-  --haze-selected: rgb(145 221 204 / 14%);
+  --haze-selected: rgb(22 102 95 / 24%);
   --haze-shadow: 0 10px 28px rgb(0 0 0 / 26%);
 }
 
@@ -52,17 +54,12 @@
   padding-top: calc(var(--public-header-height) + 2 * var(--haze-header-offset));
 }
 
-.public-site.original-public .public-header,
-.public-site.original-public .public-header:is(.entered, :hover) {
+.public-site.original-public .public-header {
   inset: var(--haze-header-offset) var(--public-gutter) auto;
   width: auto;
   padding-inline: clamp(10px, 1.4vw, 22px);
   column-gap: clamp(8px, 2vw - 11px, 24px);
-  color: var(--public-ink);
-  background: transparent;
-  box-shadow: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
+  color: var(--haze-nav-ink);
 }
 
 /* Paint the bar separately so the menu can open outside its contour. */
@@ -74,8 +71,8 @@
   border-radius: 10px;
   background: var(--haze-nav);
   box-shadow: var(--haze-shadow);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
 }
 
 .public-site.original-public .public-header.header-hidden:not(:has(:focus-visible)) {
@@ -89,7 +86,7 @@
 
 .public-site.original-public .public-header-controls button,
 .public-site.original-public .public-menu-toggle {
-  color: var(--public-ink);
+  color: var(--haze-nav-ink);
 }
 
 .public-site.original-public .public-header :is(a, button):focus-visible {
@@ -101,10 +98,13 @@
   background: var(--haze-panel);
 }
 
+.public-site.original-public .public-header :where(nav a, .public-header-controls button) {
+  border-radius: var(--public-radius-control);
+}
+
 .public-site.original-public .public-header :is(nav a, .public-header-controls button):is(:hover, [aria-current="page"]) {
-  border-radius: var(--xcss-server-corner-control, 27px);
   background: var(--haze-selected);
-  color: var(--public-accent);
+  color: var(--haze-nav-ink);
 }
 
 @media (width > 73.75em) {
@@ -115,9 +115,10 @@
 }
 
 @media (max-width: 73.75em) {
+  .public-site.original-public .public-nav-frame { border-radius: 14px; }
+
   .public-site.original-public .public-nav-frame:is(.open, :focus-within) {
     --haze-menu-gap: 8px;
-    border-radius: 14px;
     display: grid;
     grid-template-rows: minmax(0, 1fr);
     position: absolute;
@@ -128,15 +129,11 @@
     max-height: calc(100dvh - var(--public-header-height) - 2 * var(--haze-header-offset) - var(--haze-menu-gap));
     padding: 6px;
     border: 1px solid var(--haze-edge);
-    background: var(--haze-nav);
-    color: var(--public-ink);
+    background: var(--haze-menu);
+    color: var(--haze-nav-ink);
     box-shadow: var(--haze-shadow);
     -webkit-backdrop-filter: blur(16px);
     backdrop-filter: blur(16px);
-  }
-
-  .public-site.original-public .public-mobile-title {
-    color: var(--public-muted);
   }
 }
 
@@ -188,14 +185,22 @@
   color: var(--public-ink);
 }
 
+/* The page gradient already provides a soft backdrop for scrolling panels. */
 .public-site.original-public :is(
   .announcement,
   .aside-search,
+  .aside-featured,
+  .aside-labels,
+  .aside-latest,
   .aside-recommended,
   .original-tag-panel:not(.travel-filters, .love-photo-filters),
   .favorite-link-card,
   .friend-site-info,
-  .wall-list > .wall-card,
+  .wall-card,
+  .reading-card:not(.reading-article),
+  .reading-toc nav,
+  .reading-toc details,
+  .message-comment-wrap .article-comments,
   .love-tabs button,
   .love-moment-card,
   .love-wishes
@@ -205,12 +210,29 @@
   box-shadow: var(--haze-shadow);
 }
 
+.public-site.original-public :is(
+  .original-list-card,
+  .article-copyright-dialog,
+  .push-dialog,
+  .public-empty-state,
+  .public-feedback,
+  .favorite-group-empty,
+  .love-story-card p,
+  .letter-paper
+) {
+  background: var(--haze-panel);
+}
+
+.public-site.original-public :is(.article-copyright-dialog, .push-dialog, .letter-paper) {
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+
 .public-site.original-public :is(.article-card, .original-list-card) {
-  --article-card-corner: var(--xcss-server-corner-notification, 48px);
   position: relative;
   background: var(--haze-panel);
   border: 2px solid var(--haze-edge);
-  border-radius: var(--article-card-corner);
+  border-radius: var(--public-radius-card);
   box-shadow: none;
 }
 
@@ -268,7 +290,7 @@
 
 .public-site.original-public .aside-avatar,
 .public-site.original-public .aside-search :is(input, button) {
-  background: var(--haze-paper);
+  background: var(--haze-panel);
   border-color: var(--public-border);
   color: var(--public-ink);
 }
@@ -286,10 +308,9 @@
   color: var(--public-muted);
 }
 
-.public-site.original-public :is(.reading-card, .reading-toc nav, .reading-toc details, .message-comment-wrap .article-comments) {
-  background: var(--haze-paper);
-  border-color: var(--haze-edge);
-  box-shadow: var(--haze-shadow);
+.public-site.original-public .reading-card.reading-article {
+  background: transparent;
+  box-shadow: none;
 }
 
 .public-site.original-public .reading-article .article-markdown {
@@ -301,6 +322,6 @@
 }
 
 .public-site.original-public .reading-article .article-markdown blockquote {
-  background: var(--public-surface);
+  background: var(--haze-panel);
   border-color: var(--public-accent);
 }

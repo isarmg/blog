@@ -1,4 +1,4 @@
-import { mediaBackground, safeMediaUrl } from "../../shared/site-media";
+import { mediaBackground, safeHttpUrl, safeMediaUrl } from "../../shared/site-media";
 import { isLinkPage, type Link } from "../../api/contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -6,13 +6,10 @@ import { BrowseError, BrowsePager, useBrowseFocus } from "../BrowsePager";
 import { PublicChrome, useSiteInfo } from "../PublicChrome";
 import { languageHref } from "../../shared/language";
 import {
-  browsePage,
-  pageParam,
   useBrowseData,
   useBrowseParams,
   useCorrectedPage,
 } from "../browse";
-import { safeHttpUrl } from "../http-url";
 import { publicCorner } from "../public-corners";
 
 const toolboxTabs = [
@@ -34,11 +31,9 @@ const toolboxTabs = [
 ] as const;
 
 export function ToolboxPage() {
-  const { params, navigate } = useBrowseParams();
+  const { params, navigate, page, setPage } = useBrowseParams();
   const tabParam = params.get("tab");
   const { id: tab, kind } = toolboxTabs.find(({ id }) => id === tabParam) ?? toolboxTabs[0];
-  const page = browsePage(params);
-  const setPage = (value: number) => navigate({ page: pageParam(value) });
   const data = useBrowseData(
     `/api/v1/links/page?kind=${kind}&page=${page}&size=24`,
     isLinkPage,

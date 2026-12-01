@@ -25,6 +25,7 @@ import { FilePicker } from "../media/FilePicker";
 import { categoryOptions, usePublicCategories } from "../category-options";
 import { shouldConfirmCreation, type CreationRequest } from "../creation-request";
 import { ArticleNewsEditor } from "./ArticleNewsEditor";
+import { adminPanelCorner } from "../admin-corners";
 
 const emptyArticle: ArticleInput = {
   article_title: "",
@@ -455,7 +456,7 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
                   />
                 </div>
                 {preview && (
-                  <section id={previewId} aria-label={t("正文预览", "Content preview")} className="xcss-content-panel editor-markdown-preview">
+                  <section ref={adminPanelCorner} id={previewId} aria-label={t("正文预览", "Content preview")} className="xcss-content-panel editor-markdown-preview">
                     <div className="article-markdown" dangerouslySetInnerHTML={{ __html: previewHtml }} />
                   </section>
                 )}

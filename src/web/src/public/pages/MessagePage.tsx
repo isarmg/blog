@@ -1,4 +1,4 @@
-import { mediaBackground } from "../../shared/site-media";
+import { mediaBackground, safeHttpUrl } from "../../shared/site-media";
 import { isWallPost, isWallPosts, type WallPost } from "../../api/contracts";
 import { publicErrorMessage, request } from "../../api/client";
 import { t } from "@xcss/web/admin-ui/i18n";
@@ -8,7 +8,6 @@ import { PublicComments } from "../PublicComments";
 import { appendUnseenById } from "../append-unseen";
 import { BrowseError } from "../BrowsePager";
 import { useBrowseData } from "../browse";
-import { safeHttpUrl } from "../http-url";
 import { exceedsCharacterLimit, normalizeText } from "../text-input";
 import { publicCorner } from "../public-corners";
 

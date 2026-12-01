@@ -8,11 +8,12 @@ import {
 import type { FormEvent, MouseEvent } from "react";
 
 export function LanguageControl() {
+  const label = languageLabel();
   return (
     <button
       type="button"
-      aria-label={languageLabel()}
-      title={languageLabel()}
+      aria-label={label}
+      title={label}
       onClick={switchLanguage}
     >
       <svg
@@ -59,17 +60,15 @@ export function preserveLinkLanguage(event: MouseEvent<HTMLElement>) {
   link.href = languageHref(link.href);
 }
 
+function isValidationField(input: EventTarget) {
+  return input instanceof HTMLInputElement ||
+    input instanceof HTMLSelectElement ||
+    input instanceof HTMLTextAreaElement;
+}
+
 export function localizeValidation(event: FormEvent<HTMLElement>) {
   const input = event.target;
-  if (
-    !(
-      input instanceof HTMLInputElement ||
-      input instanceof HTMLSelectElement ||
-      input instanceof HTMLTextAreaElement
-    ) ||
-    input.validity.customError
-  )
-    return;
+  if (!isValidationField(input) || input.validity.customError) return;
   const message =
     input instanceof HTMLTextAreaElement
       ? input.validity.valueMissing
@@ -84,10 +83,5 @@ export function localizeValidation(event: FormEvent<HTMLElement>) {
 }
 export function clearValidation(event: FormEvent<HTMLElement>) {
   const input = event.target;
-  if (
-    input instanceof HTMLInputElement ||
-    input instanceof HTMLSelectElement ||
-    input instanceof HTMLTextAreaElement
-  )
-    input.setCustomValidity("");
+  if (isValidationField(input)) input.setCustomValidity("");
 }

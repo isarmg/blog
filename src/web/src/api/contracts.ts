@@ -1,6 +1,8 @@
 import { siteMediaFields, type SiteMedia } from "../shared/site-media";
 import type { ResponseValidator } from "./client";
 
+const siteMediaKeys = siteMediaFields.map(([key]) => key);
+
 export type ArticleSummary = {
   id: number;
   article_title: string;
@@ -36,13 +38,13 @@ export type Category = {
   priority: number | null;
   article_count: number;
 };
-export type PublicLabel = {
+export type EditorLabel = {
   id: number;
   sort_id: number;
   label_name: string;
   label_description: string | null;
-  article_count: number;
 };
+export type PublicLabel = EditorLabel & { article_count: number };
 export type SiteInfo = {
   web_name: string | null;
   web_title: string | null;
@@ -74,7 +76,7 @@ export const isFlag = (value: unknown): value is 0 | 1 =>
 export const hasNullableStrings = (value: Record<string, unknown>, fields: readonly string[]) =>
   fields.every((field) => isNullableString(value[field]));
 
-export function arrayOf<T>(
+function arrayOf<T>(
   validate: ResponseValidator<T>,
 ): ResponseValidator<T[]> {
   return (value): value is T[] => Array.isArray(value) && value.every(validate);
@@ -86,13 +88,13 @@ export function pageOf<T>(
   return (value): value is Page<T> =>
     isRecord(value) &&
     Array.isArray(value.items) &&
-    value.items.every(validate) &&
     isCount(value.total) &&
     isId(value.page) &&
     value.page <= 100_000 &&
     isId(value.size) &&
     value.size <= maxSize &&
-    value.items.length <= value.size;
+    value.items.length <= value.size &&
+    value.items.every(validate);
 }
 
 function articleFields(value: Record<string, unknown>): boolean {
@@ -114,7 +116,7 @@ function articleFields(value: Record<string, unknown>): boolean {
     isFlag(value.view_status)
   );
 }
-export const isArticleSummary = (value: unknown): value is ArticleSummary =>
+const isArticleSummary = (value: unknown): value is ArticleSummary =>
   isRecord(value) &&
   articleFields(value) &&
   hasNullableStrings(value, ["excerpt", "search_snippet"]);
@@ -141,12 +143,6 @@ export const isCategory = (value: unknown): value is Category =>
   (value.priority === null || isInteger(value.priority)) &&
   isCount(value.article_count);
 export const isCategories = arrayOf(isCategory);
-export type EditorLabel = {
-  id: number;
-  sort_id: number;
-  label_name: string;
-  label_description: string | null;
-};
 export const isEditorLabel = (value: unknown): value is EditorLabel =>
   isRecord(value) &&
   isId(value.id) &&
@@ -166,7 +162,7 @@ export const isSiteInfo = (value: unknown): value is SiteInfo =>
     "background_image",
     "avatar",
     "random_cover",
-  ]) && isRecord(value.media) && hasNullableStrings(value.media, siteMediaFields.map(([key]) => key));
+  ]) && isRecord(value.media) && hasNullableStrings(value.media, siteMediaKeys);
 export const isSiteStats = (
   value: unknown,
 ): value is { article_count: number; view_count: number } =>
@@ -180,7 +176,7 @@ export type HomeSection = {
   priority: number;
   enabled: boolean;
 };
-export const isHomeSection = (value: unknown): value is HomeSection =>
+const isHomeSection = (value: unknown): value is HomeSection =>
   isRecord(value) &&
   isId(value.id) &&
   isString(value.title) &&
@@ -246,7 +242,7 @@ export const isNote = (value: unknown): value is Note =>
   hasNullableStrings(value, ["username", "image_path", "create_time"]) &&
   isString(value.content) &&
   isFlag(value.is_public);
-export type PublicNote = Note & { like_count: number };
+type PublicNote = Note & { like_count: number };
 export const isNotePage = pageOf(
   (value): value is PublicNote =>
     isNote(value) && "like_count" in value && isCount(value.like_count),

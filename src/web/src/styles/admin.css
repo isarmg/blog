@@ -1,7 +1,32 @@
 @import "@xcss/web/admin-ui/styles.css";
 
-/* Administration owns column placement and domain content, shared roles own geometry. */
-.xocs-admin-app { display: contents; }
+.xocs-admin-app {
+  display: contents;
+  --xcss-server-corner-control: 8px;
+  --xcss-server-corner-panel: 14px;
+  --xcss-server-corner-notification: 16px;
+  --xcss-server-corner-dialog: 18px;
+  --xcss-server-corner-text-inset: 16px;
+  --admin-media-radius: 10px;
+}
+@media (forced-colors: none) {
+  :root[data-theme="light"] .xocs-admin-app {
+    --blog-admin-panel: rgb(249 252 255 / 72%);
+    :is(.xcss-admin-shell, .xcss-auth-shell) {
+      background: radial-gradient(ellipse at top left, #e1ecf6, transparent 68%), #f0f5f9;
+    }
+    :is(.xcss-auth-card, .xcss-content-panel, .xcss-content-card, .xcss-dialog,
+      .xcss-table-scroll:not(.xcss-content-panel *):not(:has(.xcss-content-table))) {
+      --xcss-bg-panel: var(--blog-admin-panel);
+      &:not(:is(.xcss-auth-card, .xcss-content-panel, .xcss-content-card, .xcss-dialog) *) {
+        backdrop-filter: blur(6px);
+      }
+    }
+    :is(.xcss-toast, .xcss-error, .xcss-empty, .xcss-loading, .xcss-select-panel, .xcss-content-table tr) {
+      --xcss-bg-panel: var(--blog-admin-panel);
+    }
+  }
+}
 .xocs-admin-app[data-xcss-scope] :is(.xcss-button, .xcss-input, .xcss-navigation a,
   .xcss-content-panel, .xcss-table-scroll, .xcss-content-table tr, .xcss-content-card,
   .xcss-toast, .xcss-error, .xcss-empty, .xcss-loading, .xcss-auth-card,
@@ -9,6 +34,13 @@
   border-radius: var(--xcss-server-corner-extent);
 }
 .xocs-admin-app[data-xcss-scope] [data-xcss-server-corner="none"] { border-radius: 0; }
+@media (forced-colors: none) {
+  .xocs-admin-app[data-xcss-scope] [data-admin-corner]:not([data-xcss-server-corner="none"]) {
+    border-radius: var(--admin-corner-radius);
+    clip-path: var(--admin-corner-clip);
+    &[data-admin-corner="photo"] { border-radius: 0; }
+  }
+}
 /* The shared popover can be shown as soon as the browser lays it out. */
 .xocs-admin-app[data-xcss-scope] .xcss-select .xcss-select-panel:popover-open { visibility: visible; }
 .xocs-admin-app .xcss-content-card > .xcss-content-card__inner,
@@ -106,17 +138,17 @@
 .xocs-admin-workspace .editor-markdown-preview a { color: var(--xcss-text-link); }
 .xocs-admin-workspace .editor-markdown-preview :not(pre) > code { background: var(--xcss-bg-page); color: var(--xcss-text-primary); }
 .xocs-admin-workspace .editor-markdown-preview :is(pre,blockquote) { margin: 0; padding: 0.75rem; }
-.xocs-admin-workspace .editor-markdown-preview pre { border: 1px solid var(--xcss-block-border); background: var(--xcss-bg-page); color: var(--xcss-text-primary); border-radius: var(--xcss-server-corner-panel); }
+.xocs-admin-workspace .editor-markdown-preview pre { border: 1px solid var(--xcss-block-border); background: var(--xcss-bg-page); color: var(--xcss-text-primary); border-radius: var(--xcss-server-corner-control); }
 .xocs-admin-workspace .editor-markdown-preview blockquote { border-inline-start: 1px solid var(--xcss-block-border); color: var(--xcss-block-muted); }
-.xocs-admin-workspace .editor-markdown-preview img { display: block; max-width: 100%; height: auto; border-radius: var(--xcss-server-corner-panel); }
-.xocs-admin-workspace .editor-markdown-preview .article-media { margin: 0; border-radius: var(--xcss-server-corner-panel); }
+.xocs-admin-workspace .editor-markdown-preview img { display: block; max-width: 100%; height: auto; border-radius: var(--admin-media-radius); }
+.xocs-admin-workspace .editor-markdown-preview .article-media { margin: 0; border-radius: var(--admin-media-radius); }
 .xocs-admin-workspace .moderation-photo { display: inline-flex; align-items: center; border: 0; padding: 0; background: transparent; cursor: zoom-in; }
-.xocs-admin-workspace .moderation-photo img { display: block; width: 72px; height: 56px; object-fit: cover; border-radius: var(--xcss-server-corner-panel); }
+.xocs-admin-workspace .moderation-photo img { display: block; width: 72px; height: 56px; object-fit: cover; border-radius: var(--admin-media-radius); }
 .xocs-admin-workspace .xocs-settings-form .xcss-content-panel + .xcss-content-panel { margin-block-start: var(--xcss-content-spacing); }
 .xocs-admin-workspace .site-media-grid { align-items: start; row-gap: var(--xcss-content-spacing); }
 .xocs-admin-workspace .site-media-field { display: grid; min-width: 0; }
 .xocs-admin-workspace .site-media-field > .xcss-button { justify-self: start; }
-.xocs-admin-workspace .site-media-preview { display: block; max-inline-size: 100%; max-block-size: 18rem; margin-block-start: .75rem; object-fit: contain; border-radius: var(--xcss-server-corner-control); }
+.xocs-admin-workspace .site-media-preview { display: block; max-inline-size: 100%; max-block-size: 18rem; margin-block-start: .75rem; object-fit: contain; border-radius: var(--admin-media-radius); }
 .xocs-admin-workspace video.site-media-preview { inline-size: 100%; }
 @media (max-width: 48rem) {
   .xocs-admin-workspace .form-grid,.xocs-dashboard-sections,.xcss-table.xcss-statistics-table tbody { grid-template-columns: minmax(0,1fr); }

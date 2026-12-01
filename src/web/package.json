@@ -1,6 +1,6 @@
 {
   "name": "blog-browser",
-  "version": "3.1.5",
+  "version": "3.1.6",
   "private": true,
   "type": "module",
   "engines": {
@@ -14,7 +14,7 @@
     "test:unit": "node --test ../../test/browser/browser-fixtures.test.mjs",
     "test:browser": "npm run test:browser:admin && npm run test:browser:public",
     "test:browser:admin": "node ../../test/browser/language.mjs && node ../../test/browser/configured-media.mjs && node ../../test/browser/article-video.mjs && node ../../test/browser/editor-preview.mjs && node ../../test/browser/management.mjs && node ../../test/browser/async-state.mjs",
-    "test:browser:public": "node ../../test/browser/react-runtime.mjs && node ../../test/browser/pending-comment-binding.mjs && node ../../test/browser/transport-lifecycle.mjs && node ../../test/browser/startup-failure.mjs && node ../../test/browser/public-recovery.mjs"
+    "test:browser:public": "node ../../test/browser/react-runtime.mjs && node ../../test/browser/public-layout.mjs && node ../../test/browser/pending-comment-binding.mjs && node ../../test/browser/transport-lifecycle.mjs && node ../../test/browser/startup-failure.mjs && node ../../test/browser/public-recovery.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.12.1",

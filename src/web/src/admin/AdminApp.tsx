@@ -11,6 +11,7 @@ import { AdminWorkspace } from "./AdminLayout";
 import { clearValidation, languageHref, localizeValidation } from "../shared/language";
 import { DashboardPage } from "./pages/DashboardPage";
 import { ArticleListPage } from "./articles/ArticleListPage";
+import { observeAdminLogin } from "./admin-corners";
 
 function lazyPage<Props>(
   load: () => Promise<ComponentType<Props>>,
@@ -109,7 +110,7 @@ const XcssAdminApp = createXcssAdminApplication({
 
 export default function AdminApp() {
   return (
-    <div className="xocs-admin-app" data-xcss-scope="">
+    <div ref={observeAdminLogin} className="xocs-admin-app" data-xcss-scope="">
       <XcssAdminApp />
     </div>
   );

@@ -1,19 +1,9 @@
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useCallback, useLayoutEffect, useRef, type ReactNode, type RefCallback } from "react";
 
-export type ImagePreview = { src: string; alt?: string };
+export { safeImageUrl } from "./site-media";
 
-export function safeImageUrl(value: string | null | undefined) {
-  if (!value) return null;
-  try {
-    const url = new URL(value, window.location.origin);
-    return ["http:", "https:", "blob:"].includes(url.protocol)
-      ? url.href
-      : null;
-  } catch {
-    return null;
-  }
-}
+export type ImagePreview = { src: string; alt?: string };
 
 function isInViewport(element: HTMLElement) {
   const box = element.getBoundingClientRect();

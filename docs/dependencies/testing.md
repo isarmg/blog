@@ -20,7 +20,7 @@
 ```sh
 cd src/web
 npm ci
-npx playwright install --with-deps chromium firefox
+npx playwright install --with-deps --only-shell chromium firefox
 npm run test:unit
 npm run test:browser
 ```

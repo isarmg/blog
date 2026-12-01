@@ -113,16 +113,32 @@ async function widthCheck(page, wideSelector) {
 async function checkPhotoContour(photo) {
   await expect(photo).toHaveCSS('clip-path', /^path\("M.+Z"\)$/i);
   await expect(photo).toHaveCSS('border-top-left-radius', '0px');
-  const { extent, rightJoin, leftJoin, width, height } = await photo.evaluate(element => {
+  const geometry = () => photo.evaluate(element => {
     const clip = element.style.getPropertyValue('--public-corner-clip');
-    const [, extent, rightJoin] = clip.match(/^path\("M([\d.]+) 0L([\d.]+) 0/);
-    const leftPoints = [...clip.matchAll(/L0 ([\d.]+)(?=L)/g)].map(([, y]) => Number(y));
+    const [, start, rightJoin] = clip.match(/^path\("M([\d.]+) 0L([\d.]+) 0/);
+    const points = [...clip.matchAll(/L([\d.]+) ([\d.]+)/g)].map(([, x, y]) => [Number(x), Number(y)]);
+    const leftJoin = Math.min(...points.filter(([x]) => x === 0).map(([, y]) => y));
     const { width, height } = element.getBoundingClientRect();
-    return { extent: Number(extent), rightJoin: Number(rightJoin), leftJoin: Math.min(...leftPoints), width, height };
+    const extent = Number(start);
+    const diagonal = Math.min(...points
+      .map(([x, y]) => [width - x, y])
+      .filter(([x, y]) => x >= 0 && x <= extent && y >= 0 && y <= extent)
+      .map(([x, y]) => Math.max(x, y))) / extent;
+    const sizeError = Math.max(
+      Math.abs(extent - Math.min(24, .24 * Math.min(width, height))),
+      Math.abs(width - Number(rightJoin) - extent),
+      Math.abs(leftJoin - extent),
+    );
+    return { sized: sizeError < .1, g3: diagonal >= .16 && diagonal <= .22 };
   });
-  assert.ok(extent > 0 && extent <= Math.min(24, height * .32));
-  assert.ok(Math.abs(width - rightJoin - extent) < .1);
-  assert.equal(leftJoin, extent, 'The two axes use the same physical corner extent');
+  await expect.poll(geometry, { message: 'Photo corners retain the G3 profile and capped extent on both axes' })
+    .toEqual({ sized: true, g3: true });
+}
+async function checkCircularAvatar(avatar) {
+  await expect(avatar).toHaveCSS('clip-path', 'none');
+  await expect(avatar).toHaveCSS('border-top-left-radius', '50%');
+  const { width, height } = await avatar.boundingBox();
+  assert.ok(Math.abs(width - height) < 1, 'Avatars have equal axes for a circular mask');
 }
 async function checkAlbumCard(card) {
   await checkPhotoContour(card);
@@ -181,6 +197,7 @@ try {
           if (path === '/') {
             await expect(page.locator('.article-card-excerpt')).toHaveCount(0);
             await expect(page.locator('.article-card h3').first()).toHaveText(longArticleTitle);
+            await checkCircularAvatar(page.locator('.aside-avatar'));
           }
           if (path === '/menory') {
             await expect(page.locator('.journey-item')).toHaveCount(15);
@@ -191,7 +208,26 @@ try {
             await checkPhotoContour(page.locator('.journey-picture').first());
           }
           if (path === '/travel' || path === '/love') {
-            await checkAlbumCard(page.locator('.travel-photo-card').first());
+            const card = page.locator('.travel-photo-card').first();
+            await checkAlbumCard(card);
+            if (path === '/travel' && width === 390) {
+              await card.evaluate(element => { element.style.width = '96px'; });
+              await checkPhotoContour(card);
+              await card.evaluate(element => element.style.removeProperty('width'));
+              await checkPhotoContour(card);
+              if (engine === chromium) {
+                await page.emulateMedia({ forcedColors: 'active' });
+                try {
+                  await expect(card).toHaveCSS('clip-path', 'none');
+                  assert.ok(await card.evaluate(element => Number.parseFloat(getComputedStyle(element).borderTopLeftRadius) > 0));
+                  await card.focus();
+                  await page.keyboard.press('Shift+Tab');
+                  await page.keyboard.press('Tab');
+                  await expect(card).toBeFocused();
+                  await expect(card).toHaveCSS('outline-style', 'solid');
+                } finally { await page.emulateMedia({ forcedColors: null }); }
+              }
+            }
           }
           assert.equal(await page.getByRole('alert').count(), 0, path);
         }
@@ -199,6 +235,7 @@ try {
         await expect(page.locator('.love-clock [data-unit=days] strong')).toHaveText('7');
         await expect(page.locator('.love-clock [data-unit=years] strong')).toHaveText('0');
         await expect(page.locator('.love-wave')).toBeVisible();
+        await checkCircularAvatar(page.locator('.love-avatar').first());
         await expect(page.locator('.love-tab-icon')).toHaveCount(3);
         await expect(page.getByRole('link', { name: 'A letter for you', exact: true })).toHaveAttribute('href', '/letter?lang=en');
         await expect(page.locator('.love-countdown')).toContainText('Today is the day');

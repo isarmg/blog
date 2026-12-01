@@ -1,21 +1,21 @@
 import { t } from "@xcss/web/admin-ui/i18n";
 import { DisplayError, type ResponseValidator } from "../../api/client";
 import { isUploadedImage } from "../../api/admin-contracts";
-import { isRecord } from "../../api/contracts";
+import { isCount, isId, isRecord } from "../../api/contracts";
 import { uploadFilename } from "./upload-filename";
 
 type MediaClient = {
   request<T>(path: string, validate: ResponseValidator<T>, options?: RequestInit): Promise<T>;
 };
 
-export type MediaKind = 'image' | 'video';
+type MediaKind = 'image' | 'video';
 
 export const imageTypes = 'image/png,image/jpeg,image/gif,image/webp';
 export const videoTypes = 'video/mp4,video/webm';
 
 function isUploadedVideo(value: unknown): value is { id: number; path: string; mime_type: string; size: number } {
-  if (!isRecord(value) || !Number.isSafeInteger(value.id) || Number(value.id) < 1
-    || !Number.isSafeInteger(value.size) || Number(value.size) < 1 || typeof value.path !== 'string') return false;
+  if (!isRecord(value) || !isId(value.id) || !isCount(value.size) || value.size === 0
+    || typeof value.path !== 'string') return false;
   const extension = /^\/media\/[a-f0-9]{64}\.(mp4|webm)$/.exec(value.path)?.[1];
   return Boolean(extension && value.mime_type === `video/${extension}`);
 }

@@ -35,7 +35,7 @@ function HomeArticleCard({ item }: { item: ArticleSummary }) {
         className="article-card-cover"
         src={safeMediaUrl(item.article_cover)}
       >
-        <h3 className="article-card-title">{item.article_title}</h3>
+        <h3 className="article-card-title"><span>{item.article_title}</span></h3>
       </ArticleCardCover>
     </ArticleCard>
   );
@@ -103,7 +103,7 @@ function HomeAside({
   return (
     <aside className="home-aside" aria-label={t("网站侧栏", "Site sidebar")}>
       <section className="aside-profile" ref={publicCorner.panel}>
-        <div className="aside-avatar" ref={publicCorner.photo}>
+        <div className="aside-avatar">
           {avatar
             ? <img src={avatar} alt={t("站长头像", "Site owner avatar")} />
             : <span aria-hidden="true">{initial}</span>}

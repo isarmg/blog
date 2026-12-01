@@ -6,7 +6,7 @@ const packageUrl = new URL('../../../src/web/package.json', import.meta.url);
 const requireWeb = createRequire(packageUrl);
 const web = fileURLToPath(new URL('./', packageUrl));
 
-export async function preview(dist) {
+export async function preview(dist = process.env.BLOG_WEB_DIST) {
   const { preview: serve } = await import(pathToFileURL(requireWeb.resolve('vite')).href);
   const server = await serve({
     root: web,

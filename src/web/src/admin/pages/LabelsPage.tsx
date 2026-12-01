@@ -6,7 +6,7 @@ import {
 } from "../../api/contracts";
 import { publicErrorMessage } from "../../api/client";
 import { t } from "@xcss/web/admin-ui/i18n";
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useAdminApplication } from "@xcss/web/admin-shell";
 import {
   Button,
@@ -21,14 +21,17 @@ import {
 } from "@xcss/web/admin-ui";
 import { categoryOptions, usePublicCategories } from "../category-options";
 
+const labelsPath = "/api/v1/content/labels";
+
 export function LabelsPage() {
   const { client, notify } = useAdminApplication();
-  const [labels, setLabels] = useState<EditorLabel[]>([]);
+  const [labels, setLabels] = useState<EditorLabel[] | null>(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [sortId, setSortId] = useState(0);
   const [editing, setEditing] = useState<number | null>(null);
   const [failure, setFailure] = useState("");
+  const [loadFailure, setLoadFailure] = useState("");
   const [version, setVersion] = useState(0);
   const [saving, setSaving] = useState(false);
   const editOpener = useRef<HTMLButtonElement>(null);
@@ -60,21 +63,19 @@ export function LabelsPage() {
   const canSave = categoryNames.has(sortId);
   useEffect(() => {
     const controller = new AbortController();
+    setLoadFailure("");
     void client
-      .request("/api/v1/content/labels", isEditorLabels, { signal: controller.signal })
+      .request(labelsPath, isEditorLabels, { signal: controller.signal })
       .then((value) => {
-        if (!controller.signal.aborted) {
-          setLabels(value);
-          setFailure("");
-        }
+        if (!controller.signal.aborted) setLabels(value);
       })
       .catch(() => {
         if (!controller.signal.aborted)
-          setFailure(t("标签加载失败", "Unable to load tags"));
+          setLoadFailure(t("标签加载失败", "Unable to load tags"));
       });
     return () => controller.abort();
   }, [client, version]);
-  function edit(item: EditorLabel, opener: HTMLButtonElement) {
+  const edit = useCallback((item: EditorLabel, opener: HTMLButtonElement) => {
     if (savePending.current) return;
     editOpener.current = opener;
     editingId.current = item.id;
@@ -82,15 +83,15 @@ export function LabelsPage() {
     setSortId(item.sort_id);
     setName(item.label_name);
     setDescription(item.label_description || "");
-  }
-  function reset() {
+  }, []);
+  const reset = useCallback(() => {
     editOpener.current = null;
     editingId.current = null;
     setEditing(null);
     setSortId(0);
     setName("");
     setDescription("");
-  }
+  }, []);
   function cancelEditing() {
     editOpener.current?.focus();
     reset();
@@ -106,11 +107,10 @@ export function LabelsPage() {
     const controller = new AbortController();
     savePending.current = controller;
     setSaving(true);
+    setFailure("");
     try {
       await client.request(
-        editing
-          ? `/api/v1/content/labels/${editing}`
-          : "/api/v1/content/labels",
+        editing ? `${labelsPath}/${editing}` : labelsPath,
         isEditorLabel,
         {
           method: editing ? "PUT" : "POST",
@@ -126,7 +126,6 @@ export function LabelsPage() {
       reset();
       setVersion((v) => v + 1);
       notify(t("标签已保存", "Tag saved"));
-      setFailure("");
     } catch (reason) {
       if (!controller.signal.aborted)
         setFailure(
@@ -151,7 +150,7 @@ export function LabelsPage() {
       }
     }
   }
-  async function remove(id: number) {
+  const remove = useCallback(async (id: number) => {
     if (
       savePending.current ||
       deletePending.current ||
@@ -163,12 +162,12 @@ export function LabelsPage() {
     setDeleting(id);
     setFailure("");
     try {
-      await client.request(`/api/v1/content/labels/${id}`, isDeleted, {
+      await client.request(`${labelsPath}/${id}`, isDeleted, {
         method: "DELETE",
         signal: controller.signal,
       });
       if (controller.signal.aborted) return;
-      setLabels((current) => current.filter((item) => item.id !== id));
+      setLabels((current) => current?.filter((item) => item.id !== id) ?? null);
       if (editingId.current === id) reset();
       setVersion((v) => v + 1);
       notify(t("标签已删除", "Tag deleted"));
@@ -184,7 +183,33 @@ export function LabelsPage() {
         setDeleting(null);
       }
     }
-  }
+  }, [client, notify, reset]);
+  const rows = useMemo(() => labels?.map((item) => (
+    <tr key={item.id}>
+      <td>{item.id}</td>
+      <td><span className="xocs-taxonomy-name">{item.label_name}</span></td>
+      <td className="xcss-title-cell">{item.label_description || "—"}</td>
+      <td>
+        <span className="xocs-taxonomy-name">
+          {categoryNames.get(item.sort_id) || item.sort_id}
+        </span>
+      </td>
+      <td>
+        <div className="xcss-actions">
+          <Button onClick={(event) => edit(item, event.currentTarget)}>
+            {t("编辑", "Edit")}
+          </Button>
+          <Button
+            className="xcss-danger"
+            disabled={deleting !== null}
+            onClick={() => void remove(item.id)}
+          >
+            {t("删除", "Delete")}
+          </Button>
+        </div>
+      </td>
+    </tr>
+  )), [labels, categoryNames, deleting, edit, remove]);
   return (
     <section className="xcss-content-stack">
       <PageHeader>
@@ -192,9 +217,12 @@ export function LabelsPage() {
           <h1>{t("标签管理", "Tags")}</h1>
         </div>
       </PageHeader>
-      {failure && (
-        <ErrorState onRetry={() => setVersion((value) => value + 1)}>
-          {failure}
+      {(failure || loadFailure) && (
+        <ErrorState onRetry={() => {
+          setFailure("");
+          setVersion((value) => value + 1);
+        }}>
+          {failure || loadFailure}
         </ErrorState>
       )}
       {categoryFailure && <ErrorState onRetry={retryCategories}>{categoryFailure}</ErrorState>}
@@ -255,7 +283,7 @@ export function LabelsPage() {
             </Button>
           )}
         </form>
-        {labels.length ? (
+        {rows?.length ? (
           <Table aria-label={t("标签列表", "Tag list")}>
             <thead>
               <tr>
@@ -266,37 +294,12 @@ export function LabelsPage() {
                 <th>{t("操作", "Actions")}</th>
               </tr>
             </thead>
-            <tbody>
-              {labels.map((item) => (
-                <tr key={item.id}>
-                  <td>{item.id}</td>
-                  <td><span className="xocs-taxonomy-name">{item.label_name}</span></td>
-                  <td className="xcss-title-cell">{item.label_description || "—"}</td>
-                  <td>
-                    <span className="xocs-taxonomy-name">
-                      {categoryNames.get(item.sort_id) || item.sort_id}
-                    </span>
-                  </td>
-                  <td>
-                    <div className="xcss-actions">
-                      <Button onClick={(event) => edit(item, event.currentTarget)}>
-                        {t("编辑", "Edit")}
-                      </Button>
-                      <Button
-                        className="xcss-danger"
-                        disabled={deleting !== null}
-                        onClick={() => void remove(item.id)}
-                      >
-                        {t("删除", "Delete")}
-                      </Button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
+            <tbody>{rows}</tbody>
           </Table>
-        ) : (
+        ) : labels ? (
           <EmptyState>{t("暂无标签", "No tags yet")}</EmptyState>
+        ) : (
+          !loadFailure && <LoadingState>{t("正在加载标签…", "Loading tags…")}</LoadingState>
         )}
       </fieldset>
     </section>

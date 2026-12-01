@@ -113,7 +113,7 @@ try {
       const logoPreview = page.getByRole('img', { name: `${labels.logo} preview`, exact: true });
       await logoPreview.scrollIntoViewIfNeeded();
       await expect.poll(() => logoPreview.evaluate(node => node.naturalWidth)).toBeGreaterThan(0);
-      await expectRoundedSurface(logoPreview);
+      await expect(logoPreview).toHaveCSS('clip-path', /^path\(/);
       await expectRoundedSurface(page.locator('video.site-media-preview'));
 
       for (const [path, selector, value] of [

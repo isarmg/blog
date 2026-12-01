@@ -27,7 +27,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: 26.7.0
+          node-version-file: .node-version
           check-latest: false
       - name: Install locked Web dependencies
         run: npm --prefix src/web ci
@@ -65,7 +65,7 @@ jobs:
 
       - name: Install browsers
         working-directory: src/web
-        run: npx playwright install --with-deps chromium firefox
+        run: npx playwright install --with-deps --only-shell chromium firefox
 
       - name: Verify React pages in Chromium and Firefox
         working-directory: src/web

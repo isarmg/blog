@@ -1,90 +1,35 @@
-import {
-  createServerCornerGeometry,
-  SERVER_CORNER_PHOTO_EXTENT,
-  type ServerCornerGeometry,
-} from "@xcss/web/admin-ui/server-corners";
+import { createServerCornerGeometry } from "@xcss/web/admin-ui/server-corners";
 import { useMemo, type Ref, type RefCallback } from "react";
+import { createCornerRef } from "../shared/corners";
 
-type PrepareCorner = (width: number, height: number) => (() => void) | undefined;
-const targets = new WeakMap<Element, PrepareCorner>();
-let observer: ResizeObserver | undefined;
-
-export function observePublicCorner(element: HTMLElement, prepare: PrepareCorner) {
-  if (!CSS.supports("clip-path", 'path(evenodd, "M0 0H1V1Z")')) return;
-  const corners = observer ??= new ResizeObserver(entries => {
-    // Read all changed boxes before updating any paths.
-    const updates: (() => void)[] = [];
-    for (const { target, borderBoxSize: [box] } of entries) {
-      const prepare = targets.get(target);
-      if (prepare && box && box.inlineSize > 0 && box.blockSize > 0) {
-        const update = prepare(box.inlineSize, box.blockSize);
-        if (update) updates.push(update);
-      }
-    }
-    for (const update of updates) update();
-  });
-  targets.set(element, prepare);
-  corners.observe(element, { box: "border-box" });
-  return () => {
-    corners.unobserve(element);
-    targets.delete(element);
-  };
-}
-
+// Each corner occupies at most this many pixels and this share of the shorter edge.
 const extents = {
-  photo: 24,
-  control: 14,
-  panel: 28,
-  card: 32,
-  dialog: 36,
+  photo: [24, .24],
+  control: [13, .4],
+  header: [17, .45],
+  menu: [24, .32],
+  panel: [22, .25],
+  card: [28, .22],
+  dialog: [32, .22],
 } as const;
 export type PublicCornerRole = keyof typeof extents;
 
-function clipSurface({ width, height, corners }: ServerCornerGeometry) {
-  // Cut out just the corners. An overlapping inner rectangle would put
-  // coincident edges on the clip boundary and can leave antialiased seams.
-  const vertices = [[width, 0], [width, height], [0, height], [0, 0]];
-  const cuts = corners.map(({ points }, index) => {
-    const [x, y] = vertices[index];
-    const arc = points.map(point => `L${point.x.toFixed(6)} ${point.y.toFixed(6)}`).join("");
-    return `M${x} ${y}${arc}Z`;
-  }).join("");
-  return `path(evenodd, "M-96 -96H${width + 96}V${height + 96}H-96Z${cuts}")`;
+export function createPublicCornerGeometry(role: PublicCornerRole, width: number, height: number, tolerance = .05) {
+  const [maximum, ratio] = extents[role];
+  return createServerCornerGeometry({
+    width, height, extent: Math.min(maximum, Math.min(width, height) * ratio), tolerance,
+  });
 }
 
-function cornerRef(role: PublicCornerRole): RefCallback<HTMLElement> {
-  return element => {
-    if (!element) return;
-    const unobserve = observePublicCorner(element, (width, height) => {
-      const shortSide = Math.min(width, height);
-      const relativeExtent = shortSide * (role === "photo" ? SERVER_CORNER_PHOTO_EXTENT : .4);
-      const geometry = createServerCornerGeometry({
-        width, height, extent: Math.min(extents[role], relativeExtent), tolerance: .05,
-      });
-      // Only trim the four corners of surfaces. Leave room outside the box
-      // for native focus rings, shadows, and positioned descendants.
-      const clip = role === "photo"
-        ? `path("${geometry.path}")`
-        : clipSurface(geometry);
-      return () => {
-        element.style.setProperty("--public-corner-clip", clip);
-        element.style.setProperty("--public-corner-shadow-radius", `${geometry.extent / 2}px`);
-        element.dataset.publicCorner = role;
-      };
-    });
-    if (!unobserve) return;
-    return () => {
-      unobserve();
-      delete element.dataset.publicCorner;
-      element.style.removeProperty("--public-corner-clip");
-      element.style.removeProperty("--public-corner-shadow-radius");
-    };
-  };
+function cornerRef(role: PublicCornerRole) {
+  return createCornerRef("public", role, (width, height) => createPublicCornerGeometry(role, width, height));
 }
 
 export const publicCorner = {
   photo: cornerRef("photo"),
   control: cornerRef("control"),
+  header: cornerRef("header"),
+  menu: cornerRef("menu"),
   panel: cornerRef("panel"),
   card: cornerRef("card"),
   dialog: cornerRef("dialog"),

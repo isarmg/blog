@@ -23,13 +23,19 @@ export function useBrowseParams() {
     }
     setSearch(url.search);
   }, []);
-  return { params: new URLSearchParams(search), navigate };
+  const params = new URLSearchParams(search);
+  return {
+    params,
+    navigate,
+    page: browsePage(params),
+    setPage: (page: number) => navigate({ page: pageParam(page) }),
+  };
 }
-export function browsePage(params: URLSearchParams) {
+function browsePage(params: URLSearchParams) {
   const page = Number(params.get("page"));
   return Number.isSafeInteger(page) && page > 0 ? Math.min(page, 100_000) : 1;
 }
-export function pageParam(page: number) {
+function pageParam(page: number) {
   return page === 1 ? null : String(page);
 }
 

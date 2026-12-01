@@ -83,9 +83,12 @@ export async function request<T>(
   validate: ResponseValidator<T>,
   { signal, ...init }: RequestInit = {},
 ): Promise<T> {
-  const headers = new Headers(init.headers);
-  if (init.body !== undefined && !headers.has("Content-Type"))
-    headers.set("Content-Type", "application/json");
+  let headers = init.headers;
+  if (init.body !== undefined) {
+    const bodyHeaders = new Headers(headers);
+    if (!bodyHeaders.has("Content-Type")) bodyHeaders.set("Content-Type", "application/json");
+    headers = bodyHeaders;
+  }
   const data = await requestJson<unknown>(path, {
     ...init,
     headers,

@@ -12,16 +12,34 @@ async function verifyStyleScope(page, active, inactive) {
   assert.ok(!sheets.some(href => href?.includes(`/assets/${inactive}-`)));
 }
 
+function assertG3TopRight(clip, right, extent) {
+  const distances = [...clip.matchAll(/L([\d.]+) ([\d.]+)/g)]
+    .map(([, x, y]) => [right - Number(x), Number(y)])
+    .filter(([x, y]) => x >= 0 && x <= extent && y >= 0 && y <= extent)
+    .map(([x, y]) => Math.max(x, y));
+  const diagonal = Math.min(...distances) / extent;
+  // The G3 profile crosses the diagonal near 19% of the corner box. A
+  // quarter circle with the same extent would cut inward about 29%.
+  assert.ok(diagonal >= .16 && diagonal <= .22, `Unexpected corner profile (${diagonal})`);
+}
+
 async function verifyArticleCardCorners(card) {
   await expect(card).toHaveCSS('clip-path', /^path\("M.+Z"\)$/i);
   const paint = await card.evaluate(element => {
     const contour = getComputedStyle(element);
+    const { width, height } = element.getBoundingClientRect();
     const outline = element.querySelector('.article-card-outline > path');
     const coverClip = element.querySelector('.article-card-outline clipPath > path');
     return { mask: contour.maskImage, border: contour.borderImageSource,
       background: contour.backgroundColor, outline: outline.getAttribute('d'),
-      coverClip: coverClip.getAttribute('d'), rule: getComputedStyle(outline).fillRule };
+      coverClip: coverClip.getAttribute('d'), rule: getComputedStyle(outline).fillRule,
+      width, height, clip: element.style.getPropertyValue('--article-card-clip') };
   });
+  const [, start, rightJoin] = paint.clip.match(/^path\("M([\d.]+) 0L([\d.]+) 0/);
+  const extent = Number(start);
+  assert.ok(Math.abs(extent - Math.min(28, .22 * Math.min(paint.width, paint.height))) < .1);
+  assert.ok(Math.abs(paint.width - Number(rightJoin) - extent) < .1);
+  assertG3TopRight(paint.clip, paint.width, extent);
   assert.equal(paint.mask, 'none');
   assert.equal(paint.border, 'none');
   assert.notEqual(paint.background, 'rgba(0, 0, 0, 0)', 'The surface fills the card before clipping');
@@ -38,6 +56,7 @@ async function verifyArticleCardCorners(card) {
     return [contains(right - 2, top + 2), contains(right - 2, bottom - 2), contains(right - 15, (top + bottom) / 2)];
   });
   assert.deepEqual(hit, [false, false, true], 'The right corners and the card use the same clipping path');
+  return extent;
 }
 
 async function verifyArticleCardPaint(browser, cover = null) {
@@ -57,7 +76,7 @@ async function verifyArticleCardPaint(browser, cover = null) {
     await page.goto(`${base}/?lang=zh-CN`);
     const card = page.locator('.article-card').first();
     await expect(card).toBeVisible();
-    await verifyArticleCardCorners(card);
+    const extent = await verifyArticleCardCorners(card);
     await page.evaluate(() => document.fonts.ready);
     await card.evaluate(element => window.scrollBy(0, element.getBoundingClientRect().top - 110));
     if (cover) {
@@ -65,7 +84,8 @@ async function verifyArticleCardPaint(browser, cover = null) {
       await card.hover();
     }
     const { right, top, bottom } = await card.evaluate(element => element.getBoundingClientRect().toJSON());
-    const clip = { x: Math.floor(right) - 28, y: Math.floor(top) - 4, width: 32, height: Math.ceil(bottom - top) + 9 };
+    const scanWidth = Math.ceil(extent) + 4;
+    const clip = { x: Math.floor(right) - scanWidth, y: Math.floor(top) - 4, width: scanWidth + 4, height: Math.ceil(bottom - top) + 9 };
     await page.addStyleTag({ content: '.public-header, .public-tools { visibility: hidden; }' });
     const settlePaint = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     await settlePaint();
@@ -77,7 +97,7 @@ async function verifyArticleCardPaint(browser, cover = null) {
     await card.evaluate(element => { element.style.visibility = 'hidden'; });
     await settlePaint();
     const backdrop = await page.screenshot({ clip });
-    const pixels = await page.evaluate(async ({ visible, withoutOutline, backdrop, clip, right, top, bottom }) => {
+    const pixels = await page.evaluate(async ({ visible, withoutOutline, backdrop, clip, right, top, bottom, extent }) => {
       async function decode(base64) {
         const png = Uint8Array.from(atob(base64), character => character.charCodeAt(0));
         const image = await createImageBitmap(new Blob([png], { type: 'image/png' }));
@@ -95,22 +115,31 @@ async function verifyArticleCardPaint(browser, cover = null) {
       const index = (x, y) => (y * paint.width + x) * 4;
       const rgb = (data, x, y) => data.slice(index(x, y), index(x, y) + 3);
       const range = (start, end) => Array.from({ length: end - start + 1 }, (_, i) => start + i);
-      const outlineAcross = (firstRow, lastRow, contrast) => range(fromRight(24), fromRight(4)).every(x =>
+      const cornerColumns = range(fromRight(.86 * extent), fromRight(.14 * extent));
+      const outlineAcross = (firstRow, lastRow, contrast) => cornerColumns.every(x =>
         range(firstRow, lastRow).some(y => {
           const i = index(x, y);
           return paint.data[i] >= 245 && paint.data[i] - coverAndSurface.data[i] >= contrast;
         }));
-      const exterior = range(fromRight(7), fromRight(-2)).flatMap(x =>
-        [...range(fromTop(-2), fromTop(7)), ...range(fromBottom(7), fromBottom(-2))].map(y =>
+      const exteriorDepth = .14 * extent;
+      const exterior = range(fromRight(exteriorDepth), fromRight(-2)).flatMap(x =>
+        [...range(fromTop(-2), fromTop(exteriorDepth)), ...range(fromBottom(exteriorDepth), fromBottom(-2))].map(y =>
           Math.max(...rgb(paint.data, x, y).map((channel, i) => Math.abs(channel - background.data[index(x, y) + i])))));
-      return { topEdge: outlineAcross(fromTop(0), fromTop(44), 12),
-        bottomEdge: outlineAcross(fromBottom(44), fromBottom(0), 4), exteriorDelta: Math.max(...exterior) };
+      const edgeDepth = extent + 4;
+      return { topEdge: outlineAcross(fromTop(0), fromTop(edgeDepth), 12),
+        bottomEdge: outlineAcross(fromBottom(edgeDepth), fromBottom(0), 4), exteriorDelta: Math.max(...exterior) };
     }, { visible: visible.toString('base64'), withoutOutline: withoutOutline.toString('base64'),
-      backdrop: backdrop.toString('base64'), clip, right, top, bottom });
+      backdrop: backdrop.toString('base64'), clip, right, top, bottom, extent });
     assert.ok(pixels.topEdge, 'White paint follows the full sampled upper-right curve');
     assert.ok(pixels.bottomEdge, 'White paint follows the full sampled lower-right curve');
     assert.ok(pixels.exteriorDelta <= 2, `Card paint must not leak into the cut-off right corners (RGB delta ${pixels.exteriorDelta})`);
     if (cover) {
+      await card.evaluate(element => {
+        element.style.width = '112px';
+        element.style.height = '70px';
+      });
+      await expect.poll(() => card.evaluate(element => element.style.getPropertyValue('--article-card-clip')))
+        .toMatch(/^path\("M15\.4 0L96\.6 0/);
       await card.evaluate(element => {
         element.style.width = '4px';
         element.style.height = '4px';
@@ -362,7 +391,7 @@ async function verifyNavigationCorners(page) {
   const surface = header.locator('.public-header-surface');
   await expect(header).toHaveCSS('height', '44px');
   await expect(surface).toHaveCSS('clip-path', /^path\(evenodd, "M.+Z"\)$/i);
-  await expect(surface).toHaveCSS('backdrop-filter', 'blur(14px)');
+  await expect(surface).toHaveCSS('backdrop-filter', 'blur(18px)');
   await expect(page.locator('.aside-profile')).toHaveCSS('clip-path', /^path\(evenodd, "M.+Z"\)$/i);
 
   const toggle = page.getByRole('button', { name: /^(Open|Close) navigation$/ });
@@ -388,8 +417,41 @@ async function verifyNavigationCorners(page) {
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
 
   await page.setViewportSize({ width: 1366, height: 900 });
-  await expect(header).toHaveCSS('height', '38px');
+  await expect.poll(() => header.evaluate(element => {
+    const height = element.getBoundingClientRect().height;
+    return height >= 36 && height <= 38;
+  }), { message: 'Desktop navigation is between 36 and 38 CSS px tall' }).toBe(true);
+  await expect(surface).toHaveCSS('clip-path', /^path\(evenodd, "M.+Z"\)$/i);
+  const desktopClip = await surface.evaluate(element => element.style.getPropertyValue('--public-corner-clip'));
+  const [, right, join] = desktopClip.match(/M([\d.]+) 0L([\d.]+) 0(?:\.0+)?L/);
+  assertG3TopRight(desktopClip, Number(right), Number(right) - Number(join));
+  await expect(surface).toHaveCSS('background-color', 'rgba(245, 251, 251, 0.56)');
+  await expect(surface).toHaveCSS('backdrop-filter', 'blur(18px)');
   await expect(home).toBeFocused();
+  // This runner's Firefox does not emulate the OS forced-color palette.
+  if (page.context().browser().browserType().name() === 'chromium') {
+    await page.emulateMedia({ forcedColors: 'active' });
+    try {
+      assert.ok(await page.evaluate(() => matchMedia('(forced-colors: active)').matches));
+      await expect(surface).toHaveCSS('clip-path', 'none');
+      await expect(home).toHaveCSS('outline-style', 'solid');
+      const card = page.locator('.article-card').first();
+      await expect(card).toHaveCSS('clip-path', 'none');
+      await expect(card.locator('.article-card-outline')).toBeHidden();
+      await expect(card).toHaveCSS('border-top-style', 'solid');
+      await expect(card).toHaveCSS('border-top-width', '2px');
+      assert.ok(await card.evaluate(element => Number.parseFloat(getComputedStyle(element).borderTopLeftRadius) > 0));
+      await card.focus();
+      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press('Tab');
+      await expect(card).toBeFocused();
+      await expect(card).toHaveCSS('outline-style', 'solid');
+      console.log('chromium: forced colors retain native card borders and keyboard focus');
+    } finally {
+      await page.emulateMedia({ forcedColors: null });
+      await home.focus();
+    }
+  }
   await page.keyboard.press('Tab');
   await expect(love).toBeFocused();
   await page.setViewportSize({ width: 320, height: 480 });

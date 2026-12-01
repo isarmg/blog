@@ -1,7 +1,7 @@
 @media not all and (forced-colors: active) {
   .public-site.original-public [data-public-corner] {
     clip-path: var(--public-corner-clip);
-    border-radius: var(--public-corner-shadow-radius);
+    border-radius: var(--public-corner-radius);
   }
 
   .public-site.original-public [data-public-corner="photo"] {

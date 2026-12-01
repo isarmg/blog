@@ -7,20 +7,16 @@ import {
 } from "../../api/contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
-import { ArticleCard } from "../ArticleCard";
-import { ArticleCardCover } from "../ArticleCardCover";
+import { ArticleListCard } from "../ArticleCard";
 import { BrowseError, BrowsePager, useBrowseFocus } from "../BrowsePager";
 import { PublicChrome } from "../PublicChrome";
 import { publicCorner, useCornerRef } from "../public-corners";
 import { languageHref } from "../../shared/language";
 import {
   useBrowseParams,
-  browsePage,
-  pageParam,
   useCorrectedPage,
   useBrowseData,
 } from "../browse";
-import { safeHttpUrl } from "../http-url";
 
 function articleExcerpt(value: string | null): string {
   if (!value) return "";
@@ -34,38 +30,32 @@ function articleExcerpt(value: string | null): string {
     .replace(/^(.{140}).+$/u, (_, prefix: string) => `${prefix.trimEnd()}…`);
 }
 
-function ArticleListCard({ item }: { item: ArticleSummary }) {
+function CategoryArticleCard({ item }: { item: ArticleSummary }) {
   const excerpt = articleExcerpt(item.search_snippet || item.excerpt);
   return (
-    <ArticleCard className="original-list-card" article={item}>
-      <ArticleCardCover
-        className="original-list-cover"
-        src={safeHttpUrl(item.article_cover)}
-      />
-      <div className="original-list-body">
-        <small>
-          {t("📅 发布于 ", "📅 Published ")}
-          <span>{formatUtcTime(item.create_time) || t("最近", "Recently")}</span>
-        </small>
-        <h3>{item.article_title}</h3>
-        <p className="original-list-stats">
-          🔥 {item.view_count}
-          {t(" 热度 📝 ", " views 📝 ")}
-          {item.comment_count}
-          {t(" 条评论 🧡 ", " comments 🧡 ")}
-          {item.like_count}
-          {t(" 点赞", " likes")}
-        </p>
-        {excerpt && <p className="original-list-excerpt">{excerpt}</p>}
-        <span className="original-list-tags">
-          <span>📁 {item.sort_name || t("记录", "Articles")}</span>
-          {item.label_name && <span>🏷 {item.label_name}</span>}
-          {item.view_status === 0 && (
-            <span>{t("🔒 需要密码", "🔒 Password required")}</span>
-          )}
-        </span>
-      </div>
-    </ArticleCard>
+    <ArticleListCard article={item}>
+      <small>
+        {t("📅 发布于 ", "📅 Published ")}
+        <span>{formatUtcTime(item.create_time) || t("最近", "Recently")}</span>
+      </small>
+      <h3>{item.article_title}</h3>
+      <p className="original-list-stats">
+        🔥 {item.view_count}
+        {t(" 热度 📝 ", " views 📝 ")}
+        {item.comment_count}
+        {t(" 条评论 🧡 ", " comments 🧡 ")}
+        {item.like_count}
+        {t(" 点赞", " likes")}
+      </p>
+      {excerpt && <p className="original-list-excerpt">{excerpt}</p>}
+      <span className="original-list-tags">
+        <span>📁 {item.sort_name || t("记录", "Articles")}</span>
+        {item.label_name && <span>🏷 {item.label_name}</span>}
+        {item.view_status === 0 && (
+          <span>{t("🔒 需要密码", "🔒 Password required")}</span>
+        )}
+      </span>
+    </ArticleListCard>
   );
 }
 
@@ -100,14 +90,12 @@ function FilterLoadError({ data, waitingTarget, filters }: {
 }
 
 export function CategoriesPage() {
-  const { params, navigate } = useBrowseParams();
+  const { params, navigate, page, setPage } = useBrowseParams();
   const initial =
     params.get("recommended") === "1" ? -1 : Number(params.get("sort_id") || 0);
   const initialLabel = Number(params.get("label_id") || 0);
   const selected = Number.isInteger(initial) ? initial : 0,
     label = Number.isInteger(initialLabel) ? initialLabel : 0;
-  const page = browsePage(params),
-    setPage = (value: number) => navigate({ page: pageParam(value) });
   const categoryData = useBrowseData(
     "/api/v1/categories",
     isCategories,
@@ -253,7 +241,7 @@ export function CategoriesPage() {
       >
         <h2>{t("🍃 发现", "🍃 Discover")}</h2>
         {articles?.items.map((item) => (
-          <ArticleListCard item={item} key={item.id} />
+          <CategoryArticleCard item={item} key={item.id} />
         ))}
         {!settlingFilter && articles?.total === 0 && (
           <div className="original-empty-articles">

@@ -1,8 +1,7 @@
 import { formatUtcTime } from "../../shared/utc-time";
 import { isArticlePage } from "../../api/contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
-import { ArticleCard } from "../ArticleCard";
-import { ArticleCardCover } from "../ArticleCardCover";
+import { ArticleListCard } from "../ArticleCard";
 import { BrowseError, BrowsePager, useBrowseFocus } from "../BrowsePager";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { PublicChrome } from "../PublicChrome";
@@ -10,12 +9,9 @@ import { publicCorner } from "../public-corners";
 import { languageHref } from "../../shared/language";
 import {
   useBrowseParams,
-  browsePage,
-  pageParam,
   useCorrectedPage,
   useBrowseData,
 } from "../browse";
-import { safeHttpUrl } from "../http-url";
 
 function Highlight({ text, pattern }: { text: string; pattern: RegExp | null }) {
   if (!pattern) return text;
@@ -59,10 +55,8 @@ function rememberOpenedResult(event: MouseEvent<HTMLElement>) {
 }
 
 export function SearchPage() {
-  const { params, navigate } = useBrowseParams();
-  const term = (params.get("q") || "").trim(),
-    page = browsePage(params),
-    setPage = (value: number) => navigate({ page: pageParam(value) });
+  const { params, navigate, page, setPage } = useBrowseParams();
+  const term = (params.get("q") || "").trim();
   const data = useBrowseData(
     term
       ? `/api/v1/articles?search=${encodeURIComponent(term)}&page=${page}&size=12`
@@ -150,33 +144,27 @@ export function SearchPage() {
           </div>
         )}
         {result?.items.map((item) => (
-          <ArticleCard className="original-list-card" article={item} key={item.id}>
-            <ArticleCardCover
-              className="original-list-cover"
-              src={safeHttpUrl(item.article_cover)}
-            />
-            <div className="original-list-body">
-              <small>
-                {item.search_snippet
-                  ? t("正文匹配", "Content match")
-                  : t("标题匹配", "Title match")}{" "}
-                · <span>{formatUtcTime(item.create_time) || "—"}</span>
-              </small>
-              <h3>
-                <Highlight text={item.article_title} pattern={pattern} />
-              </h3>
-              {item.search_snippet && (
-                <p className="search-snippet">
-                  <Highlight text={item.search_snippet} pattern={pattern} />
-                </p>
-              )}
-              <span className="original-list-tag">
-                {item.view_status
-                  ? t("公开", "Public")
-                  : t("需要访问密码", "Access password required")}
-              </span>
-            </div>
-          </ArticleCard>
+          <ArticleListCard article={item} key={item.id}>
+            <small>
+              {item.search_snippet
+                ? t("正文匹配", "Content match")
+                : t("标题匹配", "Title match")}{" "}
+              · <span>{formatUtcTime(item.create_time) || "—"}</span>
+            </small>
+            <h3>
+              <Highlight text={item.article_title} pattern={pattern} />
+            </h3>
+            {item.search_snippet && (
+              <p className="search-snippet">
+                <Highlight text={item.search_snippet} pattern={pattern} />
+              </p>
+            )}
+            <span className="original-list-tag">
+              {item.view_status
+                ? t("公开", "Public")
+                : t("需要访问密码", "Access password required")}
+            </span>
+          </ArticleListCard>
         ))}
         <BrowsePager
           ref={pagerRef}

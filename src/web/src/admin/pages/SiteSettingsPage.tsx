@@ -15,6 +15,7 @@ import {
 } from "@xcss/web/admin-ui";
 import { FilePicker } from "../media/FilePicker";
 import { isTextLengthValid } from "../text-length";
+import { adminPanelCorner, adminPhotoCorner } from "../admin-corners";
 
 type SiteMediaFieldKey = SiteMediaKey | "background_image" | "avatar";
 
@@ -51,7 +52,7 @@ const SiteMediaField = memo(function SiteMediaField({ field, label, value, onCha
       </Button>
       {preview && (video
         ? <video className="site-media-preview" src={preview} controls preload="none" aria-label={description} />
-        : <img className="site-media-preview" src={preview} alt={description} loading="lazy" />)}
+        : <img ref={adminPhotoCorner} className="site-media-preview" src={preview} alt={description} loading="lazy" />)}
     </div>
   );
 });
@@ -200,7 +201,7 @@ export function SiteSettingsPage() {
             disabled={busy}
             aria-label={t("网站设置", "Site settings")}
           >
-            <section className="xcss-content-panel">
+            <section ref={adminPanelCorner} className="xcss-content-panel">
               <h2>{t("基本信息", "Basic information")}</h2>
               <div className="form-grid">
                 <FormField label={t("网站名称", "Site name")}>
@@ -274,20 +275,20 @@ export function SiteSettingsPage() {
                 </p>
               </details>
             </section>
-            <section className="xcss-content-panel">
+            <section ref={adminPanelCorner} className="xcss-content-panel">
               <h2>{t("外观", "Appearance")}</h2>
               <div className="form-grid site-media-grid">
                 {mediaField("background_image", "背景图片", "Background image")}
                 {mediaField("avatar", "站长头像", "Site owner avatar")}
               </div>
             </section>
-            <section className="xcss-content-panel">
+            <section ref={adminPanelCorner} className="xcss-content-panel">
               <h2>{t("页面媒体", "Page media")}</h2>
               <div className="form-grid site-media-grid">
                 {siteMediaFields.map(([key, zh, en]) => mediaField(key, zh, en))}
               </div>
             </section>
-            <section className="xcss-content-panel">
+            <section ref={adminPanelCorner} className="xcss-content-panel">
               <h2>{t("随机封面", "Random covers")}</h2>
               <p className="xocs-field-help">
                 {t(

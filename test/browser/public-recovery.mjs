@@ -2241,8 +2241,8 @@ async function correctedPage(browser) {
     await expect(card.locator('.search-snippet')).toHaveText(highlighted.search_snippet);
     await expect(card.locator('.search-snippet mark')).toHaveText(['BLOG+(NEWS)', 'Blog+(News)']);
 
-    await page.setViewportSize({ width: 320, height: 720 });
     for (const path of ['/sort?lang=en&sort_id=2', `/search?lang=en&q=${longQuery}`]) {
+      await page.setViewportSize({ width: 320, height: 720 });
       await page.goto(`${base}${path}`);
       await expect(card).toHaveCount(2);
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
@@ -2262,8 +2262,9 @@ async function correctedPage(browser) {
 
       const fallback = card.first().locator('.original-list-cover > span');
       const imageCover = card.nth(1).locator('.original-list-cover');
+      const image = imageCover.locator('img');
       await expect(fallback).toHaveText('Let the spring breeze guide you');
-      await expect(imageCover.locator('img')).toHaveAttribute('src', `${base}${fixtureImage}`);
+      await expect(image).toHaveAttribute('src', `${base}${fixtureImage}`);
       await page.evaluate(() => document.documentElement.style.setProperty('font-size', '32px', 'important'));
       await expect(page.locator('html')).toHaveCSS('font-size', '32px');
       await expect.poll(() => fallback.evaluate(node => {
@@ -2277,12 +2278,30 @@ async function correctedPage(browser) {
       await expect.poll(() => imageCover.evaluate(node => {
         const { width, height } = node.getBoundingClientRect();
         return Math.abs(width / height - 16 / 10);
-      })).toBeLessThan(.01);
+      }), { message: 'The stacked photo cover keeps its 16:10 ratio' }).toBeLessThan(.01);
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+
+      await page.setViewportSize({ width: 640, height: 720 });
+      await page.mouse.move(0, 0);
+      await expect(image).toHaveCSS('object-fit', 'cover');
+      await expect(image).toHaveCSS('object-position', '50% 50%');
+      await expect.poll(() => card.evaluateAll(nodes => nodes.every(node => {
+        const bounds = node.getBoundingClientRect();
+        const style = getComputedStyle(node);
+        const cover = node.querySelector('.original-list-cover');
+        const frame = cover.getBoundingClientRect();
+        const body = node.querySelector('.original-list-body').getBoundingClientRect();
+        const imageBounds = cover.querySelector('img')?.getBoundingClientRect();
+        const close = (a, b) => Math.abs(a - b) < 1;
+        const top = bounds.top + parseFloat(style.borderTopWidth);
+        const bottom = bounds.bottom - parseFloat(style.borderBottomWidth);
+        return bottom - top > frame.width * 10 / 16 + 1 &&
+          close(frame.left, bounds.left + parseFloat(style.borderLeftWidth)) &&
+          close(frame.right, body.left) && close(frame.top, top) && close(frame.bottom, bottom) &&
+          (!imageBounds || ['left', 'right', 'top', 'bottom'].every(edge => close(imageBounds[edge], frame[edge])));
+      })), { message: 'The left cover fills the card even when long text makes it taller than 16:10' }).toBe(true);
       await page.evaluate(() => document.documentElement.style.removeProperty('font-size'));
     }
-    await page.setViewportSize({ width: 640, height: 720 });
-    for (const entry of await card.all()) await expect(entry).toHaveCSS('display', 'grid');
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 }

@@ -1,12 +1,12 @@
-import {
-  createServerCornerGeometry,
-  offsetServerCornerPath,
-} from "@xcss/web/admin-ui/server-corners";
+import { offsetServerCornerPath } from "@xcss/web/admin-ui/server-corners";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import type { ArticleSummary } from "../api/contracts";
 import { languageHref } from "../shared/language";
-import { observePublicCorner } from "./public-corners";
+import { safeHttpUrl } from "../shared/site-media";
+import { ArticleCardCover } from "./ArticleCardCover";
+import { observeCornerBox } from "../shared/corners";
+import { createPublicCornerGeometry } from "./public-corners";
 
 export function ArticleCard({ className, article, children }: {
   className: "article-card" | "original-list-card";
@@ -23,12 +23,10 @@ export function ArticleCard({ className, article, children }: {
     const outlinePath = outline.current;
     const coverPath = coverClip.current;
     if (!element || !outlinePath || !coverPath) return;
-    return observePublicCorner(element, (width, height) => {
-      const style = getComputedStyle(element);
-      const extent = Number.parseFloat(style.getPropertyValue("--article-card-corner"));
-      const border = Number.parseFloat(style.borderTopWidth);
+    return observeCornerBox(element, (width, height) => {
+      const border = Number.parseFloat(getComputedStyle(element).borderTopWidth);
       if (Math.min(width, height) <= 2 * border) return;
-      const contour = createServerCornerGeometry({ width, height, extent, tolerance: .02 });
+      const contour = createPublicCornerGeometry("card", width, height, .02);
       if (border >= contour.radius) return;
       const inside = offsetServerCornerPath(contour, -border);
       // The card clips the outer edge once. Extend the outline past it so
@@ -64,5 +62,17 @@ export function ArticleCard({ className, article, children }: {
         <path ref={outline} fillRule="evenodd" />
       </svg>
     </a>
+  );
+}
+
+export function ArticleListCard({ article, children }: {
+  article: ArticleSummary;
+  children: ReactNode;
+}) {
+  return (
+    <ArticleCard className="original-list-card" article={article}>
+      <ArticleCardCover className="original-list-cover" src={safeHttpUrl(article.article_cover)} />
+      <div className="original-list-body">{children}</div>
+    </ArticleCard>
   );
 }

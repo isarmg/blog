@@ -101,6 +101,7 @@ try {
       await expect(hidePreview).toHaveAttribute('aria-controls', previewId);
       await expect(rendered.getByRole('heading', { name: 'Initial preview', exact: true })).toBeInViewport({ ratio: 1 });
       await expectRoundedSurface(rendered);
+      await expect(rendered).toHaveCSS('clip-path', /^path\(/);
       await page.keyboard.press('Tab');
       await expect(page.getByRole('button', { name: 'Choose file: Insert content image', exact: true })).toBeFocused();
       await page.keyboard.press('Tab');

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useAdminApplication } from "@xcss/web/admin-shell";
 import { ErrorState, LoadingState, PageHeader, Table } from "@xcss/web/admin-ui";
 import { adminGroups } from "../AdminLayout";
+import { adminPanelCorner } from "../admin-corners";
 
 export function DashboardPage() {
   const { client } = useAdminApplication();
@@ -74,7 +75,7 @@ export function DashboardPage() {
       )}
       <div className="xocs-dashboard-sections">
         {adminGroups.map((group) => (
-          <section className="xcss-content-panel" key={group.id}>
+          <section ref={adminPanelCorner} className="xcss-content-panel" key={group.id}>
             <h2>{group.title}</h2>
             <nav aria-label={group.title}>
               {group.pages.map((item) => (

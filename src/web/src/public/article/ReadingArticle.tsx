@@ -101,9 +101,9 @@ export function ReadingArticle({ article, focusAfterUnlock = false }: { article:
     const content = markdown.current;
     if (!content) return;
     const release = Array.from(
-      content.querySelectorAll<HTMLElement>("img, blockquote, .article-code-panel, .article-copy-code"),
+      content.querySelectorAll<HTMLElement>("img, .article-media, blockquote, .article-code-panel, .article-copy-code"),
       element => {
-        if (element.matches("img")) return publicCorner.photo(element);
+        if (element.matches("img, .article-media")) return publicCorner.photo(element);
         if (element.matches("button")) return publicCorner.control(element);
         return publicCorner.panel(element);
       },

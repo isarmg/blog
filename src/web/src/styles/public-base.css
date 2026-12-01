@@ -1,7 +1,6 @@
 :where(.original-public) .muted {display:block;color:#7d8aa0;font-size:.82rem;margin-top:.25rem;}
 .public-tools > button{display:inline-flex;align-items:center;justify-content:center;min-width:37px;min-height:37px;}
 .public-tools > button {border:0;background:var(--xcss-bg-panel,#fff);color:inherit;border-radius:50%;}
-.public-tools > button svg {width:22px;height:22px;}
 .original-public.theme-dark .public-tools > button {background:#23313c;color:#e8edf0;}
 .original-public .public-header nav {min-width:0;}
 .search-form input {min-width:0;}
@@ -33,5 +32,6 @@ html:lang(en) .original-public .public-header nav {gap:.55rem;font-size:.8rem;}
 @media(max-width:900px){.reading-toc nav{display:none}.reading-toc details{display:block;background:#fff;border:1px solid #e1e7f0;padding:.8rem 1rem}.reading-toc summary{cursor:pointer;font-weight:700}}
 @media(prefers-reduced-motion:reduce){.reading-progress span{transition:none}}
 
-.password-form :is(input, button), .reading-toc a { border-radius: var(--xcss-server-corner-control, 27px); }
+.password-form :is(input, button) { border-radius: var(--public-radius-control); }
+.reading-toc a { border-radius: var(--public-radius-chip); }
 .music-cover, .wall-photo-button img { border-radius: 12px; }

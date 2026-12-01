@@ -115,6 +115,7 @@ function ArticlePage({ articleId }: { articleId: string }) {
     <PublicChrome
       title={article?.article_title || t("文章", "Articles")}
       cover={article?.article_cover}
+      deferFallbackCover={view.kind === "loading"}
       articleMeta={article ? {
         author: article.username,
         date: article.create_time,
