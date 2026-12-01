@@ -387,6 +387,23 @@ async function readingLayout(browser) {
         }
         await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
         await expect(active).toHaveCount(0);
+
+        await section.press('Enter');
+        await expect(active).toHaveAttribute('href', '#section-4');
+        await expectBelowHeader(heading);
+        const anchorHistory = await page.evaluate(() => history.length);
+        await page.setViewportSize({ width: 390, height: 844 });
+        await expect(details).toBeVisible();
+        await expect(page).toHaveURL(/#section-4$/);
+        await expectBelowHeader(heading);
+        await expect(heading).toBeFocused();
+        await page.evaluate(() => window.scrollBy({ top: 450, behavior: 'instant' }));
+        await expect.poll(async () => (await heading.boundingBox()).y).toBeLessThan(0);
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        await page.setViewportSize({ width: 1280, height: 900 });
+        await expect(nav).toBeVisible();
+        await expect.poll(async () => (await heading.boundingBox()).y).toBeLessThan(0);
+        assert.equal(await page.evaluate(() => history.length), anchorHistory);
       }
     }
 

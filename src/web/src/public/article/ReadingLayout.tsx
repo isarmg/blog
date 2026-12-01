@@ -36,9 +36,19 @@ export function ReadingLayout({ readingRef, headings, children }: {
     // The active entry is the last matching heading in article order.
     const headingsFromEnd = headingNodes.reverse();
     let frame = 0;
+    let width = window.innerWidth;
+    let aligned: { heading: HTMLHeadingElement; scroll: number } | undefined;
     const update = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
+        const focused = document.activeElement;
+        // Preserve a chapter jump across widths until the reader scrolls away.
+        if (window.innerWidth !== width && aligned?.heading === focused &&
+            window.location.hash === "#" + aligned.heading.id &&
+            Math.abs(window.scrollY - aligned.scroll) <= 1) {
+          aligned.heading.scrollIntoView({ behavior: "instant" });
+        }
+        width = window.innerWidth;
         const start = card.getBoundingClientRect().top + window.scrollY;
         const end = Math.max(
           start + 1,
@@ -52,7 +62,11 @@ export function ReadingLayout({ readingRef, headings, children }: {
             ),
           ),
         );
-        setActive(headingsFromEnd.find((heading) => heading.getBoundingClientRect().top <= 150)?.id ?? "");
+        const heading = headingsFromEnd.find((heading) => heading.getBoundingClientRect().top <= 150);
+        aligned = heading && heading === focused &&
+          Math.abs(heading.getBoundingClientRect().top - parseFloat(getComputedStyle(heading).scrollMarginTop)) <= 2
+          ? { heading, scroll: window.scrollY } : undefined;
+        setActive(heading?.id ?? "");
       });
     };
     const articleSize = new ResizeObserver(update);
