@@ -156,14 +156,17 @@ pub(super) async fn update_article(
     let password = hash_article_password(&state.password_slots, input.password.as_deref()).await?;
     let mut transaction = begin_mutation(&state.pool, &identity).await?;
     // A missing password takes precedence over checking taxonomy.
-    let taxonomy_matches: Option<bool> = sqlx::query_scalar(concat!(
+    let (taxonomy_matches, reindex): (Option<bool>, bool) = sqlx::query_as(concat!(
         "SELECT CASE WHEN ? AND password IS NULL THEN NULL ELSE ",
         article_taxonomy_matches!(),
-        " END FROM article WHERE id=? AND deleted=0"
+        " END, CASE WHEN article_title=? THEN article_content<>? ELSE 1 END
+         FROM article WHERE id=? AND deleted=0"
     ))
     .bind(!input.view_status && input.password.is_none())
     .bind(input.label_id)
     .bind(input.sort_id)
+    .bind(&input.article_title)
+    .bind(&input.article_content)
     .bind(id)
     .fetch_optional(&mut *transaction)
     .await?
@@ -174,10 +177,43 @@ pub(super) async fn update_article(
         None => return Err(invalid(PASSWORD_REQUIRED)),
     }
 
-    sqlx::query("UPDATE article SET sort_id=?,label_id=?,article_cover=?,article_title=?,article_content=?,video_url=?,view_status=?,recommend_status=?,comment_status=?,password=CASE WHEN ?=1 THEN NULL ELSE COALESCE(?,password) END,tips=?,update_time=CURRENT_TIMESTAMP WHERE id=? AND deleted=0")
-        .bind(input.sort_id).bind(input.label_id).bind(input.article_cover).bind(input.article_title).bind(input.article_content).bind(input.video_url)
-        .bind(i64::from(input.view_status)).bind(i64::from(input.recommend_status)).bind(i64::from(input.comment_status)).bind(i64::from(input.view_status)).bind(password).bind(input.tips).bind(id)
-        .execute(&mut *transaction).await?;
+    let mut update = sqlx::QueryBuilder::<sqlx::Sqlite>::new("UPDATE article SET sort_id=");
+    update
+        .push_bind(input.sort_id)
+        .push(",label_id=")
+        .push_bind(input.label_id)
+        .push(",article_cover=")
+        .push_bind(input.article_cover)
+        .push(",video_url=")
+        .push_bind(input.video_url)
+        .push(",view_status=")
+        .push_bind(input.view_status)
+        .push(",recommend_status=")
+        .push_bind(input.recommend_status)
+        .push(",comment_status=")
+        .push_bind(input.comment_status)
+        .push(",password=CASE WHEN ")
+        .push_bind(input.view_status)
+        .push(" THEN NULL ELSE COALESCE(")
+        .push_bind(password)
+        .push(",password) END,tips=")
+        .push_bind(input.tips)
+        .push(",update_time=CURRENT_TIMESTAMP");
+    // SQLite fires UPDATE OF triggers for columns named in SET.
+    if reindex {
+        update
+            .push(",article_title=")
+            .push_bind(input.article_title)
+            .push(",article_content=")
+            .push_bind(input.article_content);
+    }
+    update
+        .push(" WHERE id=")
+        .push_bind(id)
+        .push(" AND deleted=0")
+        .build()
+        .execute(&mut *transaction)
+        .await?;
     let article = load_article(&mut *transaction, id, ArticleAudience::Administrator).await?;
     transaction.commit().await?;
     Ok(Json(article))

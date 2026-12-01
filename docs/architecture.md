@@ -71,11 +71,11 @@ Linux 服务通过发布版依赖访问文件系统、事件循环和系统熵�
 ## 浏览器
 
 
-启动脚本根据路径加载对应的公开页面或管理后台模块，并行加载 React 挂载入口。两端共用主题、字体和媒体展示样式，各自加载页面布局。公开路由与页面位于 `public/`，文章阅读在 `public/article/`。后台路由与管理页位于 `admin/`，文章编辑器按需加载，列表复用带取消与页码校验的分页逻辑。`shared/` 提供跨页面使用的媒体、语言和 Markdown 渲染逻辑。[启动脚本](../src/web/src/bootstrap.js) · [公开路由](../src/web/src/public/routes.ts) · [共用样式](../src/web/src/styles/shared.ts)
+生产 HTML 预加载共用的 React 挂载入口。启动脚本根据路径加载公开页或管理后台并协调启动与重试。两端共用主题、字体和媒体展示样式，各自加载页面布局。公开路由与页面位于 `public/`，文章阅读在 `public/article/`。后台路由与管理页位于 `admin/`，文章编辑器和其他管理页按需加载。列表复用带取消与页码校验的分页逻辑。`shared/` 提供跨页面使用的媒体、语言和 Markdown 渲染逻辑。[启动脚本](../src/web/src/bootstrap.js) · [公开路由](../src/web/src/public/routes.ts) · [共用样式](../src/web/src/styles/shared.ts)
 
 `api/client.ts` 负责 HTTP 请求和可显示错误，`api/contracts.ts` 与 `api/admin-contracts.ts` 定义并校验响应数据。站点媒体的可空字段用 `null` 表示未配置。
 
-管理后台复用 `@xcss/web` 发布组件。公开页面使用 Blog 样式和同一发布包的连续圆角实现。样式入口见[界面样式](interface-design.md)。
+管理后台复用 `@xcss/web` 发布组件。公开页面使用 Blog 样式。导航、主要面板、文章卡和照片共用尺寸观察器，按元素尺寸生成 G3 曲线的 SVG 路径。样式入口见[界面样式](interface-design.md)。
 
 
 ## 资源构建

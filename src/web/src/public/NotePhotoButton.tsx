@@ -1,5 +1,6 @@
 import { t } from "@xcss/web/admin-ui/i18n";
 import { safeImageUrl, type ImagePreview } from "../shared/MediaPreview";
+import { publicCorner } from "./public-corners";
 
 export function NotePhotoButton({ src, alt, onPreview }: {
   src: string | null;
@@ -15,7 +16,7 @@ export function NotePhotoButton({ src, alt, onPreview }: {
       onClick={() => onPreview({ src: image })}
       aria-label={t("放大图片", "Enlarge image")}
     >
-      <img src={image} alt={alt} loading="lazy" />
+      <img ref={publicCorner.photo} src={image} alt={alt} loading="lazy" />
     </button>
   );
 }

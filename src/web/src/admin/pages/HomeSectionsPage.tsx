@@ -180,7 +180,7 @@ export function HomeSectionsPage() {
                     id: -Date.now(),
                     title: t("新栏目", "New section"),
                     kind: "category",
-                    sort_id: categories[0]?.id || null,
+                    sort_id: categories?.[0]?.id ?? null,
                     priority: current?.length || 0,
                     enabled: true,
                   },
@@ -234,7 +234,7 @@ export function HomeSectionsPage() {
                           kind,
                           sort_id:
                             kind === "category"
-                              ? categories[0]?.id || null
+                              ? categories?.[0]?.id ?? null
                               : null,
                         });
                       }}

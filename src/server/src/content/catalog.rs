@@ -13,6 +13,20 @@ fn taxonomy_name(raw: &str, limit: usize) -> Option<&str> {
     (!name.is_empty()).then_some(name)
 }
 
+macro_rules! article_counts_by {
+    ($column:literal) => {
+        concat!(
+            "SELECT ",
+            $column,
+            " AS taxonomy_id,COUNT(*) AS article_count
+             FROM article NOT INDEXED WHERE ",
+            listed_articles!(),
+            " GROUP BY ",
+            $column
+        )
+    };
+}
+
 #[derive(Serialize, sqlx::FromRow)]
 pub(super) struct Category {
     id: i64,
@@ -27,14 +41,25 @@ pub(super) struct PublicSiteStats {
     view_count: i64,
 }
 pub(super) async fn public_site_stats(State(state): State<AppState>) -> ApiResult<PublicSiteStats> {
-    Ok(Json(sqlx::query_as::<_, PublicSiteStats>("SELECT COUNT(*) AS article_count,COALESCE(SUM(view_count),0) AS view_count FROM article WHERE deleted=0 AND (view_status=1 OR password IS NOT NULL)")
-        .fetch_one(&state.pool).await?))
+    // Computing all displayed totals in rowid order avoids date-index lookups.
+    Ok(Json(
+        sqlx::query_as(concat!(
+            "SELECT COUNT(*) AS article_count,COALESCE(SUM(view_count),0) AS view_count
+             FROM article NOT INDEXED WHERE ",
+            listed_articles!()
+        ))
+        .fetch_one(&state.pool)
+        .await?,
+    ))
 }
 pub(super) async fn categories(State(state): State<AppState>) -> ApiResult<Vec<Category>> {
     Ok(Json(
-        sqlx::query_as::<_, Category>(
-            "SELECT id,sort_name,sort_description,priority,(SELECT COUNT(*) FROM article a WHERE a.sort_id=sort.id AND a.deleted=0 AND (a.view_status=1 OR a.password IS NOT NULL)) AS article_count FROM sort ORDER BY priority DESC,id",
-        )
+        sqlx::query_as(concat!(
+            "SELECT s.id,s.sort_name,s.sort_description,s.priority,COALESCE(counts.article_count,0) AS article_count
+             FROM sort s LEFT JOIN (",
+            article_counts_by!("sort_id"),
+            ") counts ON counts.taxonomy_id=s.id ORDER BY s.priority DESC,s.id"
+        ))
         .fetch_all(&state.pool)
         .await?,
     ))
@@ -56,19 +81,20 @@ pub(super) async fn public_labels(
     State(state): State<AppState>,
     Query(query): Query<LabelQuery>,
 ) -> ApiResult<Vec<PublicLabel>> {
-    macro_rules! labels_query {
-        ($filter:literal) => {
-            concat!(
-                "SELECT l.id,l.sort_id,l.label_name,l.label_description,",
-                "(SELECT COUNT(*) FROM article a WHERE a.label_id=l.id AND a.deleted=0 AND (a.view_status=1 OR a.password IS NOT NULL)) AS article_count FROM label l",
-                $filter,
-                " ORDER BY l.id"
-            )
-        };
-    }
     let labels = match query.sort_id {
-        Some(sort_id) => sqlx::query_as(labels_query!(" WHERE l.sort_id=?")).bind(sort_id),
-        None => sqlx::query_as(labels_query!("")),
+        Some(sort_id) => sqlx::query_as(concat!(
+            "SELECT l.id,l.sort_id,l.label_name,l.label_description,
+                    (SELECT COUNT(*) FROM article WHERE label_id=l.id AND ",
+            listed_articles!(),
+            ") AS article_count FROM label l WHERE l.sort_id=? ORDER BY l.id"
+        ))
+        .bind(sort_id),
+        None => sqlx::query_as(concat!(
+            "SELECT l.id,l.sort_id,l.label_name,l.label_description,COALESCE(counts.article_count,0) AS article_count
+             FROM label l LEFT JOIN (",
+            article_counts_by!("label_id"),
+            ") counts ON counts.taxonomy_id=l.id ORDER BY l.id"
+        )),
     };
     Ok(Json(labels.fetch_all(&state.pool).await?))
 }
@@ -106,12 +132,13 @@ pub(super) async fn update_category(
 ) -> ApiResult<Category> {
     let name = taxonomy_name(&input.name, 64).ok_or_else(|| invalid("分类名称无效"))?;
     let mut transaction = crate::content::begin_mutation(&state.pool, &identity).await?;
-    let category = sqlx::query_as(
+    let category = sqlx::query_as(concat!(
         "UPDATE sort SET sort_name=?,sort_description=?,priority=? WHERE id=?
          RETURNING id,sort_name,sort_description,priority,
-         (SELECT COUNT(*) FROM article a WHERE a.sort_id=sort.id AND a.deleted=0
-            AND (a.view_status=1 OR a.password IS NOT NULL)) AS article_count",
-    )
+         (SELECT COUNT(*) FROM article WHERE sort_id=sort.id AND ",
+        listed_articles!(),
+        ") AS article_count"
+    ))
     .bind(name)
     .bind(input.description)
     .bind(input.priority.unwrap_or(0))

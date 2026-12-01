@@ -2,12 +2,13 @@ import assert from 'node:assert/strict';
 import { chromium, firefox, expect } from './dependencies.mjs';
 import { preview } from '../tools/assets/test-preview.mjs';
 import { article, fixtureImage, fixtureImageBytes, mockApi, pageOf, site, summary, waitForApplication } from './browser-fixtures.mjs';
-import { paintedSurfaceColor } from './painted-surface.mjs';
 
 const server = await preview();
 const base = server.url.origin;
 const unavailable = route => route.fulfill({ status: 503, json: { code: 'service_unavailable', retryable: true } });
 const absent = route => route.fulfill({ status: 404, json: { code: 'not_found', retryable: false } });
+const rounded = /^[1-9]\d*(?:\.\d+)?(?:px|%)$/;
+const curvedSurface = /^path\(evenodd, "M.+Z"\)$/i;
 
 async function homeCoverLayout(browser) {
   const page = await browser.newPage({ locale: 'en', viewport: { width: 320, height: 900 } });
@@ -317,8 +318,8 @@ async function readingLayout(browser) {
         const inlineCode = reading.locator('.article-markdown p code');
         await expect(inlineCode).toHaveText('build-config');
         await expect(inlineCode).toHaveCSS('color', 'rgb(237, 244, 244)');
-        await expect(inlineCode).toHaveAttribute('data-xcss-server-corner-state', 'paint');
-        await expect.poll(() => paintedSurfaceColor(inlineCode).catch(() => null)).toBe('rgb(24, 38, 48)');
+        await expect(inlineCode).toHaveCSS('border-top-left-radius', rounded);
+        await expect(inlineCode).toHaveCSS('background-color', 'rgb(24, 38, 48)');
         const tableScroll = reading.getByRole('region', { name: 'Article table', exact: true });
         await expect(tableScroll.getByRole('table').getByRole('columnheader')).toHaveCount(columns.length);
         await reading.getByRole('link', { name: 'Station index', exact: true }).press('Tab');
@@ -329,8 +330,8 @@ async function readingLayout(browser) {
         const codePanel = reading.locator('.article-code-panel');
         const copy = codePanel.getByRole('button', { name: 'Copy code', exact: true });
         const codeScroll = codePanel.getByRole('region', { name: 'Code block', exact: true });
-        await expect(codePanel).toHaveAttribute('data-xcss-server-corner-state', 'paint');
-        await expect.poll(() => paintedSurfaceColor(codePanel).catch(() => null)).toBe('rgb(39, 43, 51)');
+        await expect(codePanel).toHaveCSS('clip-path', curvedSurface);
+        await expect(codePanel).toHaveCSS('background-color', 'rgb(39, 43, 51)');
         await page.keyboard.press('Tab');
         await expect(copy).toBeFocused();
         const copyX = await copy.evaluate(button => button.getBoundingClientRect().x);
@@ -524,9 +525,11 @@ async function commentReplyRecovery(browser) {
   });
   const root = comment(1, 'Original comment', 6);
   const replies = Array.from({ length: 6 }, (_, index) => comment(index + 2, `Earlier reply ${index + 1}`));
+  const other = comment(20, 'Unrelated comment', 6);
+  const otherReplies = Array.from({ length: 6 }, (_, index) => comment(index + 21, `Separate reply ${index + 1}`));
   const { promise: delayedSubmission, resolve: releaseSubmission } = Promise.withResolvers();
   const { promise: delayedRefresh, resolve: releaseRefresh } = Promise.withResolvers();
-  const replyReads = [], submissions = [];
+  const replyReads = [], otherReads = [], submissions = [];
   const commentsUrl = '**/api/v1/message-comments?*';
   let posted = false, failReplyPage = true, rootRefreshFailed = false;
   await mockApi(page, { authenticated: false });
@@ -536,12 +539,17 @@ async function commentReplyRecovery(browser) {
       rootRefreshFailed = true;
       return unavailable(route);
     }
-    return route.fulfill({ json: pageOf([root], new URL(route.request().url())) });
+    return route.fulfill({ json: pageOf([root, other], new URL(route.request().url())) });
   });
   await page.route('**/api/v1/message-comments/1/replies?*', route => {
     const response = pageOf(replies, new URL(route.request().url()));
     replyReads.push(response.page);
     return failReplyPage && response.page === 2 ? unavailable(route) : route.fulfill({ json: response });
+  });
+  await page.route('**/api/v1/message-comments/20/replies?*', route => {
+    const result = pageOf(otherReplies, new URL(route.request().url()));
+    otherReads.push(result.page);
+    return route.fulfill({ json: result });
   });
   await page.route('**/api/v1/message-comments', async route => {
     const submission = route.request().postDataJSON();
@@ -557,8 +565,10 @@ async function commentReplyRecovery(browser) {
     posted = true;
     return route.fulfill({ json: reply });
   });
-  const floor = page.locator('.comment-floor');
+  const floor = page.locator('.comment-floor').filter({ hasText: 'Original comment' });
+  const otherFloor = page.locator('.comment-floor').filter({ hasText: 'Unrelated comment' });
   const rows = floor.locator('.comment-replies .public-comment');
+  const otherRows = otherFloor.locator('.comment-replies .public-comment');
   const retry = page.getByRole('button', { name: 'Try again', exact: true });
   try {
     await page.goto(`${base}/message?lang=en`);
@@ -573,6 +583,8 @@ async function commentReplyRecovery(browser) {
     await retry.click();
     await expect(rows).toHaveCount(6);
     assert.deepEqual(replyReads, [1, 2, 2]);
+    await otherFloor.getByRole('button', { name: 'Show 1 more replies', exact: true }).click();
+    await expect(otherRows).toHaveCount(6);
 
     replyReads.length = 0;
     await page.setViewportSize({ width: 320, height: 640 });
@@ -608,6 +620,8 @@ async function commentReplyRecovery(browser) {
     await expect(floor.getByRole('button', { name: 'Show 2 more replies', exact: true })).toBeVisible();
     await waitForApplication(page);
     assert.deepEqual(replyReads, [1], 'Read reply page 1 once for the refreshed floor');
+    assert.deepEqual(otherReads, [1, 2], 'An unrelated floor keeps its loaded replies');
+    await expect(otherRows).toHaveCount(6);
     assert.equal(retainedReplies, 6, 'Keep the previous replies while the floor refresh fails');
     await floor.getByRole('button', { name: 'Show 2 more replies', exact: true }).click();
     await expect(rows).toHaveCount(7);
@@ -743,7 +757,7 @@ async function guestbookReducedMotion(browser) {
     const wall = page.locator('.message-barrage');
     const items = wall.locator('.message-barrage-item');
     await expect(items).toHaveText(messages.map(item => item.message));
-    await expect(items.last()).toHaveAttribute('data-xcss-server-corner-state', 'paint');
+    await expect(items.last()).toHaveCSS('border-top-left-radius', rounded);
     await expect.poll(() => wall.evaluate(node => {
       const bounds = node.getBoundingClientRect();
       const composer = document.querySelector('.message-form-wrap').getBoundingClientRect();
@@ -838,7 +852,11 @@ async function photoRecovery(browser) {
 }
 
 async function verifyPhotoThumbnail(card) {
-  const image = card.locator('.travel-photo-image > img');
+  const frame = card.locator('.travel-photo-image');
+  const image = frame.locator('img');
+  await expect(card).toHaveCSS('clip-path', curvedSurface);
+  await expect(frame).toHaveCSS('clip-path', /^path\("M.+Z"\)$/i);
+  await expect(frame).toHaveCSS('overflow', 'hidden');
   await card.page().mouse.move(0, 0);
   await image.scrollIntoViewIfNeeded();
   await image.evaluate(node => node.decode());
@@ -925,8 +943,6 @@ async function initialPhotoCollection(browser) {
 
     await page.setViewportSize({ width: 568, height: 320 });
     const opener = page.getByRole('button', { name: 'View photo: Photo 1', exact: true });
-    await expect(opener).toHaveAttribute('data-xcss-server-corner-state', 'paint');
-    await expect(opener.locator('.travel-photo-image')).toHaveAttribute('data-xcss-server-corner-state', 'clip');
     await opener.press('Enter');
     const lightbox = page.getByRole('dialog', { name: 'View image', exact: true });
     const close = lightbox.getByRole('button', { name: 'Close image', exact: true });
@@ -987,7 +1003,8 @@ async function initialPhotoCollection(browser) {
     await expect(page.locator('html')).toHaveCSS('font-size', '32px');
     const banner = page.locator('.travel-banner');
     await expect(banner.getByRole('heading')).toHaveText(['Photo album', 'Every photo holds a memory']);
-    await expect(banner).toHaveAttribute('data-xcss-server-corner-state', 'clip');
+    await expect(banner).toHaveCSS('clip-path', curvedSurface);
+    await expect(banner).toHaveCSS('overflow', 'hidden');
     await expect.poll(() => banner.evaluate(node => {
       const bounds = node.getBoundingClientRect();
       return [...node.querySelectorAll('h1, h2')].every(heading => {
@@ -1068,7 +1085,7 @@ async function loveTabLayout(browser) {
       await expect(page.locator('html')).toHaveCSS('font-size', '32px');
       await expect(tabs.locator('strong')).toHaveText(['Moments', 'Photos', 'Wishes']);
       await expect(tabs.locator('img.love-tab-icon')).toHaveCount(configuredSite === withCovers ? 3 : 0);
-      await expect(cards.last()).toHaveAttribute('data-xcss-server-corner-state', 'paint');
+      await expect(cards.last()).toHaveCSS('clip-path', curvedSurface);
       await expect.poll(() => cards.evaluateAll(nodes => nodes.every(card => {
         const bounds = card.getBoundingClientRect();
         return [...card.querySelectorAll('strong, small')].every(node => {
@@ -1172,6 +1189,11 @@ async function lovePhotoRecovery(browser) {
     await tabs.getByRole('button', { name: /^Photos/ }).click();
     await expect(gallery).toHaveCount(13);
     assert.deepEqual(photoReads, [1, 2, 2], 'Returning to Photos resumes the interrupted page');
+    await tabs.getByRole('button', { name: /^Moments/ }).click();
+    await tabs.getByRole('button', { name: /^Photos/ }).click();
+    await expect(gallery).toHaveCount(13);
+    await waitForApplication(page);
+    assert.deepEqual(photoReads, [1, 2, 2], 'Returning to Photos keeps the completed collection');
 
     photos = Array.from({ length: 23 }, (_, index) => photo(23 - index));
     photoReads.length = 0;
@@ -1238,8 +1260,6 @@ async function lovePhotoRecovery(browser) {
       assert.notEqual(await outline(), selectedOutline, 'Keyboard focus differs from selection');
 
       await page.keyboard.press('Tab');
-      await expect(image).toHaveAttribute('data-xcss-server-corner-state', 'paint');
-      await expect(image.locator('.travel-photo-image')).toHaveAttribute('data-xcss-server-corner-state', 'clip');
       await verifyPhotoThumbnail(image);
       await page.keyboard.press('Enter');
       await expect(page.getByRole('button', { name: 'Close image', exact: true })).toBeFocused();
@@ -2382,7 +2402,7 @@ async function modalFocus(page, dialog, first, last) {
     const { left, right } = node.getBoundingClientRect();
     return left >= 0 && right <= innerWidth;
   })).toBe(true);
-  await expect(first).toHaveCSS('border-image-source', /blob:/);
+  await expect(first).toHaveCSS('border-top-left-radius', rounded);
   await expect(first).toBeFocused();
   await page.keyboard.press('Shift+Tab');
   await expect(last).toBeFocused();
@@ -2529,7 +2549,7 @@ async function publicModals(browser) {
             text.top >= box.top && text.bottom <= box.bottom;
         });
     });
-    await expect(front).toHaveCSS('border-image-source', /blob:/);
+    await expect(front).toHaveCSS('clip-path', curvedSurface);
     await page.evaluate(() => document.fonts.ready);
     await expect(front.locator('span')).toHaveText(`To ${recipient}`);
     await expect.poll(() => letterFits(front)).toBe(true);
@@ -2538,7 +2558,7 @@ async function publicModals(browser) {
     await envelope.press('Enter');
     await expect(paperHeading).toBeFocused();
     await expect(paperHeading).toBeInViewport({ ratio: 1 });
-    await expect(paper).toHaveCSS('border-image-source', /blob:/);
+    await expect(paper).toHaveCSS('clip-path', curvedSurface);
     await expect(paperHeading).toHaveText(`To ${recipient}`);
     await expect(paperContent).toHaveText(content);
     await expect(paperContent).toBeInViewport();

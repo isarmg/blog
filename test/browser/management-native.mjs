@@ -78,11 +78,12 @@ for (const engine of [chromium, firefox].filter(engine=>requestedEngines.include
     await page.getByRole(role, { name: heading, exact: true }).waitFor();
   }
   async function click(method, path, locator, expected = 200) {
-    const waiting = page.waitForResponse(response => new URL(response.url()).pathname === path && response.request().method() === method);
-    await locator.click();
-    const response = await waiting;
-    assert.equal(response.status(), expected, `${phase}: ${method} ${path}`);
-    const value = await response.json();
+    const waiting = page.waitForResponse(response => new URL(response.url()).pathname === path && response.request().method() === method)
+      .then(async response => {
+        assert.equal(response.status(), expected, `${phase}: ${method} ${path}`);
+        return { response, value: await response.json() };
+      });
+    const [{ response, value }] = await Promise.all([waiting, locator.click()]);
     const body = /^\/api\/v1\/content\/(?:categories|labels|family)(?:\/\d+)?$/.test(path) && method !== 'DELETE' ? response.request().postDataJSON() : null;
     if (/^\/api\/v1\/content\/categories(?:\/\d+)?$/.test(path) && method !== 'DELETE') assert.deepEqual(Object.keys(body).sort(), ['description','name','priority']);
     if (/^\/api\/v1\/content\/labels(?:\/\d+)?$/.test(path) && method !== 'DELETE') assert.deepEqual(Object.keys(body).sort(), ['description','name','sort_id']);

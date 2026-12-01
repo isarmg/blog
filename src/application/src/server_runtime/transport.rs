@@ -3,7 +3,7 @@ use crate::server_runtime::http1::{
 };
 use crate::server_runtime::{
     BoundListeners, Error, LifecycleParticipant, ProcessSignals, RuntimeHandle, ServerRuntime,
-    ShutdownFailure, ShutdownLimits, ShutdownPhase, ShutdownReport, request_service,
+    ShutdownFailure, ShutdownLimits, ShutdownPhase, ShutdownReport, request_id_boundary,
     wait_for_shutdown,
 };
 use axum::{body::Body, extract::Request, response::Response};
@@ -23,7 +23,7 @@ use std::{
 };
 use tokio::sync::Semaphore;
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
-use tower::{Service, ServiceExt};
+use tower::Service;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Http1Limits {
@@ -115,7 +115,7 @@ impl ServerRuntime {
                 force.clone(),
                 slots.clone(),
                 connections.clone(),
-                request_service(service.clone()),
+                service.clone(),
             );
             let label = listener.get_ref().local_addr()?.to_string();
             let logging_service = logging_service.clone();
@@ -358,7 +358,7 @@ async fn serve_connection<S>(
         }
         observed.store(true, Ordering::Relaxed);
         let request = request.map(Body::new);
-        Either::Right(service.clone().oneshot(request))
+        Either::Right(request_id_boundary(request, service.clone()).map(Ok::<_, Infallible>))
     });
     let mut builder = http1::Builder::new();
     builder

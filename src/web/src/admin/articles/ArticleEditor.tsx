@@ -47,7 +47,9 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
     { id: number; sort_id: number; label_name: string }[]
   >([]);
   const [saving, setSaving] = useState(false);
-  const [preview, setPreview] = useState(false);
+  const [previewDraft, setPreviewDraft] = useState<string | null>(null);
+  const preview = previewDraft !== null;
+  const previewTimer = useRef<number | undefined>(undefined);
   const previewId = useId();
   const previewGroup = useRef<HTMLDivElement>(null);
   const [contentVideo, setContentVideo] = useState("");
@@ -77,12 +79,7 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
       area.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
     }
   }, [saveFailure]);
-  const [previewDraft, setPreviewDraft] = useState("");
-  useEffect(() => {
-    if (!preview) return;
-    const timer = window.setTimeout(() => setPreviewDraft(article.article_content), 200);
-    return () => window.clearTimeout(timer);
-  }, [preview, article.article_content]);
+  useEffect(() => () => window.clearTimeout(previewTimer.current), []);
   useLayoutEffect(() => {
     if (preview) {
       previewGroup.current?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
@@ -93,7 +90,7 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
       contentVideoGroup.current?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
     }
   }, [invalidContentVideo]);
-  const previewHtml = useMemo(() => preview ? renderMarkdown(previewDraft) : "", [preview, previewDraft]);
+  const previewHtml = useMemo(() => previewDraft === null ? "" : renderMarkdown(previewDraft), [previewDraft]);
   useLayoutEffect(() => {
     previewGroup.current?.querySelectorAll<HTMLAnchorElement>("a[href]").forEach((link) => {
       link.target = "_blank";
@@ -171,11 +168,21 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
       });
     return () => controller.abort();
   }, [client, id, loadAttempt]);
-  function change<K extends keyof ArticleInput>(
+  function change<K extends Exclude<keyof ArticleInput, "article_content">>(
     key: K,
     value: ArticleInput[K],
   ) {
     setArticle((current) => ({ ...current, [key]: value }));
+  }
+  function refreshPreview(content: string) {
+    window.clearTimeout(previewTimer.current);
+    previewTimer.current = window.setTimeout(() => {
+      setPreviewDraft((current) => current === null ? current : content);
+    }, 200);
+  }
+  function changeContent(field: HTMLTextAreaElement, content: string) {
+    field.value = content;
+    refreshPreview(content);
   }
   function insertVideo(url: string, selected?: TextSelection) {
     const field = contentField.current;
@@ -192,7 +199,7 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
       setFailure(t("当前格式尚未结束，请先补全格式或把光标移到完整段落之间。", "The current formatting is unfinished. Complete it or place the cursor between complete paragraphs."));
       return;
     }
-    change("article_content", inserted.text);
+    changeContent(field, inserted.text);
     setContentVideo("");
     setInvalidContentVideo(false);
     setFailure("");
@@ -222,7 +229,11 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
         case "cover": change("article_cover", result.path); break;
         case "attachment": change("video_url", result.path); break;
         case "body": insertVideo(result.path, selected); break;
-        case "image": change("article_content", `${contentField.current?.value ?? article.article_content}\n\n![${file.name.replace(/[\[\]]/g, "")}](${result.path})\n`); break;
+        case "image":
+          if (field) {
+            changeContent(field, `${field.value}\n\n![${file.name.replace(/[\[\]]/g, "")}](${result.path})\n`);
+          }
+          break;
       }
       notify(t("媒体已上传", "Media uploaded"));
     } catch (reason) {
@@ -235,7 +246,8 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
     }
   }
   async function save(retry?: CreationRequest) {
-    if (!articleReady || uploadRequest.current || saveRequest.current || (pendingCreation && !retry)) return;
+    const field = contentField.current;
+    if (!articleReady || !field || uploadRequest.current || saveRequest.current || (pendingCreation && !retry)) return;
     setSaveFailure("");
     if (!retry && (!article.article_title.trim() || [...article.article_title].length > 120)) {
       setFailure(t("标题须为 1–120 个字符。", "Enter a title. Use no more than 120 characters."));
@@ -248,7 +260,7 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
       setFailure(passwordIssue);
       return;
     }
-    const body = JSON.stringify(article);
+    const body = JSON.stringify({ ...article, article_content: field.value });
     let creation: CreationRequest | undefined;
     const controller = new AbortController();
     saveRequest.current = controller;
@@ -420,10 +432,8 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
                   aria-label={t("Markdown 正文", "Markdown content")}
                   ref={contentField}
                   required
-                  value={article.article_content}
-                  onChange={(event) =>
-                    change("article_content", event.target.value)
-                  }
+                  defaultValue={article.article_content}
+                  onChange={preview ? (event) => refreshPreview(event.target.value) : undefined}
                 />
               </FormField>
               <div ref={previewGroup} className="editor-preview-group">
@@ -433,8 +443,8 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
                     aria-expanded={preview}
                     aria-controls={preview ? previewId : undefined}
                     onClick={() => {
-                      if (!preview) setPreviewDraft(article.article_content);
-                      setPreview(!preview);
+                      window.clearTimeout(previewTimer.current);
+                      setPreviewDraft(preview ? null : contentField.current?.value ?? "");
                     }}
                   >
                     {preview

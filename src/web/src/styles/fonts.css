@@ -1,15 +1,17 @@
 @font-face {
   font-family: "Sarmg Maple";
-  src: url("@blog-fonts/MapleMonoFull-Regular.woff2") format("woff2");
+  src: url("./fonts/MapleLatin-Regular.woff2") format("woff2");
   font-weight: 400;
   font-display: swap;
+  unicode-range: U+0000-024F, U+2000-206F, U+2190-21FF, U+2500-259F;
 }
 
 @font-face {
   font-family: "Sarmg Maple";
-  src: url("@blog-fonts/MapleMonoFull-Bold.woff2") format("woff2");
+  src: url("./fonts/MapleLatin-Bold.woff2") format("woff2");
   font-weight: 700;
   font-display: swap;
+  unicode-range: U+0000-024F, U+2000-206F, U+2190-21FF, U+2500-259F;
 }
 
 :root {

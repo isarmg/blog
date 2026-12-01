@@ -1,9 +1,10 @@
 import { t } from "@xcss/web/admin-ui/i18n";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { publicErrorMessage, request } from "../api/client";
 import { isLinkPage, type Link } from "../api/contracts";
 import { safeImageUrl, type ImagePreview } from "../shared/MediaPreview";
 import { appendUnseenById } from "./append-unseen";
+import { publicCorner } from "./public-corners";
 
 type PhotoItem = Pick<Link, "id" | "title" | "classify" | "cover" | "create_time">;
 
@@ -67,6 +68,7 @@ export function usePhotoPages(
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(true);
   const loading = useRef(false);
+  const completed = useRef<{ selection: typeof selection; classify: string } | null>(null);
   const { pageAction, endMessage, recordPageActionFocus } = usePhotoPageFocus(collection.summary);
 
   useEffect(() => {
@@ -74,6 +76,8 @@ export function usePhotoPages(
       loading.current = false;
       return;
     }
+    // Switching tabs resumes an interrupted request and keeps a completed page.
+    if (completed.current?.selection === selection && completed.current.classify === classify) return;
     const controller = new AbortController();
     const { page } = selection;
     loading.current = true;
@@ -81,6 +85,7 @@ export function usePhotoPages(
     void readPhotoPage(page, classify, controller.signal)
       .then(({ items, summary }) => {
         if (controller.signal.aborted) return;
+        completed.current = { selection, classify };
         recordPageActionFocus();
         setCollection((current) => ({
           page,
@@ -134,7 +139,42 @@ export function usePhotoPages(
   };
 }
 
-export function PhotoGrid({
+const PhotoCard = memo(function PhotoCard({ item, onPreview }: {
+  item: PhotoItem;
+  onPreview: (preview: ImagePreview) => void;
+}) {
+  const cover = safeImageUrl(item.cover);
+  const title = item.title || item.classify || t("相册照片", "Album photo");
+  return (
+    <button
+      ref={publicCorner.card}
+      className="travel-photo-card"
+      type="button"
+      disabled={!cover}
+      aria-label={t("查看照片：{0}", "View photo: {0}", [title])}
+      onClick={() => {
+        if (cover) onPreview({ src: cover, alt: title });
+      }}
+    >
+      <span ref={publicCorner.photo} className="travel-photo-image">
+        {cover ? (
+          <img src={cover} alt="" loading="lazy" decoding="async" />
+        ) : (
+          <span>{t("记录美好瞬间", "Capture beautiful moments")}</span>
+        )}
+      </span>
+      <span className="travel-photo-body">
+        <strong>{title}</strong>
+        <small>
+          {t("日期（UTC）：", "Date (UTC): ")}
+          {item.create_time?.slice(0, 10) || t("最近", "Recently")}
+        </small>
+      </span>
+    </button>
+  );
+});
+
+export const PhotoGrid = memo(function PhotoGrid({
   items,
   onPreview,
 }: {
@@ -143,40 +183,9 @@ export function PhotoGrid({
 }) {
   return (
     <div className="travel-grid">
-      {items.map((item) => {
-        const cover = safeImageUrl(item.cover);
-        const title =
-          item.title || item.classify || t("相册照片", "Album photo");
-        return (
-          <button
-            className="travel-photo-card"
-            type="button"
-            key={item.id}
-            disabled={!cover}
-            aria-label={t("查看照片：{0}", "View photo: {0}", [title])}
-            onClick={() => {
-              if (cover) onPreview({ src: cover, alt: title });
-            }}
-          >
-            <span className="travel-photo-image">
-              {cover ? (
-                <img src={cover} alt="" loading="lazy" decoding="async" />
-              ) : (
-                <span>{t("记录美好瞬间", "Capture beautiful moments")}</span>
-              )}
-            </span>
-            <span className="travel-photo-body">
-              <strong>{title}</strong>
-              <small>
-                {t("日期（UTC）：", "Date (UTC): ")}
-                {item.create_time?.slice(0, 10) || t("最近", "Recently")}
-              </small>
-            </span>
-          </button>
-        );
-      })}
+      {items.map((item) => <PhotoCard key={item.id} item={item} onPreview={onPreview} />)}
       {items.length === 0 && (
-        <div className="travel-photo-empty public-empty-state">
+        <div ref={publicCorner.card} className="travel-photo-empty public-empty-state">
           <span aria-hidden="true">▧</span>
           <h3>{t("这一组还没有照片", "No photos in this collection yet")}</h3>
           <p>
@@ -189,4 +198,4 @@ export function PhotoGrid({
       )}
     </div>
   );
-}
+});

@@ -17,6 +17,7 @@ import { PublicChrome, useSiteInfo } from "../PublicChrome";
 import { PublicComments } from "../PublicComments";
 import { ReferencePetals } from "../ReferencePetals";
 import { LoveTimer } from "../LoveTimer";
+import { publicCorner, useCornerRef } from "../public-corners";
 
 type Tab = "notes" | "photos" | "wishes";
 
@@ -39,7 +40,7 @@ function Avatar({
 }) {
   const avatar = safeImageUrl(src);
   return (
-    <span className="love-avatar">
+    <span className="love-avatar" ref={publicCorner.photo}>
       {avatar ? (
         <img src={avatar} alt="" />
       ) : (
@@ -53,10 +54,11 @@ function Feedback({ message, onRetry, buttonRef }: {
   onRetry: MouseEventHandler<HTMLButtonElement>;
   buttonRef?: Ref<HTMLButtonElement>;
 }) {
+  const retryControl = useCornerRef("control", buttonRef);
   return (
-    <div className="public-feedback" role="alert">
+    <div ref={publicCorner.card} className="public-feedback" role="alert">
       <p>{message}</p>
-      <button ref={buttonRef} type="button" onClick={onRetry}>
+      <button ref={retryControl} type="button" onClick={onRetry}>
         {t("重试", "Try again")}
       </button>
     </div>
@@ -100,6 +102,7 @@ export function LovePage() {
   const [classify, setClassify] = useState("");
   const photoPages = usePhotoPages(classify, { active: tab === "photos", detailedErrors: true });
   const { items: photos, busy: photoBusy, pageAction, endMessage } = photoPages;
+  const pageControl = useCornerRef("control", pageAction);
   const photoFailure = photoBusy ? "" : photoPages.error;
   const photoHeading = useRef<HTMLHeadingElement>(null);
   const photoRetry = useRef<HTMLButtonElement>(null);
@@ -182,7 +185,7 @@ export function LovePage() {
         >
           <div className="love-hero-inner">
             <h1>{t("我们的旅程", "Our journey together")}</h1>
-            <div className="love-pair-card">
+            <div ref={publicCorner.panel} className="love-pair-card">
               <div className="love-pair">
                 <div>
                   <Avatar name={hisName} src={love?.man_cover} />
@@ -237,12 +240,12 @@ export function LovePage() {
             countdown={parseUtcDate(love?.countdown_time)}
             countdownTitle={love?.countdown_title}
           />
-          <a className="love-letter" href={languageHref("/letter")} data-public-cover={letterBackground ? "" : undefined} style={letterBackground}>
+          <a ref={publicCorner.card} className="love-letter" href={languageHref("/letter")} data-public-cover={letterBackground ? "" : undefined} style={letterBackground}>
             <span>{t("飞车传信", "A letter for you")}</span>
           </a>
           <details className="love-story-card">
             <summary>{t("我们的故事", "Our story")}</summary>
-            <p>
+            <p ref={publicCorner.panel}>
               {love?.family_info ||
                 t(
                   "把平常的日子写下来，让照片和文字慢慢填满这个家。",
@@ -261,6 +264,7 @@ export function LovePage() {
             >
               {tabs.map((item) => (
                 <button
+                  ref={publicCorner.panel}
                   key={item.id}
                   type="button"
                   className={tab === item.id ? "active" : ""}
@@ -268,7 +272,7 @@ export function LovePage() {
                   aria-controls="love-panel"
                   onClick={() => showTab(item.id)}
                 >
-                  {item.icon ? <img className="love-tab-icon" src={item.icon} alt="" /> : <span className="love-tab-icon" aria-hidden="true">✦</span>}
+                  {item.icon ? <img className="love-tab-icon" ref={publicCorner.photo} src={item.icon} alt="" /> : <span className="love-tab-icon" aria-hidden="true">✦</span>}
                   <span>
                     <strong>{item.label}</strong>
                     <small>{item.description}</small>
@@ -291,10 +295,12 @@ export function LovePage() {
               {tab === "photos" && (
                 <>
                   <div
+                    ref={publicCorner.panel}
                     className="original-tag-panel love-photo-filters"
                     aria-label={t("相册分类", "Photo categories")}
                   >
                     <button
+                      ref={publicCorner.control}
                       type="button"
                       aria-pressed={!classify}
                       className={!classify ? "active" : ""}
@@ -310,6 +316,7 @@ export function LovePage() {
                     </button>
                     {classes.map((item) => (
                       <button
+                        ref={publicCorner.control}
                         type="button"
                         key={item.classify}
                         aria-pressed={classify === item.classify}
@@ -358,7 +365,7 @@ export function LovePage() {
                   )}
                   {photoPages.result?.hasMore ? (
                     <button
-                      ref={pageAction}
+                      ref={pageControl}
                       type="button"
                       className="travel-more"
                       aria-disabled={photoBusy}
@@ -408,7 +415,7 @@ export function LovePage() {
                     {notes && (
                       <div className="love-moments-grid">
                         {notes.items.map((item) => (
-                          <article className="love-moment-card" key={item.id}>
+                          <article ref={publicCorner.card} className="love-moment-card" key={item.id}>
                             <small>
                               {item.username || t("站长", "Site owner")} ·{" "}
                               {formatUtcTime(item.create_time) ||
@@ -423,7 +430,7 @@ export function LovePage() {
                           </article>
                         ))}
                         {notes.items.length === 0 && (
-                          <div className="public-empty-state">
+                          <div ref={publicCorner.card} className="public-empty-state">
                             <span aria-hidden="true">✎</span>
                             <h3>{t("还没有记录。", "No entries yet.")}</h3>
                             <p>
@@ -448,7 +455,7 @@ export function LovePage() {
                 </>
               )}
               {tab === "wishes" && (
-                <div className="love-wishes">
+                <div ref={publicCorner.card} className="love-wishes">
                   <PublicComments kind="love" title={t("祝福板", "Wishes")} />
                 </div>
               )}

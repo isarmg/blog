@@ -339,13 +339,9 @@ impl LogRecord {
         value: impl Into<Value>,
     ) -> Result<Self, LogError> {
         identifier(key)?;
-        let mut attribute = json!({key: value.into()});
-        redact(&mut attribute);
-        let Value::Object(attribute) = attribute else {
-            unreachable!("invariant: an attribute is constructed as a JSON object");
-        };
-        self.attributes.extend(attribute);
-        self.json_line()?;
+        let mut value = value.into();
+        redact_field(key, &mut value);
+        self.attributes.insert(key.into(), value);
         Ok(self)
     }
     #[must_use]
@@ -368,10 +364,6 @@ impl LogRecord {
     pub fn event(&self) -> &str {
         &self.event
     }
-    pub(crate) fn json_line(&self) -> Result<Vec<u8>, LogError> {
-        self.encode().map(|line| line.0)
-    }
-
     fn encode(&self) -> Result<LogLine, LogError> {
         let mut limited = LimitedBuffer { bytes: Vec::new() };
         serde_json::to_writer(&mut limited, self).map_err(|error| {
@@ -474,41 +466,7 @@ pub fn redact(value: &mut Value) {
     match value {
         Value::Object(fields) => {
             for (key, value) in fields {
-                let normalized: String = key
-                    .chars()
-                    .filter(char::is_ascii_alphanumeric)
-                    .map(|c| c.to_ascii_lowercase())
-                    .collect();
-                if [
-                    "password",
-                    "token",
-                    "secret",
-                    "credential",
-                    "privatekey",
-                    "apikey",
-                    "certificate",
-                    "authorization",
-                ]
-                .iter()
-                .any(|secret| normalized.contains(secret))
-                {
-                    if !value.is_boolean() {
-                        let configured = match &*value {
-                            Value::Null => false,
-                            Value::String(value) => !value.is_empty(),
-                            Value::Array(value) => !value.is_empty(),
-                            Value::Object(value) => value
-                                .get("configured")
-                                .and_then(Value::as_bool)
-                                .filter(|_| value.len() == 1)
-                                .unwrap_or(!value.is_empty()),
-                            Value::Bool(_) | Value::Number(_) => true,
-                        };
-                        *value = json!({"configured":configured});
-                    }
-                } else {
-                    redact(value);
-                }
+                redact_field(key, value);
             }
         }
         Value::Array(values) => {
@@ -518,6 +476,44 @@ pub fn redact(value: &mut Value) {
         }
         Value::String(value) => *value = sanitize_text(value),
         Value::Null | Value::Bool(_) | Value::Number(_) => {}
+    }
+}
+
+fn redact_field(key: &str, value: &mut Value) {
+    let normalized: String = key
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .map(|c| c.to_ascii_lowercase())
+        .collect();
+    if [
+        "password",
+        "token",
+        "secret",
+        "credential",
+        "privatekey",
+        "apikey",
+        "certificate",
+        "authorization",
+    ]
+    .iter()
+    .any(|secret| normalized.contains(secret))
+    {
+        if !value.is_boolean() {
+            let configured = match &*value {
+                Value::Null => false,
+                Value::String(value) => !value.is_empty(),
+                Value::Array(value) => !value.is_empty(),
+                Value::Object(value) => value
+                    .get("configured")
+                    .and_then(Value::as_bool)
+                    .filter(|_| value.len() == 1)
+                    .unwrap_or(!value.is_empty()),
+                Value::Bool(_) | Value::Number(_) => true,
+            };
+            *value = json!({"configured":configured});
+        }
+    } else {
+        redact(value);
     }
 }
 

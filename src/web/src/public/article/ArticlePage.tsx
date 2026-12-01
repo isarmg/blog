@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "re
 import { publicErrorMessage, request } from "../../api/client";
 import { isArticle, isArticleAccess, type Article } from "../../api/contracts";
 import { PublicChrome } from "../PublicChrome";
+import { publicCorner, useCornerRef } from "../public-corners";
 import { ReadingArticle } from "./ReadingArticle";
 
 type ReadStep = "detail" | "access";
@@ -27,6 +28,7 @@ function ArticlePage({ articleId }: { articleId: string }) {
   const [unlockFailure, setUnlockFailure] = useState<{ message: string; focusFrom: Element | null } | null>(null);
   const unlocking = useRef<AbortController | null>(null);
   const passwordInput = useRef<HTMLInputElement>(null);
+  const passwordInputRef = useCornerRef("control", passwordInput);
   const unlockAlert = useRef<HTMLParagraphElement>(null);
 
   useLayoutEffect(() => {
@@ -124,7 +126,7 @@ function ArticlePage({ articleId }: { articleId: string }) {
       {view.kind === "failure" && (
         <p role="alert">
           {view.message}{" "}
-          <button type="button" onClick={() => {
+          <button ref={publicCorner.control} type="button" onClick={() => {
             setView({ kind: "loading" });
             setAttempt({ step: view.retry });
           }}>
@@ -138,13 +140,13 @@ function ArticlePage({ articleId }: { articleId: string }) {
         </p>
       )}
       {view.kind === "password" && (
-        <form className="reading-card password-form" onSubmit={(event) => void unlock(event)}>
+        <form className="reading-card password-form" ref={publicCorner.card} onSubmit={(event) => void unlock(event)}>
           <h2>{t("这篇文章需要访问密码", "This article requires an access password")}</h2>
           {view.tips && <p>{view.tips}</p>}
           <label>
             {t("访问密码", "Access password")}
             <input
-              ref={passwordInput}
+              ref={passwordInputRef}
               type="password"
               aria-describedby={unlockFailure ? "article-unlock-error" : undefined}
               required
@@ -153,7 +155,7 @@ function ArticlePage({ articleId }: { articleId: string }) {
             />
           </label>
           {unlockFailure && <p ref={unlockAlert} id="article-unlock-error" role="alert">{unlockFailure.message}</p>}
-          <button type="submit">{t("阅读文章", "Read article")}</button>
+          <button ref={publicCorner.control} type="submit">{t("阅读文章", "Read article")}</button>
         </form>
       )}
       {view.kind === "article" && <ReadingArticle article={view.article} focusAfterUnlock={view.focusAfterUnlock} />}

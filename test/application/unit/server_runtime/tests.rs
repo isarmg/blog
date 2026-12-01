@@ -1,32 +1,20 @@
 use super::*;
-use tower::ServiceExt;
+use std::convert::Infallible;
+use tower::{Service, ServiceExt};
+
+fn request_service(
+    router: Router,
+) -> impl Service<Request, Response = Response, Error = Infallible> + Clone {
+    tower::service_fn(move |request| request_id_boundary(request, router.clone()).map(Ok))
+}
 
 #[tokio::test]
 #[ignore = "manual request-boundary throughput measurement"]
 async fn measure_nested_request_boundaries() {
-    let router = Router::new()
-        .route(
-            "/",
-            get(|| async {
-                (
-                    StatusCode::CONFLICT,
-                    Json(serde_json::json!({
-                        "code": "conflict", "message": "The operation conflicts.",
-                        "retryable": false, "request_id": null, "details": {}
-                    })),
-                )
-            }),
-        )
-        .layer(axum::middleware::from_fn(
-            crate::server_cli::request_context_middleware,
-        ));
-    for (name, app) in [
-        (
-            "router",
-            tower::util::BoxCloneSyncService::new(router.clone()),
-        ),
-        ("transport_and_router", request_service(router)),
-    ] {
+    async fn measure(
+        name: &str,
+        app: impl Service<Request, Response = Response, Error = Infallible> + Clone,
+    ) {
         let started = std::time::Instant::now();
         for _ in 0..5_000 {
             let response = app
@@ -47,6 +35,24 @@ async fn measure_nested_request_boundaries() {
         }
         eprintln!("{name}: 5000 requests in {:?}", started.elapsed());
     }
+    let router = Router::new()
+        .route(
+            "/",
+            get(|| async {
+                (
+                    StatusCode::CONFLICT,
+                    Json(serde_json::json!({
+                        "code": "conflict", "message": "The operation conflicts.",
+                        "retryable": false, "request_id": null, "details": {}
+                    })),
+                )
+            }),
+        )
+        .layer(axum::middleware::from_fn(
+            crate::server_cli::request_context_middleware,
+        ));
+    measure("router", router.clone()).await;
+    measure("transport_and_router", request_service(router)).await;
 }
 struct Ready;
 #[async_trait]

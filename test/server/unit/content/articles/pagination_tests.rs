@@ -116,19 +116,40 @@ async fn article_page_optimization_preserves_filters_rank_and_summaries() {
 }
 
 async fn assert_page_plans(pool: &SqlitePool) {
-    let query = serde_json::from_str("{}").unwrap();
-    for (term, lookup) in [
-        ("", "article_public_latest (deleted=? AND view_status=?)"),
-        ("铸造工", "article_search VIRTUAL TABLE"),
+    for (term, sort_id, label_id, lookup) in [
+        (
+            "",
+            None,
+            None,
+            "article_public_latest (deleted=? AND view_status=?)",
+        ),
+        ("铸造工", None, None, "article_search VIRTUAL TABLE"),
+        (
+            "",
+            Some(1_i64),
+            None,
+            "article_public_latest (deleted=? AND view_status=?)",
+        ),
+        (
+            "",
+            None,
+            Some(2_i64),
+            "article_label (label_id=? AND deleted=?)",
+        ),
     ] {
+        let query = ArticleQuery {
+            sort_id,
+            label_id,
+            ..serde_json::from_str("{}").unwrap()
+        };
         let (_, list) = article_page_sql(&query, ArticleAudience::Public, term);
         let plans = sqlx::query(sqlx::AssertSqlSafe(format!("EXPLAIN QUERY PLAN {list}")))
-            .bind(None::<i64>)
+            .bind(sort_id)
             .bind(term)
             .bind(format!("%{term}%"))
             .bind(None::<i64>)
             .bind(format!("\"{term}\""))
-            .bind(None::<i64>)
+            .bind(label_id)
             .bind(5)
             .bind(0)
             .fetch_all(pool)

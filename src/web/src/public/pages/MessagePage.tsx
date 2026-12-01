@@ -10,6 +10,7 @@ import { BrowseError } from "../BrowsePager";
 import { useBrowseData } from "../browse";
 import { safeHttpUrl } from "../http-url";
 import { exceedsCharacterLimit, normalizeText } from "../text-input";
+import { publicCorner } from "../public-corners";
 
 const messageCharacterLimit = 60;
 
@@ -52,7 +53,7 @@ function MessageComposer({ wallError, retryWall, onPublished }: {
   return (
     <div className="message-form-wrap">
       <h1>{t("弹幕", "Message wall")}</h1>
-      <form onSubmit={(event) => void publish(event)}>
+      <form ref={publicCorner.panel} onSubmit={(event) => void publish(event)}>
         <input
           ref={editor}
           aria-label={t("发送弹幕", "Send a message")}
@@ -64,6 +65,7 @@ function MessageComposer({ wallError, retryWall, onPublished }: {
           placeholder={t("留下点什么啦～", "Leave a message…")}
         />
         <button
+          ref={publicCorner.control}
           type="submit"
           disabled={!message || tooLong}
           aria-disabled={busy || undefined}

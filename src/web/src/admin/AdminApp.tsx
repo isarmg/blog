@@ -9,47 +9,44 @@ import { ErrorState, LoadingState } from "@xcss/web/admin-ui";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { AdminWorkspace } from "./AdminLayout";
 import { clearValidation, languageHref, localizeValidation } from "../shared/language";
-import { HomeSectionsPage } from "./pages/HomeSectionsPage";
 import { DashboardPage } from "./pages/DashboardPage";
-import { CommentsPage } from "./pages/CommentsPage";
-import { SiteSettingsPage } from "./pages/SiteSettingsPage";
-import { LabelsPage } from "./pages/LabelsPage";
-import { ResourcesPage } from "./pages/ResourcesPage";
-import { LinksPage } from "./pages/LinksPage";
-import { TreeHolePage } from "./pages/TreeHolePage";
-import { NotesPage } from "./pages/NotesPage";
-import { LetterPage } from "./pages/LetterPage";
-import { FamilyPage } from "./pages/FamilyPage";
-import { CategoriesPage } from "./pages/CategoriesPage";
 import { ArticleListPage } from "./articles/ArticleListPage";
 
-const ArticleEditor = lazy(() => import("./articles/ArticleEditor").then(
-  module => ({ default: module.ArticleEditor }),
-  () => ({ default: ArticleEditorLoadError }),
-));
-
-function ArticleEditorLoadError() {
-  return (
-    <ErrorState onRetry={() => window.location.reload()} retryLabel={t("重新加载页面", "Reload page")}>
-      {t("文章编辑器加载失败", "Unable to load the article editor")}
-    </ErrorState>
-  );
+function lazyPage<Props>(
+  load: () => Promise<ComponentType<Props>>,
+  message = t("管理页面加载失败", "Unable to load the administration page"),
+) {
+  return lazy(() => load().then(
+    Page => ({ default: Page }),
+    () => ({
+      default: () => (
+        <ErrorState onRetry={() => window.location.reload()} retryLabel={t("重新加载页面", "Reload page")}>
+          {message}
+        </ErrorState>
+      ),
+    }),
+  ));
 }
+
+const ArticleEditor = lazyPage(
+  () => import("./articles/ArticleEditor").then(module => module.ArticleEditor),
+  t("文章编辑器加载失败", "Unable to load the article editor"),
+);
 
 const pages = new Map<string, ComponentType>([
   ["account", AccountPage],
   ["dashboard", DashboardPage],
-  ["categories", CategoriesPage],
-  ["labels", LabelsPage],
-  ["notes", NotesPage],
-  ["letter", LetterPage],
-  ["comments", CommentsPage],
-  ["tree-hole", TreeHolePage],
-  ["resources", ResourcesPage],
-  ["links", LinksPage],
-  ["family", FamilyPage],
-  ["site", SiteSettingsPage],
-  ["home", HomeSectionsPage],
+  ["categories", lazyPage(() => import("./pages/CategoriesPage").then(module => module.CategoriesPage))],
+  ["labels", lazyPage(() => import("./pages/LabelsPage").then(module => module.LabelsPage))],
+  ["notes", lazyPage(() => import("./pages/NotesPage").then(module => module.NotesPage))],
+  ["letter", lazyPage(() => import("./pages/LetterPage").then(module => module.LetterPage))],
+  ["comments", lazyPage(() => import("./pages/CommentsPage").then(module => module.CommentsPage))],
+  ["tree-hole", lazyPage(() => import("./pages/TreeHolePage").then(module => module.TreeHolePage))],
+  ["resources", lazyPage(() => import("./pages/ResourcesPage").then(module => module.ResourcesPage))],
+  ["links", lazyPage(() => import("./pages/LinksPage").then(module => module.LinksPage))],
+  ["family", lazyPage(() => import("./pages/FamilyPage").then(module => module.FamilyPage))],
+  ["site", lazyPage(() => import("./pages/SiteSettingsPage").then(module => module.SiteSettingsPage))],
+  ["home", lazyPage(() => import("./pages/HomeSectionsPage").then(module => module.HomeSectionsPage))],
 ]);
 
 function adminPage() {
@@ -77,17 +74,17 @@ function AdminPages() {
   const editing = page.startsWith("edit/");
   return (
     <AdminWorkspace page={page}>
-      {editing || page === "new" ? (
-        <Suspense fallback={<LoadingState />}>
-          <ArticleEditor key={page} id={editing ? Number(page.slice(5)) : undefined}
+      <Suspense key={page} fallback={<LoadingState />}>
+        {editing || page === "new" ? (
+          <ArticleEditor id={editing ? Number(page.slice(5)) : undefined}
             onSaved={() => goToArticlePage("articles", articlePage)} />
-        </Suspense>
-      ) : Page ? (
-        <Page />
-      ) : (
-        <ArticleListPage initialPage={articlePage}
-          onEdit={(id, currentPage) => goToArticlePage('edit/' + id, currentPage)} />
-      )}
+        ) : Page ? (
+          <Page />
+        ) : (
+          <ArticleListPage initialPage={articlePage}
+            onEdit={(id, currentPage) => goToArticlePage('edit/' + id, currentPage)} />
+        )}
+      </Suspense>
     </AdminWorkspace>
   );
 }

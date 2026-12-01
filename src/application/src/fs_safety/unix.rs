@@ -266,7 +266,11 @@ fn regular_single_link(fd: impl AsFd, path: &Path) -> Result<rustix::fs::Stat, E
     Ok(stat)
 }
 
-fn validate_destination(directory: &PrivateDirectory, name: &OsStr) -> Result<(), Error> {
+fn validate_destination(
+    directory: &PrivateDirectory,
+    name: &OsStr,
+    mode: WriteMode,
+) -> Result<(), Error> {
     verify_administration(directory)?;
     match statat(&directory.directory, name, AtFlags::SYMLINK_NOFOLLOW) {
         Ok(stat) => {
@@ -277,7 +281,10 @@ fn validate_destination(directory: &PrivateDirectory, name: &OsStr) -> Result<()
                 return Err(Error::MultipleLinks(name.into()));
             }
             validate_administrative_file(directory, &stat, Path::new(name))?;
-            Ok(())
+            match mode {
+                WriteMode::Create => Err(Error::DestinationExists(name.into())),
+                WriteMode::Replace => Ok(()),
+            }
         }
         Err(rustix::io::Errno::NOENT) => Ok(()),
         Err(error) => Err(io::Error::from(error).into()),
@@ -317,7 +324,7 @@ fn atomic_write(
     bytes: &[u8],
     mode: WriteMode,
 ) -> Result<(), Error> {
-    validate_destination(directory, name)?;
+    validate_destination(directory, name, mode)?;
     let temporary = temporary_name()?;
     let fd: OwnedFd = openat(
         &directory.directory,

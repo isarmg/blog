@@ -148,6 +148,51 @@ async fn body_search_snippet_includes_the_full_match_and_context() {
 }
 
 #[tokio::test]
+async fn article_edits_keep_search_current_when_title_or_body_changes() {
+    let (_dir, app, pool) = setup().await;
+    let session = login(&app).await;
+    sqlx::raw_sql(
+        "INSERT INTO sort(id,sort_name) VALUES(1,'Journal');
+         INSERT INTO label(id,sort_id,label_name) VALUES(1,1,'Life');
+         INSERT INTO article(id,user_id,sort_id,label_id,article_title,article_content)
+         VALUES(1,1,1,1,'sunrise headline','pine chronicle');",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    for (title, content, obsolete_term) in [
+        ("sunrise headline", "pine chronicle", None),
+        ("sunrise headline", "maple chronicle", Some("pine")),
+        ("starlight headline", "maple chronicle", Some("sunrise")),
+    ] {
+        let response = admin(
+            &app,
+            &session,
+            "PUT",
+            "/api/v1/content/articles/1",
+            serde_json::json!({
+                "article_title": title, "article_content": content,
+                "sort_id": 1, "label_id": 1, "view_status": true,
+                "recommend_status": true, "comment_status": true
+            }),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(body_json(response).await["recommend_status"], 1);
+        for text in [title, content] {
+            let term = text.split_once(' ').unwrap().0;
+            let page = articles(&app, &format!("search={term}")).await;
+            assert_eq!(page["total"], 1, "{term}");
+            assert_eq!(page["items"][0]["id"], 1);
+        }
+        if let Some(term) = obsolete_term {
+            assert_eq!(articles(&app, &format!("search={term}")).await["total"], 0);
+        }
+    }
+}
+
+#[tokio::test]
 async fn public_search_with_embedded_nul_preserves_like_results_and_visibility() {
     let (_dir, app, pool) = setup().await;
     sqlx::raw_sql(

@@ -3,7 +3,7 @@ import { chromium, firefox, expect } from './dependencies.mjs';
 import { articleRecovery } from './article-creation.mjs';
 import { preview } from '../tools/assets/test-preview.mjs';
 import { article, fixtureImageBytes, mockApi, pageOf, summary } from './browser-fixtures.mjs';
-import { expectSvgCorner, paintedSurfaceColor } from './painted-surface.mjs';
+import { expectRoundedSurface, paintedSurfaceColor } from './painted-surface.mjs';
 
 const server = await preview();
 const base = server.url.href;
@@ -84,7 +84,7 @@ async function checkModerationLightbox(page) {
   const photo = dialog.getByRole('img', { name: 'Enlarged image', exact: true });
   await expect(close).toBeFocused();
   await expect.poll(() => photo.evaluate(node => node.naturalWidth)).toBe(640);
-  await expectSvgCorner(close, 'paint');
+  await expectRoundedSurface(close);
   await expect(close).toHaveCSS('color', 'rgb(31, 31, 31)');
   assert.equal(await paintedSurfaceColor(close), 'rgb(242, 242, 242)');
   const buttonBox = await close.boundingBox();
@@ -145,11 +145,14 @@ async function checkResourceEditor(page) {
 async function checkFileUploadDeparture(page) {
   const listPath = '**/api/v1/content/resources?*';
   const uploadPath = '**/api/v1/content/upload';
+  const notesModule = /\/assets\/NotesPage-[^/]+\.js$/;
   const files = Array.from({ length: 21 }, (_, index) => ({
     id: index + 1, original_name: `Existing file ${index + 1}`, path: `/media/existing-${index + 1}.png`,
     resource_type: 'image', size: 12, status: 1, create_time: null,
   }));
   const reads = [], uploads = [];
+  let pendingNotesModule;
+  await page.route(notesModule, route => { pendingNotesModule = route; });
   await page.route(listPath, route => {
     const url = new URL(route.request().url());
     reads.push(url.search);
@@ -172,6 +175,7 @@ async function checkFileUploadDeparture(page) {
     const nav = page.getByRole('navigation', { name: 'Administration navigation', exact: true });
     const list = page.getByRole('table', { name: 'File list', exact: true });
     await expect(list).toContainText('Existing file 1');
+    assert.equal(pendingNotesModule, undefined);
     await page.evaluate(() => { window.asyncHold = { path: '/api/v1/content/upload', method: 'POST' }; window.asyncHeld = null; });
     async function upload(name) {
       const chooser = page.waitForEvent('filechooser');
@@ -184,13 +188,18 @@ async function checkFileUploadDeparture(page) {
     await expect(page.getByRole('button', { name: 'Uploading…', exact: true })).toBeDisabled();
     await expect(list.getByRole('button', { name: 'Delete', exact: true }).first()).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Next page', exact: true })).toBeDisabled();
-    await nav.getByRole('button', { name: 'Overview', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible();
+    await nav.getByRole('button', { name: 'Notes', exact: true }).press('Enter');
+    const notes = page.getByRole('region', { name: 'Notes', exact: true });
+    await expect(notes).toBeFocused();
+    await expect(notes.getByRole('status')).toBeVisible();
+    await expect.poll(() => Boolean(pendingNotesModule)).toBe(true);
     await expect.poll(() => page.evaluate(() => window.asyncHeld.signal?.aborted)).toBe(true);
     await page.evaluate(() => window.asyncHeld.release());
     await settle(page);
     await expect(page.getByText('Image uploaded', { exact: true })).toHaveCount(0);
     assert.equal(reads.length, 1);
+    await pendingNotesModule.continue();
+    await expect(notes.getByRole('heading', { name: 'Notes', exact: true })).toBeVisible();
 
     await nav.getByRole('button', { name: 'Files', exact: true }).click();
     await expect(list).toContainText('accepted-file.png');
@@ -202,6 +211,7 @@ async function checkFileUploadDeparture(page) {
   } finally {
     await page.unroute(listPath);
     await page.unroute(uploadPath);
+    await page.unroute(notesModule);
   }
 }
 

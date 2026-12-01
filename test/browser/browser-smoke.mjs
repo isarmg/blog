@@ -67,19 +67,27 @@ try {
     assert.ok(scriptUrls.size, 'Axum served the Vite JavaScript entry');
     const scriptUrl = [...scriptUrls][0];
     const script = await page.request.get(scriptUrl);
+    const immutableCache = 'public, max-age=31536000, immutable';
     assert.equal(script.status(), 200);
     assert.match(script.headers()['content-type'], /javascript/);
+    assert.equal(script.headers()['cache-control'], immutableCache);
     assert.ok((await script.body()).length > 0);
     const head = await page.request.head(scriptUrl);
     assert.equal(head.status(), 200);
     assert.equal((await head.body()).length, 0);
     assert.equal(head.headers().etag, script.headers().etag);
+    assert.equal(head.headers()['cache-control'], immutableCache);
     const unchanged = await page.request.get(scriptUrl, {headers: {'If-None-Match': script.headers().etag}});
     assert.equal(unchanged.status(), 304);
-    const metadata = await (await page.request.get(`${base}/assets/blog-assets.json`)).json();
+    assert.equal(unchanged.headers()['cache-control'], immutableCache);
+    const metadataResponse = await page.request.get(`${base}/assets/blog-assets.json`);
+    assert.equal(metadataResponse.headers()['cache-control'], 'public, no-cache');
+    const html = await page.request.get(`${base}/`);
+    assert.equal(html.headers()['cache-control'], 'no-store, max-age=0');
+    const metadata = await metadataResponse.json();
     assert.equal(metadata.bundler, 'vite');
     assert.equal(metadata.runtime, 'react');
-    console.log('Axum: JavaScript MIME, ETags, HEAD and Vite build marker passed');
+    console.log('Axum: JavaScript MIME, cache policies, ETags, HEAD and Vite build marker passed');
   }
   if (!process.env.BLOG_SMOKE_URL) {
     await page.goto(`${base}/`);

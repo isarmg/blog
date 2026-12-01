@@ -768,8 +768,8 @@ async fn upload_video_with_filename(
 }
 
 #[tokio::test]
-async fn duplicate_video_upload_keeps_original_filename() {
-    let (_directory, app, pool) = setup().await;
+async fn duplicate_video_upload_keeps_original_filename_and_checks_existing_bytes() {
+    let (directory, app, pool) = setup().await;
     let session = login(&app).await;
     let bytes = include_bytes!("../../../browser/fixtures/background.webm");
     let response = upload_video_bytes(&app, &session, bytes.to_vec(), "video/webm").await;
@@ -791,6 +791,17 @@ async fn duplicate_video_upload_keeps_original_filename() {
         .await
         .unwrap();
     assert_eq!(original_name, "background.webm");
+
+    let name = video["path"]
+        .as_str()
+        .unwrap()
+        .strip_prefix("/media/")
+        .unwrap();
+    let stored = directory.path().join(name);
+    tokio::fs::write(&stored, b"different bytes").await.unwrap();
+    let conflict = upload_video_bytes(&app, &session, bytes.to_vec(), "video/webm").await;
+    assert_eq!(conflict.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(tokio::fs::read(stored).await.unwrap(), b"different bytes");
 }
 
 #[tokio::test]

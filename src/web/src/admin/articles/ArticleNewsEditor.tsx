@@ -1,10 +1,9 @@
 import { isNewsPage, isDeleted } from "../../api/admin-contracts";
-import { parseUtcDate, utcDateTimeInput } from "../../shared/utc-time";
-import { formatUtcTime } from "../../shared/utc-time";
+import { formatUtcTime, parseUtcDate, utcDateTimeInput } from "../../shared/utc-time";
 import { isNewsEntry, type NewsEntry } from "../../api/contracts";
 import { publicErrorMessage } from "../../api/client";
 import { t } from "@xcss/web/admin-ui/i18n";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useAdminApplication } from "@xcss/web/admin-shell";
 import {
   Button,
@@ -29,7 +28,7 @@ function editableUpdate({ id, content, create_time }: NewsEntry) {
   return { id, content, date };
 }
 
-export function ArticleNewsEditor({
+export const ArticleNewsEditor = memo(function ArticleNewsEditor({
   id,
   onUnfinishedChange,
 }: {
@@ -325,4 +324,4 @@ export function ArticleNewsEditor({
       )}
     </section>
   );
-}
+});

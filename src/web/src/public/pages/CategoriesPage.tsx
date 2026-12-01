@@ -11,6 +11,7 @@ import { ArticleCard } from "../ArticleCard";
 import { ArticleCardCover } from "../ArticleCardCover";
 import { BrowseError, BrowsePager, useBrowseFocus } from "../BrowsePager";
 import { PublicChrome } from "../PublicChrome";
+import { publicCorner, useCornerRef } from "../public-corners";
 import { languageHref } from "../../shared/language";
 import {
   useBrowseParams,
@@ -143,6 +144,8 @@ export function CategoriesPage() {
   }, [missingCategory, missingLabel, navigate]);
   const categoryFilters = useRef<HTMLDivElement>(null);
   const labelFilters = useRef<HTMLDivElement>(null);
+  const categoryPanelRef = useCornerRef("panel", categoryFilters);
+  const labelPanelRef = useCornerRef("panel", labelFilters);
   const { resultsRef, pagerRef, retryProps } = useBrowseFocus(articleData);
   useCorrectedPage(settlingFilter ? null : articles, page, navigate);
   function choose(value: number) {
@@ -165,7 +168,7 @@ export function CategoriesPage() {
       )}
     >
       <div
-        ref={categoryFilters}
+        ref={categoryPanelRef}
         className="original-tag-panel original-category-panel"
         role="group"
         aria-label={t("文章分类", "Article categories")}
@@ -173,6 +176,7 @@ export function CategoriesPage() {
       >
         <button
           type="button"
+          ref={publicCorner.control}
           className={selected === 0 ? "active" : ""}
           aria-pressed={selected === 0}
           onClick={() => choose(0)}
@@ -184,6 +188,7 @@ export function CategoriesPage() {
         </button>
         <button
           type="button"
+          ref={publicCorner.control}
           className={selected === -1 ? "active" : ""}
           aria-pressed={selected === -1}
           onClick={() => choose(-1)}
@@ -193,6 +198,7 @@ export function CategoriesPage() {
         {categories.map((item) => (
           <button
             type="button"
+            ref={publicCorner.control}
             className={selected === item.id ? "active" : ""}
             aria-pressed={selected === item.id}
             key={item.id}
@@ -204,13 +210,14 @@ export function CategoriesPage() {
       </div>
       {selected > 0 && labels.length > 0 && (
         <div
-          ref={labelFilters}
+          ref={labelPanelRef}
           className="original-tag-panel original-label-panel"
           role="group"
           aria-label={t("文章标签", "Article tags")}
         >
           <button
             type="button"
+            ref={publicCorner.control}
             className={label === 0 ? "active" : ""}
             aria-pressed={label === 0}
             onClick={() => chooseLabel(0)}
@@ -221,6 +228,7 @@ export function CategoriesPage() {
           {labels.map((item) => (
             <button
               type="button"
+              ref={publicCorner.control}
               className={label === item.id ? "active" : ""}
               aria-pressed={label === item.id}
               onClick={() => chooseLabel(item.id)}

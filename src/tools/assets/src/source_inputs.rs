@@ -61,15 +61,25 @@ pub(crate) fn relative(path: &Path) -> io::Result<String> {
 }
 
 pub(crate) fn physical(path: &Path) -> io::Result<()> {
-    for ancestor in path.ancestors() {
-        if fs::symlink_metadata(ancestor)?.file_type().is_symlink() {
-            return Err(invalid(format!(
-                "Symlink input/output is forbidden: {}",
-                ancestor.display()
-            )));
-        }
+    physical_metadata(path).map(drop)
+}
+
+fn non_link_metadata(path: &Path) -> io::Result<fs::Metadata> {
+    let metadata = fs::symlink_metadata(path)?;
+    if metadata.file_type().is_symlink() {
+        return Err(invalid(format!(
+            "Symlink input/output is forbidden: {}",
+            path.display()
+        )));
     }
-    Ok(())
+    Ok(metadata)
+}
+
+fn physical_metadata(path: &Path) -> io::Result<fs::Metadata> {
+    for ancestor in path.ancestors().skip(1) {
+        non_link_metadata(ancestor)?;
+    }
+    non_link_metadata(path)
 }
 
 fn bounded_file(info: &fs::Metadata, path: &Path) -> io::Result<()> {
@@ -109,8 +119,7 @@ fn same_file(before: &fs::Metadata, after: &fs::Metadata) -> io::Result<bool> {
 
 /// Bound reads and reject links, replacements or changes while bytes are read.
 pub(crate) fn read(path: &Path) -> io::Result<Vec<u8>> {
-    physical(path)?;
-    let before = fs::symlink_metadata(path)?;
+    let before = physical_metadata(path)?;
     bounded_file(&before, path)?;
     let mut file = fs::File::open(path)?;
     let opened = file.metadata()?;
@@ -124,8 +133,7 @@ pub(crate) fn read(path: &Path) -> io::Result<Vec<u8>> {
     let mut bytes = Vec::with_capacity(before.len() as usize);
     (&mut file).take(MAX_FILE + 1).read_to_end(&mut bytes)?;
     let after = file.metadata()?;
-    physical(path)?;
-    let current = fs::symlink_metadata(path)?;
+    let current = physical_metadata(path)?;
     bounded_file(&after, path)?;
     bounded_file(&current, path)?;
     if bytes.len() as u64 != before.len()

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { chromium, firefox, expect } from './dependencies.mjs';
 import { preview } from '../tools/assets/test-preview.mjs';
-import { expectSvgCorner } from './painted-surface.mjs';
+import { expectRoundedSurface } from './painted-surface.mjs';
 import {
   adminSite, emptySiteMedia, fixtureImageBytes, fixtureVideoBytes, mockApi,
   site, siteMediaKeys, waitForApplication,
@@ -31,15 +31,10 @@ async function background(page, selector, path) {
   const expected = new URL(path, page.url()).href;
   const target = page.locator(selector);
   await target.scrollIntoViewIfNeeded();
-  // Rounded surfaces paint native CSS backgrounds on their visible decoration
-  // plane. The host deliberately becomes transparent beneath its SVG border.
+  await expect(target).toBeVisible();
   await expect.poll(() => target.evaluate((host, url) => {
-    const bounds = host.getBoundingClientRect();
-    return [host, ...host.querySelectorAll(':scope > [data-xcss-server-corner-decoration]')].some(node => {
-      const css = getComputedStyle(node), box = node.getBoundingClientRect();
-      return css.backgroundImage.includes(`url("${url}")`) && css.display !== 'none' && css.visibility === 'visible'
-        && Number(css.opacity) > 0 && box.width >= bounds.width * .98 && box.height >= bounds.height * .98;
-    });
+    const css = getComputedStyle(host);
+    return css.backgroundImage.includes(`url("${url}")`) && Number(css.opacity) > 0;
   }, expected), { message: `${selector} paints configured image ${path}` }).toBe(true);
   await expect.poll(() => mediaResponses.get(page)?.get(expected), { message: `Configured image loaded: ${path}` })
     .toEqual({ status: 200, mime: 'image/png' });
@@ -118,8 +113,8 @@ try {
       const logoPreview = page.getByRole('img', { name: `${labels.logo} preview`, exact: true });
       await logoPreview.scrollIntoViewIfNeeded();
       await expect.poll(() => logoPreview.evaluate(node => node.naturalWidth)).toBeGreaterThan(0);
-      await expectSvgCorner(logoPreview, 'clip');
-      await expectSvgCorner(page.locator('video.site-media-preview'), 'clip');
+      await expectRoundedSurface(logoPreview);
+      await expectRoundedSurface(page.locator('video.site-media-preview'));
 
       for (const [path, selector, value] of [
         ['/', '.hero', image('home')], ['/menory', '.hero', image('journey_background')],

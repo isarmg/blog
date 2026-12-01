@@ -3,6 +3,7 @@ import { isNews } from "../../api/contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { BrowseError } from "../BrowsePager";
 import { useBrowseData } from "../browse";
+import { publicCorner } from "../public-corners";
 
 export function ArticleNews({ articleId }: { articleId: number }) {
   const { value: items, error, retry } = useBrowseData(
@@ -13,7 +14,7 @@ export function ArticleNews({ articleId }: { articleId: number }) {
   );
   if (!items?.length && !error) return null;
   return (
-    <section className="article-news">
+    <section className="article-news" ref={publicCorner.card}>
       <h2>{t("最新进展", "Recent updates")}</h2>
       <BrowseError error={error} onRetry={retry} />
       {items?.length ? (

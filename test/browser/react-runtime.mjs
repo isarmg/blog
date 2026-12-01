@@ -352,21 +352,14 @@ async function verifyHomeSections(page) {
 async function verifyNavigationCorners(page) {
   await page.setViewportSize({ width: 320, height: 480 });
   const header = page.locator('.public-header');
-  const decoration = header.locator(':scope > [data-xcss-server-corner-decoration]');
-  await expect(header).toHaveAttribute('data-xcss-server-corner-state', 'paint');
-  await expect(header).toHaveCSS('border-radius', '0px');
-  await expect(decoration).toHaveCSS('backdrop-filter', 'blur(14px)');
-  const cardExtent = await page.locator('.aside-profile').evaluate(element =>
-    getComputedStyle(element).getPropertyValue('--xcss-server-corner-extent').trim());
-  await expect(header).toHaveCSS('--xcss-server-corner-extent', cardExtent);
-  assert.ok(await header.evaluate(async element => {
-    const url = getComputedStyle(element).borderImageSource.match(/^url\("(blob:.*)"\)$/)?.[1];
-    if (!url) return false;
-    const svg = await (await fetch(url)).text();
-    return Boolean(new DOMParser().parseFromString(svg, 'image/svg+xml').querySelector('svg path[d]'));
-  }), 'The navigation contour is drawn by the shared SVG renderer');
+  const surface = header.locator('.public-header-surface');
+  await expect(header).toHaveCSS('height', '44px');
+  await expect(surface).toHaveCSS('clip-path', /^path\(evenodd, "M.+Z"\)$/i);
+  await expect(surface).toHaveCSS('backdrop-filter', 'blur(14px)');
+  await expect(page.locator('.aside-profile')).toHaveCSS('clip-path', /^path\(evenodd, "M.+Z"\)$/i);
 
   const toggle = page.getByRole('button', { name: /^(Open|Close) navigation$/ });
+  await expect(toggle).toHaveCSS('height', '44px');
   const menu = page.getByRole('navigation', { name: 'Main navigation' });
   const home = menu.getByRole('link', { name: 'Home', exact: true });
   const love = menu.getByRole('link', { name: 'Home and love', exact: true });
@@ -388,6 +381,7 @@ async function verifyNavigationCorners(page) {
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
 
   await page.setViewportSize({ width: 1366, height: 900 });
+  await expect(header).toHaveCSS('height', '38px');
   await expect(home).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(love).toBeFocused();
@@ -429,27 +423,23 @@ async function verifyNavigationCorners(page) {
 
   await toggle.click();
   const frame = page.locator('.public-nav-frame');
-  await expect(frame).toHaveAttribute('data-xcss-server-corner-state', 'paint');
-  await expect(frame).toHaveCSS('--xcss-server-corner-extent', cardExtent);
+  await expect(frame).toHaveCSS('clip-path', /^path\(evenodd, "M.+Z"\)$/i);
+  await expect(frame).toHaveCSS('backdrop-filter', 'blur(16px)');
   const frameBox = await frame.boundingBox();
   const barBox = await header.boundingBox();
   assert.ok(frameBox.x >= barBox.x && frameBox.x + frameBox.width <= barBox.x + barBox.width);
   await expect(frame).toBeInViewport({ ratio: 1 });
-  const glass = frame.locator(':scope > [data-xcss-server-corner-decoration]');
-  await expect(glass).toHaveCSS('backdrop-filter', 'blur(16px)');
-  await expect(glass).toHaveCSS('clip-path', /^path\(/);
-  const glassBox = await glass.boundingBox();
   await menu.evaluate(element => { element.scrollTop = element.scrollHeight; });
   assert.ok(await menu.evaluate(element => element.scrollTop > 0));
   await expect(menu.getByRole('link', { name: 'Messages', exact: true })).toBeInViewport({ ratio: 1 });
-  assert.deepEqual(await glass.boundingBox(), glassBox, 'The menu glass keeps its position while the links scroll');
+  assert.deepEqual(await frame.boundingBox(), frameBox, 'The menu frame keeps its position while the links scroll');
   await menu.getByRole('link', { name: 'Toolbox', exact: true }).click();
   await expect(page).toHaveURL(/\/favorite\?lang=en$/);
   const banner = page.locator('.favorite-banner');
   await expect(banner).toBeVisible();
   const bannerBox = await banner.boundingBox();
   const headerBox = await header.boundingBox();
-  assert.ok(bannerBox.y >= headerBox.y + headerBox.height + 8, 'The Toolbox banner clears the taller navigation bar');
+  assert.ok(bannerBox.y >= headerBox.y + headerBox.height + 8, 'The Toolbox banner clears the fixed navigation bar');
   await page.setViewportSize({ width: 1024, height: 800 });
 }
 

@@ -24,10 +24,6 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-/// Identifies an already-normalized platform response to outer product layers.
-#[derive(Clone, Copy, Debug)]
-pub struct BlogErrorResponse;
-
 /// In-process access-log metadata produced only after successful authentication.
 /// Never contains a credential and is not serialized into response headers.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -559,9 +555,7 @@ fn error_with_details(
         retryable,
         details,
     };
-    let mut response = no_store((status, axum::Json(envelope)).into_response());
-    response.extensions_mut().insert(BlogErrorResponse);
-    response
+    no_store((status, axum::Json(envelope)).into_response())
 }
 
 fn no_store(mut response: Response) -> Response {

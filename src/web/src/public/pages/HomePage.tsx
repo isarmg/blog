@@ -22,6 +22,7 @@ import { languageHref } from "../../shared/language";
 import { ArticleCard } from "../ArticleCard";
 import { ArticleCardCover } from "../ArticleCardCover";
 import { PublicChrome } from "../PublicChrome";
+import { publicCorner } from "../public-corners";
 import { PublicDialog } from "../../shared/MediaPreview";
 
 const avatarNameSegmenter = typeof Intl.Segmenter === "function"
@@ -125,8 +126,8 @@ function HomeAside({
     Array.from(avatarName)[0];
   return (
     <aside className="home-aside" aria-label={t("网站侧栏", "Site sidebar")}>
-      <section className="aside-profile">
-        <div className="aside-avatar">
+      <section className="aside-profile" ref={publicCorner.panel}>
+        <div className="aside-avatar" ref={publicCorner.photo}>
           {avatar
             ? <img src={avatar} alt={t("站长头像", "Site owner avatar")} />
             : <span aria-hidden="true">{initial}</span>}
@@ -147,12 +148,12 @@ function HomeAside({
           </span>
         </div>
       </section>
-      <form className="aside-search" action="/search" method="get">
+      <form className="aside-search" ref={publicCorner.panel} action="/search" method="get">
         {searchLanguage && (
           <input type="hidden" name="lang" value={searchLanguage} />
         )}
         <label htmlFor="home-search">{t("搜索", "Search")}</label>
-        <div className="aside-search-field">
+        <div className="aside-search-field" ref={publicCorner.control}>
           <input
             id="home-search"
             name="q"
@@ -165,23 +166,23 @@ function HomeAside({
         </div>
       </form>
       {recommendations.length > 0 && (
-        <section className="aside-featured">
+        <section className="aside-featured" ref={publicCorner.panel}>
           <h2>{t("✧ 推荐位", "✧ Featured")}</h2>
           {recommendations.slice(0, 2).map(({ item, href, cover }) => (
             <a key={item.id} href={href}>
-              {cover && <img src={cover} alt="" loading="lazy" />}
+              {cover && <img ref={publicCorner.photo} src={cover} alt="" loading="lazy" />}
               <strong>{item.article_title}</strong>
             </a>
           ))}
         </section>
       )}
       {recommendations.length > 0 && (
-        <section className="aside-recommended">
+        <section className="aside-recommended" ref={publicCorner.panel}>
           <h2>{t("🔥 推荐文章", "🔥 Recommended articles")}</h2>
           {recommendations.map(({ item, href, cover }) => (
             <a href={href} key={item.id}>
               {cover ? (
-                <img src={cover} alt="" loading="lazy" />
+                <img ref={publicCorner.photo} src={cover} alt="" loading="lazy" />
               ) : (
                 <span className="aside-recommend-cover">
                   {t("诗意生活", "A poetic life")}
@@ -198,7 +199,7 @@ function HomeAside({
         </section>
       )}
       {labels.length > 0 && (
-        <section className="aside-labels">
+        <section className="aside-labels" ref={publicCorner.panel}>
           <h2>{t("🏷 标签", "🏷 Tags")}</h2>
           <div>
             {labels.slice(0, 28).map((item) => (
@@ -213,7 +214,7 @@ function HomeAside({
         </section>
       )}
       {messages.length > 0 && (
-        <section className="aside-latest">
+        <section className="aside-latest" ref={publicCorner.panel}>
           <h2>{t("💬 最新弹幕", "💬 Recent messages")}</h2>
           <div>
             {messages.slice(0, 9).map((item, index) => (
@@ -225,11 +226,13 @@ function HomeAside({
       {categories.length > 0 && (
         <section
           className="aside-categories"
+          ref={publicCorner.panel}
           aria-label={t("分类速览", "Category overview")}
         >
           {categories.map((item, index) => (
             <a
               key={item.id}
+              ref={publicCorner.card}
               href={languageHref(`/sort?sort_id=${item.id}`)}
               style={{
                 background: [
@@ -353,7 +356,7 @@ export function HomePage() {
           viewTotal={stats?.view_count || 0}
         />
         <div className="home-content">
-          <div className="announcement">
+          <div className="announcement" ref={publicCorner.card}>
             <span aria-hidden="true">🔊</span>
             <p>{announcement || t("欢迎光临", "Welcome")}</p>
           </div>
@@ -389,7 +392,7 @@ export function HomePage() {
                   ))}
                 </div>
                 {page && page.items.length === 0 && (
-                  <div className="public-empty-state home-empty-section">
+                  <div className="public-empty-state home-empty-section" ref={publicCorner.card}>
                     <span aria-hidden="true">✎</span>
                     <h3>
                       {t(
@@ -421,10 +424,11 @@ export function HomePage() {
         </div>
       </div>
       {pushOpen && push && (
-        <PublicDialog className="push-dialog" label={t("每日推荐", "Daily recommendation")}
+        <PublicDialog className="push-dialog" cornerRef={publicCorner.dialog} label={t("每日推荐", "Daily recommendation")}
           onClose={() => setPushOpen(false)}>
             <button
               className="push-close"
+              ref={publicCorner.control}
               type="button"
               aria-label={t("关闭每日推荐", "Close daily recommendation")}
               onClick={() => setPushOpen(false)}
@@ -435,12 +439,14 @@ export function HomePage() {
             <h3>{push.title}</h3>
             {push.cover && (
               <img
+                ref={publicCorner.photo}
                 src={push.cover}
                 alt={t("推荐封面", "Recommended cover")}
               />
             )}
             <a
               href={push.href}
+              ref={publicCorner.control}
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => setPushOpen(false)}

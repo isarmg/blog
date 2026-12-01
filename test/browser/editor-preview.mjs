@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { chromium, firefox, expect } from './dependencies.mjs';
 import { preview } from '../tools/assets/test-preview.mjs';
 import { article, fixtureImage, fixtureImageBytes, fixtureVideo, mockApi, waitForApplication } from './browser-fixtures.mjs';
-import { expectSvgCorner } from './painted-surface.mjs';
+import { expectRoundedSurface } from './painted-surface.mjs';
 
 const server = await preview();
 const base = server.url.href;
@@ -100,7 +100,7 @@ try {
       assert.ok(previewId);
       await expect(hidePreview).toHaveAttribute('aria-controls', previewId);
       await expect(rendered.getByRole('heading', { name: 'Initial preview', exact: true })).toBeInViewport({ ratio: 1 });
-      await expectSvgCorner(rendered, 'paint');
+      await expectRoundedSurface(rendered);
       await page.keyboard.press('Tab');
       await expect(page.getByRole('button', { name: 'Choose file: Insert content image', exact: true })).toBeFocused();
       await page.keyboard.press('Tab');
@@ -128,8 +128,7 @@ try {
       await page.clock.pauseAt(new Date("2026-01-01T00:00:01Z"));
       await rendered.evaluate(node => {
         window.previewUpdates = 0;
-        // Measure the fixture's rendered heading, independently of decorative
-        // SVG nodes that the corner controller restores after an HTML update.
+        // Count replacements of the visible Markdown heading.
         window.previewObserver = new MutationObserver(records => {
           if (records.some(record => [...record.addedNodes, ...record.removedNodes]
             .some(node => node.nodeName === 'H1'))) window.previewUpdates++;

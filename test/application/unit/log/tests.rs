@@ -1,5 +1,11 @@
 use super::*;
 
+impl LogRecord {
+    pub(super) fn json_line(&self) -> Result<Vec<u8>, LogError> {
+        self.encode().map(|line| line.0)
+    }
+}
+
 pub(super) fn json_lines(bytes: &[u8]) -> Vec<Value> {
     bytes
         .split_inclusive(|byte| *byte == b'\n')
@@ -134,15 +140,9 @@ fn record_budget_rejects_unbounded_writes_without_partial_output() {
     exact.write_to(&mut writer).unwrap();
     assert_eq!(writer.len(), MAX_RECORD_BYTES);
     assert_eq!(json_lines(&writer).len(), 1);
-    let excess = "x".repeat(capacity + 1);
-    assert!(matches!(
-        record.clone().with_attribute("data", excess.clone()),
-        Err(LogError::RecordTooLarge)
-    ));
-    let mut too_large = record;
-    too_large
-        .attributes
-        .insert("data".into(), Value::String(excess));
+    let too_large = record
+        .with_attribute("data", "x".repeat(capacity + 1))
+        .unwrap();
     writer.clear();
     assert!(matches!(
         too_large.write_to(&mut writer),

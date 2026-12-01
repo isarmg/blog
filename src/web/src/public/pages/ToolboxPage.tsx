@@ -13,6 +13,7 @@ import {
   useCorrectedPage,
 } from "../browse";
 import { safeHttpUrl } from "../http-url";
+import { publicCorner } from "../public-corners";
 
 const toolboxTabs = [
   {
@@ -61,7 +62,7 @@ export function ToolboxPage() {
   return (
     <PublicChrome site={site} plainHeader title={t("百宝箱", "Toolbox")}>
       <div className="favorite-page">
-        <section className="favorite-banner" data-public-cover={background ? "" : undefined} style={background}>
+        <section className="favorite-banner" ref={publicCorner.card} data-public-cover={background ? "" : undefined} style={background}>
           {video && (
             <video controls playsInline preload="metadata"
               poster={safeMediaUrl(site?.media.toolbox_background)}
@@ -77,6 +78,7 @@ export function ToolboxPage() {
                 return (
                   <button
                     key={id}
+                    ref={publicCorner.card}
                     className={active ? "active" : ""}
                     aria-pressed={active}
                     onClick={() => {
@@ -101,7 +103,7 @@ export function ToolboxPage() {
           {data.busy && <p role="status">{t("正在加载…", "Loading…")}</p>}
           {tab === "friends" && (
             <div className="friend-page">
-              <section className="friend-site-info">
+              <section className="friend-site-info" ref={publicCorner.panel}>
                 <h2>{t("🌸 本站信息", "🌸 Site information")}</h2>
                 <div>
                   <p>
@@ -191,6 +193,7 @@ function FavoriteGroup({ name, items }: { name: string; items: Link[] }) {
             <a
               key={item.id}
               className="favorite-link-card"
+              ref={publicCorner.card}
               href={href || undefined}
               target={href ? "_blank" : undefined}
               rel="noopener noreferrer"
@@ -209,7 +212,7 @@ function FavoriteGroup({ name, items }: { name: string; items: Link[] }) {
         })}
       </div>
       {items.length === 0 && (
-        <p className="favorite-group-empty">
+        <p className="favorite-group-empty" ref={publicCorner.card}>
           {t("这里还没有友链。", "No friend links yet.")}
         </p>
       )}
@@ -236,11 +239,11 @@ function MusicBody({ items }: { items: Link[] }) {
   }, [selected]);
   return (
     <div className="music-layout">
-      <div className="wall-card">
+      <div className="wall-card" ref={publicCorner.card}>
         <h2>
           {track?.title || t("选择一首曲目", "Select a track")}
         </h2>
-        {cover && <img className="music-cover" src={cover} alt="" />}
+        {cover && <img className="music-cover" ref={publicCorner.photo} src={cover} alt="" />}
         {track && (
           <audio
             key={track.id}
@@ -255,7 +258,7 @@ function MusicBody({ items }: { items: Link[] }) {
           />
         )}
       </div>
-      <div className="wall-card">
+      <div className="wall-card" ref={publicCorner.card}>
         <h2>{t("播放列表", "Playlist")}</h2>
         {playable.map((item, index) => (
           <button

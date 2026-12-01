@@ -7,6 +7,7 @@ import {
   type Ref,
 } from "react";
 import type { Page } from "../api/contracts";
+import { publicCorner, useCornerRef } from "./public-corners";
 
 type BrowseData = {
   value: Page<unknown> | null;
@@ -45,11 +46,12 @@ export function BrowseError({ error, onRetry, buttonRef }: {
   onRetry: MouseEventHandler<HTMLButtonElement>;
   buttonRef?: Ref<HTMLButtonElement>;
 }) {
+  const retryRef = useCornerRef("control", buttonRef);
   if (!error) return null;
   return (
     <p role="alert">
       {error}{" "}
-      <button ref={buttonRef} type="button" onClick={onRetry}>
+      <button ref={retryRef} type="button" onClick={onRetry}>
         {t("重试", "Try again")}
       </button>
     </p>
@@ -71,6 +73,7 @@ export function BrowsePager({ ref, data, page, visible, label, onPageChange, chi
     <nav ref={ref} className="pager browse-pager" data-visible={visible} aria-label={label}>
       <button
         type="button"
+        ref={publicCorner.control}
         aria-disabled={previousDisabled}
         tabIndex={previousDisabled ? -1 : undefined}
         onClick={() => {
@@ -82,6 +85,7 @@ export function BrowsePager({ ref, data, page, visible, label, onPageChange, chi
       <span>{children ?? t("第 {0} 页", "Page {0}", [page])}</span>
       <button
         type="button"
+        ref={publicCorner.control}
         aria-disabled={nextDisabled}
         tabIndex={nextDisabled ? -1 : undefined}
         onClick={() => {

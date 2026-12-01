@@ -13,7 +13,7 @@ pub use records::{
 };
 pub use store::AdministratorStore;
 
-use crate::error::RequestId;
+use crate::{admin_auth::SessionToken, error::RequestId};
 use std::{
     fmt,
     sync::{Arc, OnceLock},
@@ -266,8 +266,9 @@ where
         session_token: &str,
         now_micros: u64,
     ) -> Result<crate::contracts::AdministratorSession, ServiceError<Store::StoreError>> {
-        let identity = self.authenticate_session(session_token, now_micros).await?;
-        let csrf_token = crate::admin_auth::derive_csrf_token(session_token)?;
+        let (identity, csrf_token) = self
+            .authenticate_session_with_csrf(session_token, now_micros)
+            .await?;
         crate::contracts::AdministratorSession::new(
             identity.administrator_id.as_str(),
             identity.username,
@@ -278,24 +279,23 @@ where
 
     async fn active_session(
         &self,
-        session_token: &str,
+        session_token: &SessionToken<'_>,
         now_micros: u64,
-    ) -> Result<SessionAndAdministrator, ServiceError<Store::StoreError>> {
+    ) -> Result<(SessionAndAdministrator, String), ServiceError<Store::StoreError>> {
         let found = self
             .store
-            .session_by_token_hash(crate::admin_auth::token_hash(session_token))
+            .session_by_token_hash(session_token.hash())
             .await
             .map_err(ServiceError::Store)?
             .ok_or(ServiceError::InvalidSession)?;
-        if found.session.status(&found.administrator, now_micros) != SessionStatus::Active
-            || !crate::admin_auth::token_matches_hash(
-                &crate::admin_auth::derive_csrf_token(session_token)?,
-                &found.session.csrf_hash,
-            )
-        {
+        if found.session.status(&found.administrator, now_micros) != SessionStatus::Active {
             return Err(ServiceError::InvalidSession);
         }
-        Ok(found)
+        let csrf_token = session_token.csrf_token();
+        if !crate::admin_auth::token_hash_matches(&csrf_token, &found.session.csrf_hash) {
+            return Err(ServiceError::InvalidSession);
+        }
+        Ok((found, csrf_token))
     }
 
     /// # Errors
@@ -305,11 +305,20 @@ where
         session_token: &str,
         now_micros: u64,
     ) -> Result<AuthenticatedIdentity, ServiceError<Store::StoreError>> {
-        if !crate::admin_auth::is_token_shape(session_token) {
-            return Err(ServiceError::InvalidSession);
-        }
+        self.authenticate_session_with_csrf(session_token, now_micros)
+            .await
+            .map(|(identity, _)| identity)
+    }
+
+    async fn authenticate_session_with_csrf(
+        &self,
+        session_token: &str,
+        now_micros: u64,
+    ) -> Result<(AuthenticatedIdentity, String), ServiceError<Store::StoreError>> {
+        let session_token =
+            SessionToken::parse(session_token).map_err(|_| ServiceError::InvalidSession)?;
         require_persistable_time(now_micros)?;
-        let mut found = self.active_session(session_token, now_micros).await?;
+        let (mut found, mut csrf_token) = self.active_session(&session_token, now_micros).await?;
         if found.session.should_write_last_seen(now_micros) {
             let idle_expires = now_micros
                 .checked_add(SESSION_IDLE_MICROS)
@@ -328,15 +337,18 @@ where
             if !updated {
                 // Recheck the current session after an activity update race instead of
                 // treating a failed activity write as proof of logout.
-                found = self.active_session(session_token, now_micros).await?;
+                (found, csrf_token) = self.active_session(&session_token, now_micros).await?;
             }
         }
-        Ok(AuthenticatedIdentity {
-            administrator_id: found.administrator.administrator_id,
-            username: found.administrator.username,
-            session_id: found.session.session_id,
-            csrf_hash: found.session.csrf_hash,
-        })
+        Ok((
+            AuthenticatedIdentity {
+                administrator_id: found.administrator.administrator_id,
+                username: found.administrator.username,
+                session_id: found.session.session_id,
+                csrf_hash: found.session.csrf_hash,
+            },
+            csrf_token,
+        ))
     }
 
     /// # Errors
@@ -347,11 +359,10 @@ where
         now_micros: u64,
         request_id: Option<RequestId>,
     ) -> Result<(), ServiceError<Store::StoreError>> {
-        if !crate::admin_auth::is_token_shape(session_token) {
-            return Err(ServiceError::InvalidSession);
-        }
+        let session_token =
+            SessionToken::parse(session_token).map_err(|_| ServiceError::InvalidSession)?;
         require_persistable_time(now_micros)?;
-        let found = self.active_session(session_token, now_micros).await?;
+        let (found, _) = self.active_session(&session_token, now_micros).await?;
         self.store
             .revoke_session(
                 &found.session.session_id,
@@ -381,10 +392,9 @@ where
         csrf_header_values: &[Vec<u8>],
         now_micros: u64,
     ) -> Result<(), ServiceError<Store::StoreError>> {
-        if !crate::admin_auth::is_token_shape(session_token) {
-            return Err(ServiceError::InvalidSession);
-        }
-        let found = self.active_session(session_token, now_micros).await?;
+        let session_token =
+            SessionToken::parse(session_token).map_err(|_| ServiceError::InvalidSession)?;
+        let (found, _) = self.active_session(&session_token, now_micros).await?;
         crate::admin_auth::require_csrf_token_matches_hash(
             csrf_header_values,
             &found.session.csrf_hash,

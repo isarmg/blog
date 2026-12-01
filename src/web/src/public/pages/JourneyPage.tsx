@@ -7,6 +7,7 @@ import { languageHref } from "../../shared/language";
 import { ReferencePetals } from "../ReferencePetals";
 import { useBrowseParams, browsePage, pageParam, useBrowseData, useCorrectedPage } from "../browse";
 import { safeHttpUrl } from "../http-url";
+import { publicCorner } from "../public-corners";
 
 export function JourneyPage() {
   const { params, navigate } = useBrowseParams();
@@ -56,7 +57,7 @@ export function JourneyPage() {
                 }}
               >
                 <span className="journey-image">
-                  <span className="journey-picture">
+                  <span ref={publicCorner.photo} className="journey-picture">
                     {cover ? (
                       <img src={cover} alt="" loading="lazy" />
                     ) : (

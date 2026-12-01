@@ -5,14 +5,13 @@
   --public-muted: #435a64;
   --public-border: #c4d8de;
   --public-accent: #16665f;
-  --public-header-height: 64px;
   --haze-blue: #c5dff0;
   --haze-mint: #b9e1db;
   --haze-gold: #f7e6c7;
   --haze-panel: rgb(255 255 255 / 67%);
   --haze-paper: rgb(255 255 255 / 90%);
   --haze-nav: rgb(245 251 251 / 86%);
-  --haze-header-offset: 10px;
+  --haze-header-offset: 6px;
   --haze-edge: rgb(255 255 255 / 90%);
   --haze-selected: rgb(22 102 95 / 10%);
   --haze-shadow: 0 10px 28px rgb(40 77 92 / 11%);
@@ -55,15 +54,25 @@
 
 .public-site.original-public .public-header,
 .public-site.original-public .public-header:is(.entered, :hover) {
-  /* Paint the glass contour while the mobile menu can open below it. */
-  --xcss-server-corner-extent: var(--xcss-server-corner-panel, 42px);
   inset: var(--haze-header-offset) var(--public-gutter) auto;
   width: auto;
   padding-inline: clamp(10px, 1.4vw, 22px);
   column-gap: clamp(8px, 2vw - 11px, 24px);
-  border-radius: var(--xcss-server-corner-extent);
-  background: var(--haze-nav);
   color: var(--public-ink);
+  background: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* Paint the bar separately so the menu can open outside its contour. */
+.public-site.original-public .public-header-surface {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  border-radius: 10px;
+  background: var(--haze-nav);
   box-shadow: var(--haze-shadow);
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
@@ -93,27 +102,22 @@
 }
 
 .public-site.original-public .public-header :is(nav a, .public-header-controls button):is(:hover, [aria-current="page"]) {
-  --xcss-server-corner-extent: var(--xcss-server-corner-control, 27px);
-  border-radius: var(--xcss-server-corner-extent);
+  border-radius: var(--xcss-server-corner-control, 27px);
   background: var(--haze-selected);
   color: var(--public-accent);
 }
 
 @media (width > 73.75em) {
   .public-site.original-public .public-header nav > a {
-    height: 44px;
+    height: calc(var(--public-header-height) - 4px);
     padding-inline: clamp(6px, 3vw - 29px, 12px);
   }
 }
 
 @media (max-width: 73.75em) {
-  .public-site.original-public {
-    --public-header-height: 58px;
-  }
-
   .public-site.original-public .public-nav-frame:is(.open, :focus-within) {
     --haze-menu-gap: 8px;
-    --xcss-server-corner-extent: var(--xcss-server-corner-panel, 42px);
+    border-radius: 14px;
     display: grid;
     grid-template-rows: minmax(0, 1fr);
     position: absolute;
@@ -124,7 +128,6 @@
     max-height: calc(100dvh - var(--public-header-height) - 2 * var(--haze-header-offset) - var(--haze-menu-gap));
     padding: 6px;
     border: 1px solid var(--haze-edge);
-    border-radius: var(--xcss-server-corner-extent);
     background: var(--haze-nav);
     color: var(--public-ink);
     box-shadow: var(--haze-shadow);

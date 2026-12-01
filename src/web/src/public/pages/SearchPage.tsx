@@ -6,6 +6,7 @@ import { ArticleCardCover } from "../ArticleCardCover";
 import { BrowseError, BrowsePager, useBrowseFocus } from "../BrowsePager";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { PublicChrome } from "../PublicChrome";
+import { publicCorner } from "../public-corners";
 import { languageHref } from "../../shared/language";
 import {
   useBrowseParams,
@@ -38,13 +39,14 @@ function SearchForm({ term, onSearch }: { term: string; onSearch: (term: string)
   return (
     <form className="search-form" onSubmit={submit}>
       <input
+        ref={publicCorner.control}
         aria-label={t("搜索标题或正文", "Search titles or content")}
         value={draft}
         maxLength={200}
         placeholder={t("搜索标题或正文", "Search titles or content")}
         onChange={(event) => setDraft(event.target.value)}
       />
-      <button type="submit">{t("搜索", "Search")}</button>
+      <button ref={publicCorner.control} type="submit">{t("搜索", "Search")}</button>
     </form>
   );
 }
@@ -81,7 +83,7 @@ export function SearchPage() {
     const links = resultsRef.current?.querySelectorAll<HTMLAnchorElement>("a.original-list-card");
     const opened = links && [...links].find(link => link.href === href);
     opened?.focus({ preventScroll: true });
-    opened?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+    opened?.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
   }, [result, resultsRef]);
   const matchTerm = result?.items.length ? term : "";
   const pattern = useMemo(
@@ -123,7 +125,7 @@ export function SearchPage() {
       >
         <h2>{t("🍃 发现", "🍃 Discover")}</h2>
         {(!term || result?.items.length === 0) && (
-          <div className="public-empty-state search-empty-state">
+          <div className="public-empty-state search-empty-state" ref={publicCorner.card}>
             <span aria-hidden="true">⌕</span>
             <h3>
               {term

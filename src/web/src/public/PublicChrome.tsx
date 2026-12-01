@@ -3,12 +3,14 @@ import "../styles/public-base.css";
 import "../styles/public-original.css";
 import "../styles/public-layout.css";
 import "../styles/public-haze.css";
+import "../styles/public-corners.css";
 import { mediaBackground, safeMediaUrl } from "../shared/site-media";
 import { formatUtcTime } from "../shared/utc-time";
 import { isSiteInfo, type SiteInfo } from "../api/contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { request } from "../api/client";
+import { publicCorner, useCornerRef } from "./public-corners";
 import {
   LanguageControl,
   explicitLinkLocale,
@@ -90,6 +92,7 @@ export function PublicChrome({
   const menuId = useId();
   const menu = useRef<HTMLElement>(null);
   const menuToggle = useRef<HTMLButtonElement>(null);
+  const menuToggleRef = useCornerRef("control", menuToggle);
   const brand = useRef<HTMLAnchorElement>(null);
   const heroHeading = useRef<HTMLHeadingElement>(null);
   const main = useRef<HTMLElement>(null);
@@ -214,6 +217,7 @@ export function PublicChrome({
     <div className="public-header-controls">
       <LanguageControl />
       <button
+        ref={publicCorner.control}
         className="theme-toggle"
         type="button"
         aria-label={themeLabel}
@@ -280,10 +284,11 @@ export function PublicChrome({
           }
         }}
       >
+        <span className="public-header-surface" ref={publicCorner.control} aria-hidden="true" />
         <a ref={brand} className="brand" href={`/${navigationQuery}`} aria-label={t("{0} 首页", "{0} home", [siteName])}>
           {logo ? <img src={logo} alt={siteName} /> : siteName}
         </a>
-        <div className={menuOpen ? "public-nav-frame open" : "public-nav-frame"}>
+        <div ref={publicCorner.panel} className={menuOpen ? "public-nav-frame open" : "public-nav-frame"}>
           <nav id={menuId} ref={menu} aria-label={t("主导航", "Main navigation")}>
             <span className="public-mobile-title">
               {t("欢迎光临", "Welcome")}
@@ -291,6 +296,7 @@ export function PublicChrome({
             {links.map(([icon, label, href]) => (
               <a
                 key={href}
+                ref={publicCorner.control}
                 href={href + navigationQuery}
                 aria-current={pathname === href ? "page" : undefined}
               >
@@ -301,7 +307,7 @@ export function PublicChrome({
         </div>
         {displayControls}
         <button
-          ref={menuToggle}
+          ref={menuToggleRef}
           className="public-menu-toggle"
           type="button"
           aria-label={
@@ -335,7 +341,7 @@ export function PublicChrome({
                 : title || siteName}
             </h1>
             {home && (
-              <p className="hero-poem">
+              <p className="hero-poem" ref={publicCorner.control}>
                 {t("相信记录的力量！", "Believe in the power of stories!")}
                 <span className="cursor">|</span>
               </p>

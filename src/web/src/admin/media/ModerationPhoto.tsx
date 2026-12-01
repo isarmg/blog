@@ -9,7 +9,7 @@ export function ModerationPhoto({ src, label, onOpen }: {
   if (!image) return null;
   return (
     <button type="button" className="moderation-photo" onClick={() => onOpen(image)}>
-      <img src={image} alt={label} />
+      <img src={image} alt={label} loading="lazy" decoding="async" />
     </button>
   );
 }

@@ -18,11 +18,12 @@ async fn seed(pool: &SqlitePool) {
 }
 
 #[tokio::test]
-async fn public_labels_preserve_order_and_article_counts_with_or_without_category() {
+async fn public_taxonomy_preserves_order_and_article_counts() {
     let (_directory, app, pool) = setup().await;
     seed(&pool).await;
     sqlx::raw_sql(
         "UPDATE label SET label_description='About this label' WHERE id=2;
+         INSERT INTO sort(id,sort_name,priority) VALUES(3,'Empty',1);
          INSERT INTO article(id,user_id,sort_id,label_id,article_title,article_content,view_status,password,deleted)
          VALUES (1,1,1,1,'Public','Body',1,NULL,0),(2,1,1,1,'Protected','Body',0,'fixture',0),
          (3,1,1,1,'Hidden','Body',0,NULL,0),(4,1,1,1,'Deleted','Body',1,NULL,1),
@@ -31,6 +32,24 @@ async fn public_labels_preserve_order_and_article_counts_with_or_without_categor
     .execute(&pool)
     .await
     .unwrap();
+    let categories = app
+        .clone()
+        .oneshot(
+            Request::get("/api/v1/categories")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(categories.status(), StatusCode::OK);
+    assert_eq!(
+        body_json(categories).await,
+        serde_json::json!([
+            {"id":3,"sort_name":"Empty","sort_description":null,"priority":1,"article_count":0},
+            {"id":1,"sort_name":"A","sort_description":null,"priority":null,"article_count":2},
+            {"id":2,"sort_name":"B","sort_description":null,"priority":null,"article_count":1}
+        ])
+    );
     let labels = [
         serde_json::json!({"id":1,"sort_id":1,"label_name":"Used","label_description":null,"article_count":2}),
         serde_json::json!({"id":2,"sort_id":1,"label_name":"Unused","label_description":"About this label","article_count":0}),

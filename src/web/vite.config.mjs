@@ -4,6 +4,7 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 const fontDirectory = new URL("./", import.meta.resolve("@xcss/web/web-fonts/OFL.txt"));
+const mountModule = fileURLToPath(new URL("./src/main.tsx", import.meta.url));
 // The server compares the original browser Host and Origin on write requests.
 const backend = { target: "http://127.0.0.1:8081", changeOrigin: false };
 
@@ -20,11 +21,24 @@ export default defineConfig({
       },
     },
   },
-  resolve: { alias: { "@blog-fonts": fileURLToPath(fontDirectory) } },
   plugins: [
     react(),
     {
       name: "blog-assets",
+      transformIndexHtml: {
+        order: "post",
+        handler(_html, { bundle }) {
+          const mount = Object.values(bundle ?? {}).find(
+            (entry) => entry.type === "chunk" && entry.facadeModuleId === mountModule,
+          );
+          // Every route uses the mount module. Load it early while bootstrap owns error recovery.
+          return mount ? [{
+            tag: "link",
+            attrs: { rel: "modulepreload", href: `/${mount.fileName}`, crossorigin: true },
+            injectTo: "head",
+          }] : [];
+        },
+      },
       generateBundle() {
         this.emitFile({
           type: "asset",

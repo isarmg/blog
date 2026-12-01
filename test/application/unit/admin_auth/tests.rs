@@ -145,15 +145,12 @@ fn token_generation_hashing_and_cookie_parsing_are_bounded() {
     assert!(is_token_shape(&token));
     let digest = token_hash(&token);
     assert_eq!(token_hash_hex(&token).len(), 64);
-    assert!(token_matches_hash(&token, &digest));
-    assert!(!token_matches_hash("another-token", &digest));
-    let noncanonical_shape = "noncanonical-session-token";
-    assert!(!token_matches_hash(
-        noncanonical_shape,
-        &token_hash(noncanonical_shape)
-    ));
-    assert!(!token_matches_hash(&token, &digest[..31]));
-    assert!(!is_token_shape(&"B".repeat(SESSION_TOKEN_ENCODED_BYTES)));
+    assert!(token_hash_matches(&token, &digest));
+    let mut wrong_digest = digest;
+    wrong_digest[0] ^= 1;
+    assert!(!token_hash_matches(&token, &wrong_digest));
+    let noncanonical = format!("{}B", "A".repeat(SESSION_TOKEN_ENCODED_BYTES - 1));
+    assert!(!is_token_shape(&noncanonical));
     let cookie_header = format!("first=x; admin_session={token}; last=y");
     assert_eq!(
         parse_cookie_value(&cookie_header, "admin_session"),

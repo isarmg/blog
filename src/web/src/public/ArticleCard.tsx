@@ -6,6 +6,7 @@ import { t } from "@xcss/web/admin-ui/i18n";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import type { ArticleSummary } from "../api/contracts";
 import { languageHref } from "../shared/language";
+import { observePublicCorner } from "./public-corners";
 
 export function ArticleCard({ className, article, children }: {
   className: "article-card" | "original-list-card";
@@ -20,26 +21,21 @@ export function ArticleCard({ className, article, children }: {
     const element = card.current;
     const surfacePath = surface.current;
     const outlinePath = outline.current;
-    if (!element || !surfacePath || !outlinePath || !CSS.supports("clip-path", 'path("M0 0H1V1Z")')) return;
-
-    const observer = new ResizeObserver(([entry]) => {
-      const box = entry.borderBoxSize?.[0];
-      if (!box || box.inlineSize <= 0 || box.blockSize <= 0) return;
-      const { inlineSize: width, blockSize: height } = box;
-
+    if (!element || !surfacePath || !outlinePath) return;
+    return observePublicCorner(element, (width, height) => {
       const style = getComputedStyle(element);
       const extent = Number.parseFloat(style.getPropertyValue("--article-card-corner"));
       const border = Number.parseFloat(style.borderTopWidth);
-      const contour = createServerCornerGeometry({ width, height, extent, tolerance: 0.02 });
+      const contour = createServerCornerGeometry({ width, height, extent, tolerance: .02 });
       const inside = offsetServerCornerPath(contour, -border);
-      element.style.setProperty("--article-card-clip", `path("${contour.path}")`);
-      element.style.setProperty("--article-card-frame-inset", `${-border}px`);
-      surfacePath.setAttribute("d", contour.path);
-      outlinePath.setAttribute("d", `${contour.path}${inside}`);
-      element.setAttribute("data-article-card-contour", "");
+      return () => {
+        element.style.setProperty("--article-card-clip", `path("${contour.path}")`);
+        element.style.setProperty("--article-card-frame-inset", `${-border}px`);
+        surfacePath.setAttribute("d", contour.path);
+        outlinePath.setAttribute("d", contour.path + inside);
+        element.setAttribute("data-article-card-contour", "");
+      };
     });
-    observer.observe(element, { box: "border-box" });
-    return () => observer.disconnect();
   }, []);
 
   return (

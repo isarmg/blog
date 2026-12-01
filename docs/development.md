@@ -59,6 +59,12 @@ bash test/operations/smoke.sh
 
 页面测试使用锁定的 Playwright、Chromium 和 Firefox。运行环境与检查范围见[浏览器验证](browser-testing.md)。
 
+滚动测量使用 Chromium 模拟 4 倍 CPU 降速，在 30 张卡片的首页和 240 节的文章中分别记录 72 帧。先构建当前 Web 产物，再在同一台机器上对照旧版产物。
+
+```sh
+node test/browser/scroll-performance.mjs /absolute/path/to/old/dist
+```
+
 ## 构建发行包
 
 [`blog-assets`](../src/tools/assets/README.md) 调用 Vite 构建并绑定服务端资产。候选构建记录 Git HEAD 与工作区源码摘要。正式打包使用 `src/operations/package-linux-x86_64.sh --output-dir ABSOLUTE`，要求版本注解 tag 指向干净的 HEAD。安装与校验见[部署说明](../deploy/linux-x86_64/README.md)。

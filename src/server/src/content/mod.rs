@@ -5,6 +5,12 @@ use axum::{
     routing::{get, post},
 };
 
+macro_rules! listed_articles {
+    () => {
+        "deleted=0 AND (view_status=1 OR password IS NOT NULL)"
+    };
+}
+
 mod articles;
 mod authorization;
 mod catalog;

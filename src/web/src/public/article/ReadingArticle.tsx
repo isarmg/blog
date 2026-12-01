@@ -6,6 +6,7 @@ import { t } from "@xcss/web/admin-ui/i18n";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
 import { languageHref } from "../../shared/language";
 import { PublicComments } from "../PublicComments";
+import { publicCorner } from "../public-corners";
 import { ArticleNews } from "./ArticleNews";
 import { ReadingLayout } from "./ReadingLayout";
 import { ImageLightbox, PublicDialog, type ImagePreview } from "../../shared/MediaPreview";
@@ -26,6 +27,7 @@ function ArticleVideo({ url, poster }: { url: string; poster: string | null }) {
 
 export function ReadingArticle({ article, focusAfterUnlock = false }: { article: Article; focusAfterUnlock?: boolean }) {
   const readingRef = useRef<HTMLElement | null>(null);
+  const markdown = useRef<HTMLDivElement>(null);
   const [copyrightOpen, setCopyrightOpen] = useState(false);
   const [lightbox, setLightbox] = useState<ImagePreview | null>(null);
   const clearCopyStatus = useRef<(() => void) | null>(null);
@@ -95,6 +97,19 @@ export function ReadingArticle({ article, focusAfterUnlock = false }: { article:
     });
     return { html: holder.innerHTML, headings };
   }, [article.article_content]);
+  useLayoutEffect(() => {
+    const content = markdown.current;
+    if (!content) return;
+    const release = Array.from(
+      content.querySelectorAll<HTMLElement>("img, blockquote, .article-code-panel, .article-copy-code"),
+      element => {
+        if (element.matches("img")) return publicCorner.photo(element);
+        if (element.matches("button")) return publicCorner.control(element);
+        return publicCorner.panel(element);
+      },
+    );
+    return () => release.forEach(cleanup => cleanup?.());
+  }, [rendered.html]);
   async function articleAction(event: SyntheticEvent) {
     const target = event.target;
     if (!(target instanceof Element)) return;
@@ -141,6 +156,7 @@ export function ReadingArticle({ article, focusAfterUnlock = false }: { article:
           )}
           <div
             className="article-markdown"
+            ref={markdown}
             onClick={(event) => void articleAction(event)}
             onKeyDown={(event) => {
               if (
@@ -159,12 +175,13 @@ export function ReadingArticle({ article, focusAfterUnlock = false }: { article:
                 t("最近", "Recently")}
             </p>
             <a
+              ref={publicCorner.control}
               href={languageHref(`/sort?sort_id=${article.sort_id}&label_id=${article.label_id}`)}
             >
               {article.sort_name || t("分类", "Category")} ▶{" "}
               {article.label_name || t("标签", "Tags")}
             </a>
-            <blockquote>
+            <blockquote ref={publicCorner.panel}>
               {t("作者：", "Author: ")}
               {article.username || t("站长", "Site owner")}
               <br />
@@ -180,10 +197,11 @@ export function ReadingArticle({ article, focusAfterUnlock = false }: { article:
         </article>
       </ReadingLayout>
       {copyrightOpen && (
-        <PublicDialog className="article-copyright-dialog" label={t("版权声明", "Copyright notice")}
+        <PublicDialog className="article-copyright-dialog" cornerRef={publicCorner.dialog} label={t("版权声明", "Copyright notice")}
           onClose={() => setCopyrightOpen(false)}>
             <button
               type="button"
+              ref={publicCorner.control}
               aria-label={t("关闭版权声明", "Close copyright notice")}
               onClick={() => setCopyrightOpen(false)}
             >

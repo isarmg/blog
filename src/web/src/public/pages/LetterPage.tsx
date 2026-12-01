@@ -3,6 +3,7 @@ import { t } from "@xcss/web/admin-ui/i18n";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { PublicChrome } from "../PublicChrome";
 import { useBrowseData } from "../browse";
+import { publicCorner } from "../public-corners";
 
 export function LetterPage() {
   const [open, setOpen] = useState(false);
@@ -53,13 +54,14 @@ export function LetterPage() {
           </p>
         )}
         {!data.busy && !data.error && !letter && (
-          <section className="public-empty-state">
+          <section ref={publicCorner.card} className="public-empty-state">
             <h2>{t("暂未公开信笺", "No letter is published yet")}</h2>
           </section>
         )}
         {letter && (
           <div className={`letter-envelope${open ? " opened" : ""}`} ref={envelope}>
             <div
+              ref={publicCorner.dialog}
               className="letter-envelope-front"
               aria-hidden={open}
               inert={open}
@@ -76,7 +78,7 @@ export function LetterPage() {
                 {t("打开信封", "Open letter")}
               </button>
             </div>
-            <div className="letter-paper" aria-hidden={!open} inert={!open}>
+            <div ref={publicCorner.dialog} className="letter-paper" aria-hidden={!open} inert={!open}>
               <h2 ref={paperHeading} tabIndex={-1}>
                 {t("致 {0}", "To {0}", [letter.recipient])}
               </h2>

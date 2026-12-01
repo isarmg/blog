@@ -107,9 +107,10 @@ fn article_page_sql(
             .map_or("?4 IS NULL", |_| "recommend_status=?4"),
     ]
     .join(" AND ");
-    let (count, page) = match (audience, search) {
-        (ArticleAudience::Public, "") => {
-            // Disjoint index ranges keep the public and protected rows in date order.
+    let has_taxonomy_filter = query.sort_id.is_some() || query.label_id.is_some();
+    let (count, page) = match (audience, search, query.label_id) {
+        (ArticleAudience::Public, "", None) => {
+            // Category pages span labels, so retain the date-index merge.
             let [visible, protected_before, protected_after] = [
                 "view_status=1",
                 "view_status<1 AND password IS NOT NULL",
@@ -118,22 +119,28 @@ fn article_page_sql(
             .map(|visibility| {
                 format!("FROM article WHERE deleted=0 AND {visibility} AND {filters}")
             });
-            (
+            let count = if query.sort_id.is_some() || query.recommended.is_some() {
+                // The date index cannot cover these filters. Count in rowid order.
+                format!(
+                    "SELECT COUNT(*) FROM article NOT INDEXED WHERE {} AND {filters}",
+                    listed_articles!()
+                )
+            } else {
                 format!(
                     "SELECT (SELECT COUNT(*) {visible}) + (SELECT COUNT(*) {protected_before}) + (SELECT COUNT(*) {protected_after})"
-                ),
+                )
+            };
+            (
+                count,
                 format!(
                     "{PAGE_IDENTITY},0 AS page_search_rank {visible} UNION ALL {PAGE_IDENTITY},0 AS page_search_rank {protected_before} UNION ALL {PAGE_IDENTITY},0 AS page_search_rank {protected_after} ORDER BY {DATE_ORDER} LIMIT ?7 OFFSET ?8"
                 ),
             )
         }
-        (audience, search) => {
+        (audience, search, _) => {
             let (visible, body_guard) = match audience {
-                ArticleAudience::Public => (
-                    " AND (view_status=1 OR password IS NOT NULL)",
-                    "password IS NULL AND ",
-                ),
-                ArticleAudience::Administrator => ("", ""),
+                ArticleAudience::Public => (listed_articles!(), "password IS NULL AND "),
+                ArticleAudience::Administrator => ("deleted=0", ""),
             };
             let (table, text, rank, order) = if search.is_empty() {
                 ("article", String::new(), "0", DATE_ORDER)
@@ -142,7 +149,7 @@ fn article_page_sql(
                 let (table, hits) = if search.chars().nth(2).is_none() || search.contains('\0') {
                     // Trigram MATCH needs three characters and stops parsing at NUL.
                     ("article", "")
-                } else if query.sort_id.is_none() && query.label_id.is_none() {
+                } else if !has_taxonomy_filter {
                     (
                         "(SELECT rowid AS hit_id FROM article_search WHERE article_search MATCH ?5) AS hits CROSS JOIN article ON article.id=hits.hit_id",
                         "",
@@ -162,7 +169,7 @@ fn article_page_sql(
                     "page_search_rank,page_created_at DESC,article_id DESC",
                 )
             };
-            let from = format!("FROM {table} WHERE deleted=0{visible} AND {filters}{text}");
+            let from = format!("FROM {table} WHERE {visible} AND {filters}{text}");
             (
                 format!("SELECT COUNT(*) {from}"),
                 format!(

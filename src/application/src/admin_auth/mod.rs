@@ -8,7 +8,7 @@ use argon2::{
     Algorithm, Argon2, Params, Version,
     password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, Salt, SaltString},
 };
-use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
+use base64::{DecodeSliceError, Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use sha2::{Digest, Sha256};
 use std::{
     net::{Ipv4Addr, Ipv6Addr},
@@ -326,39 +326,44 @@ pub(crate) fn random_token() -> Result<String, Error> {
 }
 
 pub(crate) fn is_token_shape(value: &str) -> bool {
-    if value.len() != SESSION_TOKEN_ENCODED_BYTES {
-        return false;
-    }
-    let mut decoded = [0; SESSION_TOKEN_BYTES];
-    if !matches!(
-        URL_SAFE_NO_PAD.decode_slice(value, &mut decoded),
-        Ok(SESSION_TOKEN_BYTES)
-    ) {
-        return false;
-    }
-    let mut canonical = [0; SESSION_TOKEN_ENCODED_BYTES];
-    URL_SAFE_NO_PAD
-        .encode_slice(decoded, &mut canonical)
-        .is_ok_and(|written| &canonical[..written] == value.as_bytes())
+    SessionToken::parse(value).is_ok()
 }
 
-/// Derive the stable CSRF token for one canonical session secret. The fixed
-/// purpose separates CSRF from every other use of the session key.
+pub(crate) struct SessionToken<'a> {
+    encoded: &'a str,
+    key: [u8; SESSION_TOKEN_BYTES],
+}
+
+impl<'a> SessionToken<'a> {
+    pub(crate) fn parse(encoded: &'a str) -> Result<Self, Error> {
+        if encoded.len() != SESSION_TOKEN_ENCODED_BYTES {
+            return Err(Error::InvalidCsrfToken);
+        }
+        let mut key = [0; SESSION_TOKEN_BYTES];
+        // The unpadded URL-safe engine rejects nonzero trailing bits.
+        match URL_SAFE_NO_PAD.decode_slice(encoded, &mut key) {
+            Ok(SESSION_TOKEN_BYTES) => Ok(Self { encoded, key }),
+            Ok(_) | Err(DecodeSliceError::OutputSliceTooSmall) => Err(Error::InvalidCsrfToken),
+            Err(DecodeSliceError::DecodeError(source)) => Err(Error::CsrfTokenDecode(source)),
+        }
+    }
+
+    pub(crate) fn hash(&self) -> [u8; TOKEN_HASH_BYTES] {
+        token_hash(self.encoded)
+    }
+
+    pub(crate) fn csrf_token(&self) -> String {
+        use hmac::{Hmac, KeyInit, Mac};
+        let mut mac = Hmac::<Sha256>::new_from_slice(&self.key)
+            .expect("invariant: HMAC-SHA256 accepts keys of any length");
+        mac.update(b"sarmg/admin-csrf/v1");
+        URL_SAFE_NO_PAD.encode(mac.finalize().into_bytes())
+    }
+}
+
+/// Derive the stable CSRF token for one canonical session secret.
 pub(crate) fn derive_csrf_token(session_token: &str) -> Result<String, Error> {
-    use hmac::{Hmac, KeyInit, Mac};
-    if session_token.len() != SESSION_TOKEN_ENCODED_BYTES {
-        return Err(Error::InvalidCsrfToken);
-    }
-    let key = URL_SAFE_NO_PAD
-        .decode(session_token)
-        .map_err(Error::CsrfTokenDecode)?;
-    if key.len() != SESSION_TOKEN_BYTES || URL_SAFE_NO_PAD.encode(&key) != session_token {
-        return Err(Error::InvalidCsrfToken);
-    }
-    let mut mac = Hmac::<Sha256>::new_from_slice(&key)
-        .expect("invariant: HMAC-SHA256 accepts keys of any length");
-    mac.update(b"sarmg/admin-csrf/v1");
-    Ok(URL_SAFE_NO_PAD.encode(mac.finalize().into_bytes()))
+    Ok(SessionToken::parse(session_token)?.csrf_token())
 }
 
 #[must_use]
@@ -371,14 +376,9 @@ pub fn token_hash_hex(value: &str) -> String {
     crate::hexadecimal(&token_hash(value))
 }
 
-pub(crate) fn token_matches_hash(value: &str, expected: &[u8]) -> bool {
-    // A digest from an arbitrary noncanonical token must never become a
-    // valid current session merely because the bytes happen to match.
-    if !is_token_shape(value) || expected.len() != TOKEN_HASH_BYTES {
-        return false;
-    }
-    let actual = token_hash(value);
-    actual.as_slice().ct_eq(expected).into()
+/// Compare the hash of a generated or already validated token.
+pub(crate) fn token_hash_matches(value: &str, expected: &[u8; TOKEN_HASH_BYTES]) -> bool {
+    token_hash(value).ct_eq(expected).into()
 }
 
 /// Require one exact, visible-ASCII security header value.
@@ -432,13 +432,13 @@ where
 /// stored SHA-256 digest for the current session.
 pub(crate) fn require_csrf_token_matches_hash<Value>(
     values: &[Value],
-    expected_hash: &[u8],
+    expected_hash: &[u8; TOKEN_HASH_BYTES],
 ) -> Result<(), Error>
 where
     Value: AsRef<[u8]>,
 {
     let value = require_single_csrf_token(values)?;
-    if !token_matches_hash(value, expected_hash) {
+    if !token_hash_matches(value, expected_hash) {
         return Err(Error::CsrfTokenMismatch);
     }
     Ok(())

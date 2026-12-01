@@ -20,6 +20,7 @@ fn fixture() -> (&'static [EmbeddedAsset], String, String) {
             bytes,
             content_type: content_type(path),
             etag: quoted_etag(&digest),
+            immutable: false,
         });
         records.push(AssetRecord {
             path: path.to_owned(),
@@ -50,6 +51,10 @@ fn embedded_get_head_and_exact_types() {
     let (assets, _, _) = fixture();
     let response = super::response(assets, "/assets/app.js", &Method::GET, &HeaderMap::new());
     assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        response.headers()[header::CACHE_CONTROL],
+        "public, no-cache"
+    );
     assert_eq!(response.body().as_ref(), b"console.log('hello');");
     assert_eq!(
         response.headers()[header::CONTENT_TYPE],
@@ -65,6 +70,37 @@ fn embedded_get_head_and_exact_types() {
 }
 
 #[test]
+fn fingerprinted_assets_keep_cache_headers_on_get_head_and_revalidation() {
+    const ASSETS: &[EmbeddedAsset] = &[EmbeddedAsset {
+        path: "assets/app-abc-D_12.js",
+        bytes: b"export default 1;",
+        content_type: "text/javascript; charset=utf-8",
+        etag: "\"fixture\"",
+        immutable: true,
+    }];
+    let asset = &ASSETS[0];
+    let path = format!("/{}", asset.path);
+    let mut headers = HeaderMap::new();
+    for method in [&Method::GET, &Method::HEAD] {
+        let result = response(ASSETS, &path, method, &headers);
+        assert_eq!(result.status(), StatusCode::OK);
+        assert_eq!(
+            result.headers()[header::CACHE_CONTROL],
+            "public, max-age=31536000, immutable"
+        );
+        assert_eq!(result.headers()[header::ETAG], asset.etag);
+    }
+    headers.insert(header::IF_NONE_MATCH, HeaderValue::from_static(asset.etag));
+    let result = response(ASSETS, &path, &Method::GET, &headers);
+    assert_eq!(result.status(), StatusCode::NOT_MODIFIED);
+    assert_eq!(
+        result.headers()[header::CACHE_CONTROL],
+        "public, max-age=31536000, immutable"
+    );
+    assert!(result.body().is_empty());
+}
+
+#[test]
 fn embedded_public_video_retains_media_type_and_head_contract() {
     let bytes = b"public MP4 payload fixture";
     let asset = EmbeddedAsset {
@@ -72,6 +108,7 @@ fn embedded_public_video_retains_media_type_and_head_contract() {
         bytes,
         content_type: content_type("legacy/backgroundVideo.mp4"),
         etag: quoted_etag(&sha256(bytes)),
+        immutable: false,
     };
     let assets = Box::leak(vec![asset].into_boxed_slice());
     let get = response(
@@ -371,6 +408,7 @@ fn sorted_registry_resolves_first_middle_last_and_preserves_missing_and_http_sem
             bytes,
             etag: quoted_etag(&sha256(bytes)),
             content_type: content_type(path),
+            immutable: false,
         });
     }
     let assets = Box::leak(assets.into_boxed_slice());

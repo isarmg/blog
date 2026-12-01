@@ -193,7 +193,10 @@ fn typed_entry_io_is_bounded_and_create_never_replaces_existing_content() {
     }
     let entry = EntryName::new("current").unwrap();
     AtomicFile::create(&directory, &entry, b"original").unwrap();
-    assert!(AtomicFile::create(&directory, &entry, b"replace").is_err());
+    assert!(matches!(
+        AtomicFile::create(&directory, &entry, b"replace"),
+        Err(Error::DestinationExists(name)) if name == entry.as_path()
+    ));
     assert_eq!(directory.read_bounded(&entry, 8).unwrap(), b"original");
     assert!(matches!(
         directory.read_bounded(&entry, 7),

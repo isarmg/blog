@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ImageLightbox, type ImagePreview } from "../../shared/MediaPreview";
 import { PublicChrome } from "../PublicChrome";
 import { PhotoGrid, usePhotoPages } from "../PhotoGallery";
+import { publicCorner, useCornerRef } from "../public-corners";
 
 export function PhotosPage() {
   const [classes, setClasses] = useState<LinkClass[]>([]);
@@ -17,6 +18,8 @@ export function PhotosPage() {
   const retryButton = useRef<HTMLButtonElement>(null);
   const selectedCategory = useRef<HTMLButtonElement>(null);
   const albumHeading = useRef<HTMLHeadingElement>(null);
+  const retryControl = useCornerRef("control", retryButton);
+  const selectedControl = useCornerRef("control", selectedCategory);
   const restoreRetryFocus = useRef(false);
   useEffect(() => {
     const controller = new AbortController();
@@ -66,7 +69,7 @@ export function PhotosPage() {
   return (
     <PublicChrome plainHeader title={t("时光相册", "Photo album")}>
       <div className="travel-page">
-        <section className="travel-banner">
+        <section ref={publicCorner.card} className="travel-banner">
           <div>
             <h1>{t("时光相册", "Photo album")}</h1>
             <h2>
@@ -75,12 +78,12 @@ export function PhotosPage() {
           </div>
         </section>
         <div className="travel-content">
-          <div className="original-tag-panel">
+          <div ref={publicCorner.panel} className="original-tag-panel">
             {classesError && (
               <p role="alert">
                 {classesError}{" "}
                 <button
-                  ref={retryButton}
+                  ref={retryControl}
                   type="button"
                   aria-disabled={classesBusy}
                   tabIndex={classesBusy ? -1 : undefined}
@@ -92,7 +95,7 @@ export function PhotosPage() {
             )}
             {classes.length > 0 && (
               <button
-                ref={selected === "" ? selectedCategory : undefined}
+                ref={selected === "" ? selectedControl : publicCorner.control}
                 type="button"
                 aria-pressed={selected === ""}
                 className={selected === "" ? "active" : ""}
@@ -103,7 +106,7 @@ export function PhotosPage() {
             )}
             {classes.map((item) => (
               <button
-                ref={selected === item.classify ? selectedCategory : undefined}
+                ref={selected === item.classify ? selectedControl : publicCorner.control}
                 type="button"
                 aria-pressed={selected === item.classify}
                 className={selected === item.classify ? "active" : ""}
@@ -137,6 +140,7 @@ function PhotoCollection({
   onPreview: (preview: ImagePreview) => void;
 }) {
   const { result, items, error, busy, pageAction, endMessage, loadMore, retry } = usePhotoPages(classify);
+  const pageControl = useCornerRef("control", pageAction);
   return (
     <>
       {busy && !result && !error && (
@@ -148,7 +152,7 @@ function PhotoCollection({
       {error && <p role="alert">{error}</p>}
       {error || result?.hasMore ? (
         <button
-          ref={pageAction}
+          ref={pageControl}
           className="travel-more"
           type="button"
           aria-disabled={busy}

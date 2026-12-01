@@ -18,6 +18,7 @@ import {
 } from "./comment-submission";
 import { safeImageUrl } from "../shared/MediaPreview";
 import { appendUnseenById } from "./append-unseen";
+import { publicCorner, useCornerRef } from "./public-corners";
 import { exceedsCharacterLimit, normalizeText } from "./text-input";
 
 type CommentKind = "article" | "message" | "love";
@@ -150,22 +151,21 @@ function CommentReplies({
 }
 
 type CommentProps = { articleId?: number; kind?: CommentKind; title?: string };
-type LoadedComments = { data: Page<PublicComment>; refresh: number };
 
 const CommentList = memo(function CommentList({ comments, path, onReply }: {
-  comments: LoadedComments;
+  comments: Page<PublicComment>;
   path: string;
   onReply: (item: PublicComment) => void;
 }) {
-  if (comments.data.items.length === 0) {
+  if (comments.items.length === 0) {
     return <p className="muted">{t("还没有评论。", "No comments yet.")}</p>;
   }
-  return comments.data.items.map((item) => (
+  return comments.items.map((item) => (
     <div className="comment-floor" key={item.id}>
       <CommentEntry item={item} onReply={onReply} />
       {item.reply_count > 0 && (
         <CommentReplies
-          key={`${comments.refresh}:${item.reply_count}`}
+          key={item.reply_count}
           path={`${path}/${item.id}/replies`}
           onReply={onReply}
         />
@@ -198,8 +198,9 @@ function CommentThread({
   const submitting = useRef(false);
   const pendingRef = useRef(saved.submission);
   const editor = useRef<HTMLTextAreaElement>(null);
+  const editorRef = useCornerRef("control", editor);
   const restoreEditorAfterClear = useRef(false);
-  const [loadedComments, setLoadedComments] = useState<LoadedComments | null>(null);
+  const [comments, setComments] = useState<Page<PublicComment> | null>(null);
   const [draft, setDraft] = useState(saved.submission?.content ?? ""),
     [replyTo, setReplyTo] = useState<PublicComment | null>(null);
   const content = normalizeText(draft);
@@ -210,8 +211,7 @@ function CommentThread({
   const [loadFailure, setLoadFailure] = useState(""),
     [loading, setLoading] = useState(true),
     [loadAttempt, setLoadAttempt] = useState(0);
-  const [refresh, setRefresh] = useState(0),
-    [page, setPage] = useState(1),
+  const [page, setPage] = useState(1),
     [busy, setBusy] = useState(false);
   useLayoutEffect(() => {
     if (!restoreEditorAfterClear.current) return;
@@ -230,11 +230,11 @@ function CommentThread({
         if (controller.signal.aborted) return;
         const lastPage = Math.max(1, Math.ceil(value.total / value.size));
         if (value.items.length === 0 && page > lastPage) {
-          setLoadedComments(null);
+          setComments(null);
           setPage(lastPage);
           return;
         }
-        setLoadedComments({ data: value, refresh });
+        setComments(value);
       })
       .catch((reason) => {
         if (!controller.signal.aborted)
@@ -249,7 +249,7 @@ function CommentThread({
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [articleId, kind, path, page, refresh, loadAttempt]);
+  }, [articleId, kind, path, page, loadAttempt]);
   async function post(event: FormEvent) {
     event.preventDefault();
     if (
@@ -297,7 +297,7 @@ function CommentThread({
       setDraft("");
       setReplyTo(null);
       setPage(1);
-      setRefresh((value) => value + 1);
+      setLoadAttempt((value) => value + 1);
       setFeedback(t("评论已发表。", "Your comment has been posted."));
     } catch (reason) {
       if (!retry && writeRejectionStatus(reason) !== undefined) {
@@ -354,10 +354,9 @@ function CommentThread({
     setReplyTo(item);
     editor.current?.focus();
   }, [busy, pending, storageFailure]);
-  const comments = loadedComments?.data ?? null;
-  const visibleComments = loadedComments?.data.page === page ? loadedComments : null;
+  const visibleComments = comments?.page === page ? comments : null;
   return (
-    <section className="article-comments">
+    <section className="article-comments" ref={kind === "message" ? publicCorner.card : undefined}>
       <h3>
         {title || t("评论", "Comments")} |{" "}
         {t("{0} 条评论", "{0} comments", [comments?.total ?? 0])}
@@ -368,6 +367,7 @@ function CommentThread({
           {loadFailure}{" "}
           <button
             type="button"
+            ref={publicCorner.control}
             disabled={loading}
             onClick={() => setLoadAttempt((value) => value + 1)}
           >
@@ -399,6 +399,7 @@ function CommentThread({
         <nav className="pager" aria-label={t("评论分页", "Comment pages")}>
           <button
             type="button"
+            ref={publicCorner.control}
             disabled={busy || page <= 1}
             onClick={() => setPage((value) => value - 1)}
           >
@@ -407,6 +408,7 @@ function CommentThread({
           <span>{t("第 {0} 页", "Page {0}", [page])}</span>
           <button
             type="button"
+            ref={publicCorner.control}
             disabled={busy || page * 10 >= comments.total}
             onClick={() => setPage((value) => value + 1)}
           >
@@ -434,7 +436,7 @@ function CommentThread({
           </button>
         )}
         <textarea
-          ref={editor}
+          ref={editorRef}
           disabled={busy || !!pending || storageFailure}
           aria-label={t("写下你的想法", "Write your thoughts")}
           aria-invalid={tooLong || undefined}
@@ -452,6 +454,7 @@ function CommentThread({
         )}
         <button
           type="submit"
+          ref={publicCorner.control}
           disabled={
             storageFailure ||
             (!pending && (!content || tooLong))
@@ -466,7 +469,7 @@ function CommentThread({
               : t("匿名发表评论", "Post anonymous comment")}
         </button>
         {(pending || storageFailure) && (
-          <button type="button" disabled={busy} onClick={abandon}>
+          <button ref={publicCorner.control} type="button" disabled={busy} onClick={abandon}>
             {t("清除待确认状态", "Clear pending submission")}
           </button>
         )}

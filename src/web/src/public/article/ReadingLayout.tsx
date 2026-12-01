@@ -1,5 +1,19 @@
 import { t } from "@xcss/web/admin-ui/i18n";
-import { useEffect, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useMemo, useState, type ReactNode, type RefObject } from "react";
+import { publicCorner } from "../public-corners";
+
+function activeHeading(headings: readonly HTMLHeadingElement[]) {
+  // Markdown headings follow document flow. Search their live positions so
+  // image loads and width changes are reflected without caching offsets.
+  let first = 0;
+  let end = headings.length;
+  while (first < end) {
+    const middle = Math.floor((first + end) / 2);
+    if (headings[middle].getBoundingClientRect().top <= 150) first = middle + 1;
+    else end = middle;
+  }
+  return headings[first - 1];
+}
 
 export function ReadingLayout({ readingRef, headings, children }: {
   readingRef: RefObject<HTMLElement | null>;
@@ -33,55 +47,46 @@ export function ReadingLayout({ readingRef, headings, children }: {
         });
       }
     }
-    // The active entry is the last matching heading in article order.
-    const headingsFromEnd = headingNodes.reverse();
     let frame = 0;
     let width = window.innerWidth;
     let aligned: { heading: HTMLHeadingElement; scroll: number } | undefined;
     const update = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const focused = document.activeElement;
-        // Preserve a chapter jump across widths until the reader scrolls away.
-        if (window.innerWidth !== width && aligned?.heading === focused &&
-            window.location.hash === "#" + aligned.heading.id &&
-            Math.abs(window.scrollY - aligned.scroll) <= 1) {
-          aligned.heading.scrollIntoView({ behavior: "instant" });
-        }
-        width = window.innerWidth;
-        const start = card.getBoundingClientRect().top + window.scrollY;
-        const end = Math.max(
-          start + 1,
-          start + card.offsetHeight - window.innerHeight,
-        );
-        setProgress(
-          Math.round(
-            Math.min(
-              100,
-              Math.max(0, ((window.scrollY - start) / (end - start)) * 100),
-            ),
-          ),
-        );
-        const heading = headingsFromEnd.find((heading) => heading.getBoundingClientRect().top <= 150);
-        aligned = heading && heading === focused &&
-          Math.abs(heading.getBoundingClientRect().top - parseFloat(getComputedStyle(heading).scrollMarginTop)) <= 2
-          ? { heading, scroll: window.scrollY } : undefined;
-        setActive(heading?.id ?? "");
-      });
+      frame = 0;
+      const focused = document.activeElement;
+      const nextWidth = window.innerWidth;
+      // Preserve a chapter jump across widths until the reader scrolls away.
+      if (nextWidth !== width && aligned?.heading === focused &&
+          window.location.hash === "#" + aligned.heading.id &&
+          Math.abs(window.scrollY - aligned.scroll) <= 1) {
+        aligned.heading.scrollIntoView({ behavior: "instant" });
+      }
+      width = nextWidth;
+      const scroll = window.scrollY;
+      const start = card.getBoundingClientRect().top + scroll;
+      const end = Math.max(start + 1, start + card.offsetHeight - window.innerHeight);
+      setProgress(Math.round(Math.min(100, Math.max(0, ((scroll - start) / (end - start)) * 100))));
+      const heading = activeHeading(headingNodes);
+      aligned = heading && heading === focused &&
+        Math.abs(heading.getBoundingClientRect().top - parseFloat(getComputedStyle(heading).scrollMarginTop)) <= 2
+        ? { heading, scroll } : undefined;
+      setActive(heading?.id ?? "");
     };
-    const articleSize = new ResizeObserver(update);
+    const scheduleUpdate = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    const articleSize = new ResizeObserver(scheduleUpdate);
     articleSize.observe(card, { box: "border-box" });
-    update();
-    window.addEventListener("scroll", update, { passive: true });
-    window.addEventListener("resize", update);
+    scheduleUpdate();
+    window.addEventListener("scroll", scheduleUpdate, { passive: true });
+    window.addEventListener("resize", scheduleUpdate);
     return () => {
       articleSize.disconnect();
       cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", update);
-      window.removeEventListener("resize", update);
+      window.removeEventListener("scroll", scheduleUpdate);
+      window.removeEventListener("resize", scheduleUpdate);
     };
   }, [headings, readingRef]);
-  const outline = (
+  const outline = useMemo(() => (
     <ol>
       {headings.map((heading) => (
         <li key={heading.id} className={`toc-level-${heading.level}`}>
@@ -94,7 +99,7 @@ export function ReadingLayout({ readingRef, headings, children }: {
         </li>
       ))}
     </ol>
-  );
+  ), [active, headings]);
   return (
     <>
       <div
@@ -113,11 +118,11 @@ export function ReadingLayout({ readingRef, headings, children }: {
             className="reading-toc"
             aria-label={t("文章目录", "Article contents")}
           >
-            <nav>
+            <nav ref={publicCorner.panel}>
               <h3>{t("目录", "Contents")}</h3>
               {outline}
             </nav>
-            <details>
+            <details ref={publicCorner.panel}>
               <summary>
                 {t("文章目录 · ", "Contents · ")}
                 {progress}%

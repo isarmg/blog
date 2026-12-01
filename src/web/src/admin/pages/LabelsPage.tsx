@@ -1,10 +1,8 @@
 import { isDeleted } from "../../api/admin-contracts";
 import {
-  isCategories,
   isEditorLabels,
   isEditorLabel,
   type EditorLabel,
-  type Category,
 } from "../../api/contracts";
 import { publicErrorMessage } from "../../api/client";
 import { t } from "@xcss/web/admin-ui/i18n";
@@ -21,7 +19,7 @@ import {
   Table,
   TextField,
 } from "@xcss/web/admin-ui";
-import { categoryOptions } from "../category-options";
+import { categoryOptions, usePublicCategories } from "../category-options";
 
 export function LabelsPage() {
   const { client, notify } = useAdminApplication();
@@ -51,19 +49,7 @@ export function LabelsPage() {
       deletePending.current = null;
     };
   }, [client]);
-  const [categoryVersion, setCategoryVersion] = useState(0);
-  const [categoryResult, setCategoryResult] = useState<{
-    client: typeof client;
-    version: number;
-    data: Category[] | null;
-    failure: string;
-  } | null>(null);
-  const currentCategories =
-    categoryResult?.client === client &&
-    categoryResult.version === categoryVersion
-      ? categoryResult
-      : null;
-  const categories = currentCategories?.data ?? null;
+  const { categories, categoryFailure, retryCategories } = usePublicCategories();
   const categoryNames = useMemo(() => {
     const names = new Map<number, string>();
     for (const category of categories ?? []) {
@@ -88,32 +74,6 @@ export function LabelsPage() {
       });
     return () => controller.abort();
   }, [client, version]);
-  useEffect(() => {
-    const controller = new AbortController();
-    void client
-      .request("/api/v1/categories", isCategories, {
-        signal: controller.signal,
-      })
-      .then((value) => {
-        if (!controller.signal.aborted)
-          setCategoryResult({
-            client,
-            version: categoryVersion,
-            data: value,
-            failure: "",
-          });
-      })
-      .catch(() => {
-        if (!controller.signal.aborted)
-          setCategoryResult({
-            client,
-            version: categoryVersion,
-            data: null,
-            failure: t("分类加载失败", "Unable to load categories"),
-          });
-      });
-    return () => controller.abort();
-  }, [client, categoryVersion]);
   function edit(item: EditorLabel, opener: HTMLButtonElement) {
     if (savePending.current) return;
     editOpener.current = opener;
@@ -237,12 +197,8 @@ export function LabelsPage() {
           {failure}
         </ErrorState>
       )}
-      {currentCategories?.failure && (
-        <ErrorState onRetry={() => setCategoryVersion((value) => value + 1)}>
-          {currentCategories.failure}
-        </ErrorState>
-      )}
-      {!currentCategories && (
+      {categoryFailure && <ErrorState onRetry={retryCategories}>{categoryFailure}</ErrorState>}
+      {!categories && !categoryFailure && (
         <LoadingState>{t("正在加载分类…", "Loading categories…")}</LoadingState>
       )}
       {categories?.length === 0 && (

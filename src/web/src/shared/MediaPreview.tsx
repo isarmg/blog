@@ -1,5 +1,5 @@
 import { t } from "@xcss/web/admin-ui/i18n";
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useCallback, useLayoutEffect, useRef, type ReactNode, type RefCallback } from "react";
 
 export type ImagePreview = { src: string; alt?: string };
 
@@ -25,14 +25,24 @@ function isInViewport(element: HTMLElement) {
     box.bottom > top && box.top < top + (viewport?.height ?? window.innerHeight);
 }
 
-export function PublicDialog({ className, label, onClose, children, closeOnSurface = false }: {
+export function PublicDialog({ className, label, onClose, children, closeOnSurface = false, cornerRef }: {
   className: string;
   label: string;
   onClose: () => void;
   children: ReactNode;
   closeOnSurface?: boolean;
+  cornerRef?: RefCallback<HTMLDialogElement>;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const attachDialog = useCallback<RefCallback<HTMLDialogElement>>(node => {
+    if (!node) return;
+    dialog.current = node;
+    const releaseCorner = cornerRef?.(node);
+    return () => {
+      dialog.current = null;
+      releaseCorner?.();
+    };
+  }, [cornerRef]);
   useLayoutEffect(() => {
     const node = dialog.current;
     if (!node) return;
@@ -52,7 +62,7 @@ export function PublicDialog({ className, label, onClose, children, closeOnSurfa
   }, []);
   return (
     <dialog
-      ref={dialog}
+      ref={attachDialog}
       className={className}
       aria-label={label}
       onCancel={(event) => {

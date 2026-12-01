@@ -32,6 +32,7 @@ pub struct EmbeddedAsset {
     pub content_type: &'static str,
     pub bytes: &'static [u8],
     pub etag: &'static str,
+    pub immutable: bool,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -133,7 +134,8 @@ pub fn verify_embedded(assets: &[EmbeddedAsset], manifest: &str, digest: &str) -
 
 /// Serve exact embedded resources. Empty path and `/` select `index.html`.
 /// Unknown paths are 404, unsupported methods are 405; no SPA fallback is implicit.
-/// HTML is never stored. Other resources revalidate through a strong SHA-256 `ETag`.
+/// HTML is never stored. Fingerprinted Vite assets are immutable; other resources
+/// revalidate through a strong SHA-256 `ETag`.
 /// The generated registry must be strictly path-sorted, as checked by `verify_embedded`.
 #[must_use]
 pub fn response(
@@ -151,14 +153,7 @@ pub fn response(
     let Ok(index) = assets.binary_search_by(|asset| asset.path.cmp(path.0)) else {
         return error_response(StatusCode::NOT_FOUND, method);
     };
-    let asset = &assets[index];
-    asset_response(
-        Bytes::from_static(asset.bytes),
-        asset.content_type,
-        asset.etag,
-        method,
-        headers,
-    )
+    asset_response(&assets[index], method, headers)
 }
 
 /// Descriptor-bound reads for the build-time asset snapshot.
@@ -324,14 +319,9 @@ fn base_response(status: StatusCode, content_type: &str, size: usize) -> Respons
         .expect("constant HTTP headers are valid")
 }
 
-fn asset_response(
-    bytes: Bytes,
-    content_type: &str,
-    etag: &'static str,
-    method: &Method,
-    headers: &HeaderMap,
-) -> Response<Bytes> {
-    let html = content_type.starts_with("text/html");
+fn asset_response(asset: &EmbeddedAsset, method: &Method, headers: &HeaderMap) -> Response<Bytes> {
+    let html = asset.content_type.starts_with("text/html");
+    let etag = asset.etag;
     // If-None-Match is a wildcard field or a list with weak comparison.
     let unchanged = !html
         && headers.get_all(header::IF_NONE_MATCH).iter().any(|value| {
@@ -349,13 +339,15 @@ fn asset_response(
         } else {
             StatusCode::OK
         },
-        content_type,
-        bytes.len(),
+        asset.content_type,
+        asset.bytes.len(),
     );
     result.headers_mut().insert(
         header::CACHE_CONTROL,
         HeaderValue::from_static(if html {
             "no-store, max-age=0"
+        } else if asset.immutable {
+            "public, max-age=31536000, immutable"
         } else {
             "public, no-cache"
         }),
@@ -366,7 +358,7 @@ fn asset_response(
             .insert(header::ETAG, HeaderValue::from_static(etag));
     }
     if method != Method::HEAD && !unchanged {
-        *result.body_mut() = bytes;
+        *result.body_mut() = Bytes::from_static(asset.bytes);
     }
     result
 }

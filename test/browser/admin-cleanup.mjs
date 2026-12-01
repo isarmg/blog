@@ -5,6 +5,7 @@ import { chromium, firefox, expect } from './dependencies.mjs';
 import { AxeBuilder } from './dependencies.mjs';
 import { preview } from '../tools/assets/test-preview.mjs';
 import { mockApi, session } from './browser-fixtures.mjs';
+import { expectRoundedSurface } from './painted-surface.mjs';
 
 const output = process.env.BLOG_UI_ARTIFACT_DIR;
 if (output) await mkdir(output, { recursive: true });
@@ -12,65 +13,10 @@ const server = await preview();
 const base = server.url.origin;
 const image = { name: '旅行图片.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64') };
 
-async function assertProjectCurve(button) {
-  await expect(button).toHaveAttribute('data-blog-server-corner-state', 'paint');
-  const paint = await button.evaluate(async node => {
-    const css = getComputedStyle(node);
-    const dimension = (name, sides) => parseFloat(css[name]) + (css.boxSizing === 'border-box' ? 0 :
-      sides.reduce((sum, side) => sum + parseFloat(css.getPropertyValue(`padding-${side}`)) + parseFloat(css.getPropertyValue(`border-${side}-width`)), 0));
-    const property = node.style.borderImageSource === 'none' ? 'backgroundImage' : 'borderImageSource';
-    const match = /url\(["']?(.*?)["']?\)/.exec(node.style[property]);
-    if (!match?.[1].startsWith('blob:')) throw new Error('Button must use the actual shared SVG paint');
-    const image = new Image();
-    await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = reject; image.src = match[1]; });
-    const svg = new DOMParser().parseFromString(await (await fetch(match[1])).text(), 'image/svg+xml');
-    const full = svg.querySelector('clipPath#inside path');
-    return { width: dimension('width', ['left', 'right']), height: dimension('height', ['top', 'bottom']), extent: parseFloat(css.getPropertyValue('--blog-server-corner-extent')),
-      radius: css.borderRadius, compact: !full, actualPath: (full ?? svg.querySelector('svg > path')).getAttribute('d') };
-  });
-  assert.equal(paint.radius, '0px');
-  assert.equal(paint.extent, 18);
-  assert.ok(Math.abs(paint.height - 36) <= .1, `File chooser is a compact 36px control: ${JSON.stringify(paint)}`);
-  const extent = Math.min(paint.extent, paint.width / 2, paint.height / 2);
-  const width = paint.compact ? extent * 2 + 1 : paint.width;
-  const vertices = [...paint.actualPath.matchAll(/[ML](-?[\d.]+) (-?[\d.]+)/g)]
-    .map(match => ({ x: Number(match[1]), y: Number(match[2]) }));
-  assert.ok(vertices.length > 12, 'The actual SVG must contain the fitted corner contour');
-  // Independently integrate the G4 heading over normalized arc length.
-  // This does not use the production integration table, tessellator or fixtures.
-  const p = .4, curvature = 1.486024529088757;
-  const transition = (1 - p) / (2 - p), speed = Math.PI * (1 - p / 2) / curvature;
-  const heading = t => {
-    if (t >= 1 - transition) return Math.PI / 2 - heading(1 - t);
-    if (t > transition) return Math.PI * ((1 - p) / 4 + (1 - p / 2) * (t - transition));
-    const u = t / transition;
-    return Math.PI * (1 - p) / 2 * (u ** 6 - 3 * u ** 5 + 2.5 * u ** 4);
-  };
-  const pointAt = t => {
-    const intervals = 4096, step = t / intervals;
-    let x = 0, y = 0;
-    for (let index = 0; index <= intervals; index++) {
-      const angle = heading(index * step);
-      const weight = index === 0 || index === intervals ? 1 : index % 2 ? 4 : 2;
-      x += weight * Math.cos(angle);
-      y += weight * Math.sin(angle);
-    }
-    return { x: x * step * speed / 3, y: y * step * speed / 3 };
-  };
-  const end = pointAt(1);
-  assert.ok(Math.abs(end.x - 1) < 1e-10 && Math.abs(end.y - 1) < 1e-10, 'G4 integral closes the unit corner');
-  const distance = (point, a, b) => {
-    const dx = b.x - a.x, dy = b.y - a.y, length = dx * dx + dy * dy;
-    const t = length ? Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / length)) : 0;
-    return Math.hypot(point.x - a.x - t * dx, point.y - a.y - t * dy);
-  };
-  for (let sample = 0; sample <= 100; sample++) {
-    const t = sample / 100;
-    const normalized = pointAt(t);
-    const point = { x: width - extent + extent * normalized.x, y: extent * normalized.y };
-    const error = Math.min(...vertices.slice(1).map((vertex, index) => distance(point, vertices[index], vertex)));
-    assert.ok(error <= .02, `Actual project curve deviates by ${error} CSS px`);
-  }
+async function checkFilePickerAppearance(button) {
+  await expectRoundedSurface(button);
+  const box = await button.boundingBox();
+  assert.ok(box && Math.abs(box.height - 44) <= .1, 'File chooser keeps its 44px height');
 }
 
 async function choose(page, button, keyboard = false) {
@@ -106,15 +52,16 @@ try {
           const triggerName = label => (english ? 'Choose file: ' : '选择文件：') + label;
           await page.goto(`${base}/admin?lang=${language}#dashboard`);
           await expect(page.getByRole('region', { name: english ? 'Overview' : '总览', exact: true })).toBeVisible();
-          await expect(page.locator('.blog-dashboard-sections a[href="/admin#users"]')).toHaveCount(0);
-          const navigation = page.locator('.blog-header-navigation');
+          await expect(page.locator('a[href$="#users"]')).toHaveCount(0);
+          const navigation = page.getByRole('navigation', { name: english ? 'Administration navigation' : '后台导航', exact: true });
           await expect(navigation.getByRole('button')).toHaveCount(13);
           await navigation.getByRole('button', { name: english ? 'Comments' : '评论管理', exact: true }).click();
           await expect(navigation.locator('[aria-current="page"]')).toHaveText(english ? 'Comments' : '评论管理');
-          await expect(page.locator('.blog-secondary-navigation')).toHaveCount(0);
+          await expect(page.locator('.xcss-secondary-navigation')).toHaveCount(0);
           await expect(page.getByRole('button', { name: english ? 'Users' : '用户管理', exact: true })).toHaveCount(0);
           await page.getByRole('button', { name: english ? 'Account settings' : '账号设置', exact: true }).click();
-          await expect(page.getByRole('region', { name: english ? 'Account settings' : '账号设置', exact: true })).toBeVisible();
+          await expect(page.locator('.xcss-account-page')).toHaveAccessibleName(english ? 'Account settings' : '账号设置');
+          await expect(page.locator('.xcss-account-page')).toBeVisible();
           await expect(page.getByLabel(english ? 'Current password' : '当前密码', { exact: true })).toBeVisible();
 
           await page.goto(`${base}/admin?lang=${language}#resources`);
@@ -123,21 +70,21 @@ try {
           await expect(file).toBeHidden();
           await expect(file).toHaveAttribute('accept', 'image/png,image/jpeg,image/gif,image/webp');
           await expect(button).toHaveAttribute('type', 'button');
-          await assertProjectCurve(button);
+          await checkFilePickerAppearance(button);
           if (output) await button.screenshot({ path: path.join(output, `file-button-${engine.name()}-${language}.png`) });
           await choose(page, button, true);
           assert.equal(uploads.length, 0, 'Choosing a resource file must not submit the form');
-          await expect(page.locator('.blog-file-picker-name')).toHaveText(image.name);
+          await expect(button).toHaveAccessibleDescription(image.name);
           const upload = page.getByRole('button', { name: english ? 'Upload' : '上传', exact: true });
           await upload.click(); await expect.poll(() => pending.length).toBe(1);
           await expect(button).toBeDisabled(); await expect(file).toBeDisabled();
           await expect(page.getByRole('button', { name: english ? 'Uploading…' : '上传中…', exact: true })).toBeDisabled();
           await pending.shift()();
           await expect(button).toBeEnabled();
-          await expect(page.locator('.blog-file-picker-name')).toHaveText(english ? 'No file chosen' : '未选择文件');
+          await expect(button).toHaveAccessibleDescription(english ? 'No file chosen' : '未选择文件');
           assert.equal(await file.evaluate(node => node.files.length), 0);
           await choose(page, button);
-          await expect(page.locator('.blog-file-picker-name')).toHaveText(image.name);
+          await expect(button).toHaveAccessibleDescription(image.name);
           assert.equal(uploads.length, 1, 'The same file is selectable again after the native input is cleared');
           assert.deepEqual((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations, []);
 
@@ -145,7 +92,7 @@ try {
           const coverLabel = english ? 'Upload cover image' : '上传封面图片', contentLabel = english ? 'Insert content image' : '插入正文图片';
           const cover = page.getByRole('button', { name: triggerName(coverLabel), exact: true });
           const content = page.getByRole('button', { name: triggerName(contentLabel), exact: true });
-          await assertProjectCurve(cover); await assertProjectCurve(content);
+          await checkFilePickerAppearance(cover); await checkFilePickerAppearance(content);
           const body = page.locator('textarea.editor-textarea');
           await expect(body).toHaveAccessibleName(english ? 'Markdown content' : 'Markdown 正文');
           await body.fill('Original draft');
@@ -170,7 +117,7 @@ try {
           assert.deepEqual(removedCalls, []);
           assert.deepEqual(errors, []);
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-          console.log(`${engine.name()} ${width}px ${language}: removed menus/pages, avatar account, three native file pickers and shared curve paint passed`);
+          console.log(`${engine.name()} ${width}px ${language}: removed menus/pages, avatar account, three native file pickers and rounded controls passed`);
         } finally { await context.close(); }
       }
     } finally { await browser.close(); }

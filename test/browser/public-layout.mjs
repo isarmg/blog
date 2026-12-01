@@ -110,6 +110,20 @@ async function widthCheck(page, wideSelector) {
   assert.ok(result.scroll <= result.viewport, `${page.url()}: ${JSON.stringify(result)}`);
   if (result.viewport >= 1440 && wideSelector) assert.ok(result.content >= Math.min(result.viewport, wideSelector === '.love-hero-inner' ? 1200 : wideSelector === '.love-content' ? 1600 : 1920) * .87, `${wideSelector} is too narrow: ${JSON.stringify(result)}`);
 }
+async function checkPhotoContour(photo) {
+  await expect(photo).toHaveCSS('clip-path', /^path\("M.+Z"\)$/i);
+  await expect(photo).toHaveCSS('border-top-left-radius', '0px');
+  const { extent, rightJoin, leftJoin, width, height } = await photo.evaluate(element => {
+    const clip = element.style.getPropertyValue('--public-corner-clip');
+    const [, extent, rightJoin] = clip.match(/^path\("M([\d.]+) 0L([\d.]+) 0/);
+    const leftPoints = [...clip.matchAll(/L0 ([\d.]+)(?=L)/g)].map(([, y]) => Number(y));
+    const { width, height } = element.getBoundingClientRect();
+    return { extent: Number(extent), rightJoin: Number(rightJoin), leftJoin: Math.min(...leftPoints), width, height };
+  });
+  assert.ok(extent > 0 && extent <= Math.min(24, height * .32));
+  assert.ok(Math.abs(width - rightJoin - extent) < .1);
+  assert.equal(leftJoin, extent, 'The two axes use the same physical corner extent');
+}
 async function accessible(page) {
   const { violations } = await new AxeBuilder({ page }).include('.love-page').withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
   assert.deepEqual(violations.map(item => ({ id: item.id, nodes: item.nodes.map(node => node.target) })), [], page.url());
@@ -152,6 +166,10 @@ try {
             assert.equal(geometry.columns, width >= 1001 ? 5 : 2);
             assert.ok(geometry.pictures.every(item => Math.abs(item.ratio - 1.5) < .02 && item.fit === 'cover'), 'Journey pictures fill 3:2 frames with uniform scaling');
             if (width >= 1001) assert.equal(geometry.rows.filter(top => Math.abs(top - geometry.rows[0]) < 2).length, 5);
+            await checkPhotoContour(page.locator('.journey-picture').first());
+          }
+          if (path === '/travel' || path === '/love') {
+            await checkPhotoContour(page.locator('.travel-photo-image').first());
           }
           assert.equal(await page.getByRole('alert').count(), 0, path);
         }

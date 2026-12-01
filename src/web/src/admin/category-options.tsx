@@ -4,23 +4,27 @@ import { request } from "../api/client";
 import { isCategories, type Category } from "../api/contracts";
 
 export function usePublicCategories() {
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [categoryFailure, setCategoryFailure] = useState("");
+  const [result, setResult] = useState<Category[] | "failed" | null>(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
-    setCategoryFailure("");
     void request("/api/v1/categories", isCategories, { signal: controller.signal })
       .then((value) => {
-        if (!controller.signal.aborted) setCategories(value);
+        if (!controller.signal.aborted) setResult(value);
       })
       .catch(() => {
-        if (!controller.signal.aborted)
-          setCategoryFailure(t("分类加载失败", "Unable to load categories"));
+        if (!controller.signal.aborted) setResult("failed");
       });
     return () => controller.abort();
   }, [attempt]);
-  return { categories, categoryFailure, retryCategories: () => setAttempt((value) => value + 1) };
+  return {
+    categories: result === "failed" ? null : result,
+    categoryFailure: result === "failed" ? t("分类加载失败", "Unable to load categories") : "",
+    retryCategories: () => {
+      setResult(null);
+      setAttempt((value) => value + 1);
+    },
+  };
 }
 
 export function categoryOptions(categories: readonly Category[] | null) {

@@ -530,31 +530,11 @@ fn request_error(failure: RequestFailure, request_id: &RequestId) -> Response {
         HeaderValue::from_static("no-store, private, max-age=0"),
     );
     response
-        .extensions_mut()
-        .insert(crate::admin_axum::BlogErrorResponse);
-    response
 }
 
 fn request_id_header(request_id: &RequestId) -> HeaderValue {
     HeaderValue::from_str(request_id.as_str())
         .expect("invariant: a validated request ID is a valid ASCII header value")
-}
-
-pub fn request_service<S>(
-    inner: S,
-) -> tower::util::BoxCloneSyncService<Request, Response, std::convert::Infallible>
-where
-    S: tower::Service<Request, Response = Response, Error = std::convert::Infallible>
-        + Clone
-        + Send
-        + Sync
-        + 'static,
-    S::Future: Send,
-{
-    tower::util::BoxCloneSyncService::new(tower::service_fn(move |request| {
-        let inner = inner.clone();
-        async move { Ok::<_, std::convert::Infallible>(request_id_boundary(request, inner).await) }
-    }))
 }
 
 /// Only the outer request boundary can create this proof. A router used on its

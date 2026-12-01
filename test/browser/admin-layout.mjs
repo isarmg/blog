@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { AxeBuilder, chromium, firefox, expect } from './dependencies.mjs';
 import { preview } from '../tools/assets/test-preview.mjs';
 import { mockApi, waitForApplication } from './browser-fixtures.mjs';
-import { paintedSurfaceColor } from './painted-surface.mjs';
+import { expectRoundedSurface, paintedSurfaceColor } from './painted-surface.mjs';
 
 const server = await preview();
 const adminUrl = new URL('/admin?lang=en', server.url).href;
@@ -15,7 +15,6 @@ function navigation(page) {
 async function checkResponsiveHeader(page, selected) {
   const menu = navigation(page);
   const route = page.url();
-  const rows = [];
   await page.evaluate(() => document.fonts.ready);
   for (const width of widths) {
     await page.setViewportSize({ width, height: 900 });
@@ -24,12 +23,13 @@ async function checkResponsiveHeader(page, selected) {
     const layout = await menu.evaluate(node => {
       const header = node.closest('header');
       const bounds = header.getBoundingClientRect();
+      const menuBounds = node.getBoundingClientRect();
       const controls = [...header.querySelectorAll('a[href], button')]
-        .filter(control => control.getClientRects().length > 0);
+        .filter(control => !node.contains(control) && control.getClientRects().length > 0);
       return {
         documentWidth: document.documentElement.scrollWidth,
-        controlsFit: controls.every(control => {
-          const rect = control.getBoundingClientRect();
+        headerHeight: bounds.height,
+        controlsFit: [menuBounds, ...controls.map(control => control.getBoundingClientRect())].every(rect => {
           return rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1 &&
             rect.top >= bounds.top - 1 && rect.bottom <= bounds.bottom + 1;
         }),
@@ -39,10 +39,16 @@ async function checkResponsiveHeader(page, selected) {
     });
     assert.equal(layout.documentWidth, width, `${selected} fits the viewport at ${width}px`);
     assert.ok(layout.controlsFit, `${selected} header controls fit at ${width}px`);
-    rows.push(layout.rows);
+    assert.equal(layout.rows, 1, `${selected} navigation uses one row at ${width}px`);
+    assert.ok(layout.headerHeight <= 160, `${selected} header leaves room for content at ${width}px`);
   }
-  assert.ok(rows[3] > rows[0], `${selected} navigation wraps on a narrow viewport`);
-  assert.equal(rows.at(-1), rows[0], `${selected} navigation returns to its wide layout`);
+  await page.setViewportSize({ width: 320, height: 900 });
+  const last = menu.getByRole('button').last();
+  await last.focus();
+  await expect(last).toBeFocused();
+  await expect(last).toBeInViewport({ ratio: 0.99 });
+  assert.ok(await menu.evaluate(node => node.scrollLeft > 0), 'Focusing the last item scrolls the menu');
+  await page.setViewportSize({ width: 1895, height: 900 });
 }
 
 async function checkAccessibility(page) {
@@ -57,7 +63,7 @@ async function checkAccessibility(page) {
 
 async function checkDashboardPanel(page) {
   const panel = page.locator('.xocs-dashboard-sections .xcss-content-panel').first();
-  await expect(panel).toHaveAttribute('data-xcss-server-corner-state', 'paint');
+  await expectRoundedSurface(panel);
   const color = await panel.evaluate(node => {
     const sample = document.createElement('span');
     sample.style.backgroundColor = 'var(--xcss-bg-panel)';

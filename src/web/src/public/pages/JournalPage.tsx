@@ -7,6 +7,7 @@ import { BrowseError, BrowsePager, useBrowseFocus } from "../BrowsePager";
 import { NotePhotoButton } from "../NotePhotoButton";
 import { PublicChrome } from "../PublicChrome";
 import { useBrowseParams, browsePage, pageParam, useBrowseData, useCorrectedPage } from "../browse";
+import { publicCorner } from "../public-corners";
 
 export function JournalPage() {
   const { params, navigate } = useBrowseParams();
@@ -34,7 +35,7 @@ export function JournalPage() {
           <BrowseError error={data.error} {...retryProps} />
           {data.busy && <p role="status">{t("正在加载…", "Loading…")}</p>}
           {result?.items.map((item) => (
-            <article className="wall-card" key={item.id}>
+            <article ref={publicCorner.card} className="wall-card" key={item.id}>
               <small>
                 {item.username || t("站长", "Site owner")} ·{" "}
                 {formatUtcTime(item.create_time) || t("最近", "Recently")}
@@ -48,7 +49,7 @@ export function JournalPage() {
             </article>
           ))}
           {result?.total === 0 && (
-            <div className="public-empty-state">
+            <div ref={publicCorner.card} className="public-empty-state">
               <h3>{t("还没有记录。", "No entries yet.")}</h3>
               <p>
                 {t(

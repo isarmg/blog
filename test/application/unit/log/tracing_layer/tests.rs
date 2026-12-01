@@ -2,6 +2,32 @@ use super::*;
 use crate::log::tests::json_lines;
 use tracing_subscriber::prelude::*;
 
+#[test]
+#[ignore = "manual HTTP completion log throughput measurement"]
+fn measure_http_completion_log() {
+    let layer = BlogStructuredLayer::new("blog")
+        .unwrap()
+        .with_writer(std::io::sink());
+    let subscriber = tracing_subscriber::registry().with(layer.clone());
+    tracing::subscriber::with_default(subscriber, || {
+        for _ in 0..5 {
+            let started = std::time::Instant::now();
+            for _ in 0..20_000 {
+                let span = tracing::info_span!("http.request", request_id = "request-123");
+                let _enter = span.enter();
+                tracing::info!(
+                    event = "blog.http.completed",
+                    component = "http",
+                    status = 200_u64,
+                    duration_ms = 2_u64
+                );
+            }
+            eprintln!("20000 completions in {:?}", started.elapsed());
+        }
+    });
+    assert_eq!(layer.rejected_count(), 0);
+}
+
 #[derive(Clone)]
 struct Output(Arc<Mutex<Vec<u8>>>);
 impl std::io::Write for Output {

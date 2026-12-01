@@ -3,14 +3,10 @@ import {chromium, firefox, expect} from './dependencies.mjs';
 import { AxeBuilder } from './dependencies.mjs';
 import {preview} from '../tools/assets/test-preview.mjs';
 import {mockApi, session} from './browser-fixtures.mjs';
-import {paintedSurfaceColor} from './painted-surface.mjs';
+import {expectRoundedSurface, paintedSurfaceColor} from './painted-surface.mjs';
 
 const server = await preview(process.env.BLOG_WEB_DIST || 'dist');
 const base = server.url.origin;
-const appearance = element => {
-  const style = getComputedStyle(element), form = getComputedStyle(element.querySelector('form'));
-  return {radius: style.borderRadius, background: style.backgroundColor, font: form.fontFamily};
-};
 try {
   for (const engine of [chromium, firefox]) {
     const browser = await engine.launch();
@@ -39,8 +35,9 @@ try {
           await expect(login).toBeVisible();
           await expect(page.locator('html')).toHaveAttribute('data-blog-runtime', 'react');
           await page.evaluate(() => document.fonts.ready);
-          const loginStyle = await login.evaluate(appearance);
-          loginStyle.background = await paintedSurfaceColor(login);
+          await expectRoundedSurface(login);
+          const loginColor = await paintedSurfaceColor(login);
+          const loginFont = await login.locator('form').evaluate(element => getComputedStyle(element).fontFamily);
           state.authenticated = true;
           await page.reload();
           const trigger = page.getByRole('button', {name: english ? 'Account settings' : '账号设置', exact: true});
@@ -49,14 +46,15 @@ try {
           assert.deepEqual(await trigger.evaluate(node => ({image:node.querySelector('svg').innerHTML,decoration:getComputedStyle(node).textDecorationLine})),icon);
           await expect(page.locator('.xcss-header-navigation [aria-current="page"]')).toHaveCount(0);
           await expect(page.locator('.xcss-secondary-navigation')).toHaveCount(0);
-          const dialog = page.getByRole('region', {name: english ? 'Account settings' : '账号设置', exact: true});
+          const dialog = page.locator('.xcss-account-page');
           await page.evaluate(() => document.fonts.ready);
+          await expect(dialog).toHaveAccessibleName(english ? 'Account settings' : '账号设置');
           await expect(page.getByRole('dialog')).toHaveCount(0);
           await expect(page).toHaveURL(/#account$/);
           const panel = dialog.locator('.xcss-content-panel');
-          const panelStyle = await panel.evaluate(element => ({background:getComputedStyle(element).backgroundColor,font:getComputedStyle(element).fontFamily}));
-          await expect.poll(() => paintedSurfaceColor(panel)).toBe(loginStyle.background);
-          assert.equal(panelStyle.font, loginStyle.font);
+          await expectRoundedSurface(panel);
+          await expect.poll(() => paintedSurfaceColor(panel)).toBe(loginColor);
+          await expect(panel).toHaveCSS('font-family', loginFont);
           const fields = dialog.locator('.xcss-form-field');
           const labels = english ? ['Username', 'Current password', 'New password', 'Confirm new password'] : ['用户名', '当前密码', '新密码', '确认新密码'];
           for (const label of labels) await expect(dialog.getByLabel(label, {exact: true})).toBeVisible();
