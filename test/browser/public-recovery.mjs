@@ -183,6 +183,34 @@ async function articleRecovery(browser) {
   } finally { await page.close(); }
 }
 
+async function articleNewsRetry(browser) {
+  const page = await browser.newPage({ locale: 'en', viewport: { width: 1280, height: 900 } });
+  let articleReads = 0, updateReads = 0;
+  try {
+    await mockApi(page, { authenticated: false });
+    await page.route('**/api/v1/articles/1', route => {
+      articleReads++;
+      return route.fulfill({ json: article });
+    });
+    await page.route('**/api/v1/articles/1/news', route => {
+      if (++updateReads === 1) return unavailable(route);
+      return route.fulfill({ json: [{ id: 7, content: 'The recovered update', create_time: '2026-10-12 12:34:56' }] });
+    });
+    await page.goto(base + '/article/1?lang=en');
+    const section = page.locator('.article-news');
+    const editor = page.getByRole('textbox', { name: 'Write your thoughts', exact: true });
+    await expect(section.getByRole('alert')).toBeVisible();
+    await editor.fill('An unsent comment');
+    assert.equal(updateReads, 1);
+    await section.getByRole('button', { name: 'Try again', exact: true }).press('Enter');
+    await expect(section.getByText('The recovered update', { exact: true })).toBeVisible();
+    await expect(section.getByRole('alert')).toHaveCount(0);
+    await expect(editor).toHaveValue('An unsent comment');
+    assert.equal(updateReads, 2);
+    assert.equal(articleReads, 1, 'Retry must not reload the article');
+  } finally { await page.close(); }
+}
+
 async function readingDetailsLayout(browser) {
   const page = await browser.newPage({ locale: 'en', viewport: { width: 320, height: 640 } });
   const details = {
@@ -2440,6 +2468,7 @@ try {
     try {
       await homeCoverLayout(browser);
       await articleRecovery(browser);
+      await articleNewsRetry(browser);
       await readingDetailsLayout(browser);
       await readingLayout(browser);
       await readingProgressAfterLateImage(browser);
