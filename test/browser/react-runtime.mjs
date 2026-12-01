@@ -16,18 +16,19 @@ async function verifyArticleCardCorners(card) {
   await expect(card).toHaveCSS('clip-path', /^path\("M.+Z"\)$/i);
   const paint = await card.evaluate(element => {
     const contour = getComputedStyle(element);
-    const surface = element.querySelector('.article-card-surface > path');
     const outline = element.querySelector('.article-card-outline > path');
-    return { clip: element.style.getPropertyValue('--article-card-clip'), mask: contour.maskImage, border: contour.borderImageSource,
-      background: contour.backgroundColor, surface: surface.getAttribute('d'),
-      outline: outline.getAttribute('d'), rule: getComputedStyle(outline).fillRule };
+    const coverClip = element.querySelector('.article-card-outline clipPath > path');
+    return { mask: contour.maskImage, border: contour.borderImageSource,
+      background: contour.backgroundColor, outline: outline.getAttribute('d'),
+      coverClip: coverClip.getAttribute('d'), rule: getComputedStyle(outline).fillRule };
   });
   assert.equal(paint.mask, 'none');
   assert.equal(paint.border, 'none');
-  assert.equal(paint.background, 'rgba(0, 0, 0, 0)', 'The card surface is painted by the SVG');
-  const outside = paint.outline.match(/^(M[^Z]+Z)\s*M.+Z$/i)?.[1];
-  assert.equal(outside, paint.surface, 'The outline and surface share the full G3 contour');
-  assert.equal(`path("${outside}")`, paint.clip);
+  assert.notEqual(paint.background, 'rgba(0, 0, 0, 0)', 'The surface fills the card before clipping');
+  assert.match(paint.outline, /^M-1 -1H[\d.]+V[\d.]+H-1ZM.+Z$/i,
+    'The border SVG extends beyond the single clip with an inset contour');
+  assert.ok(paint.outline.endsWith(paint.coverClip), 'The cover cannot paint outside the inner border');
+  await expect(card.locator(':is(.article-card-cover, .original-list-cover)')).toHaveCSS('clip-path', /^url\(/i);
   assert.equal(paint.rule, 'evenodd');
 
   await card.scrollIntoViewIfNeeded();
@@ -44,6 +45,8 @@ async function verifyArticleCardPaint(browser, cover = null) {
     locale: 'zh-CN', viewport: { width: 389, height: 800 }, deviceScaleFactor: 3, reducedMotion: 'reduce',
   });
   try {
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
     await mockApi(page, { authenticated: false });
     if (cover) {
       await page.route(`**${cover}`, route => route.fulfill({ contentType: 'image/svg+xml',
@@ -98,7 +101,7 @@ async function verifyArticleCardPaint(browser, cover = null) {
           return paint.data[i] >= 245 && paint.data[i] - coverAndSurface.data[i] >= contrast;
         }));
       const exterior = range(fromRight(7), fromRight(-2)).flatMap(x =>
-        range(fromBottom(7), fromBottom(-2)).map(y =>
+        [...range(fromTop(-2), fromTop(7)), ...range(fromBottom(7), fromBottom(-2))].map(y =>
           Math.max(...rgb(paint.data, x, y).map((channel, i) => Math.abs(channel - background.data[index(x, y) + i])))));
       return { topEdge: outlineAcross(fromTop(0), fromTop(44), 12),
         bottomEdge: outlineAcross(fromBottom(44), fromBottom(0), 4), exteriorDelta: Math.max(...exterior) };
@@ -106,7 +109,15 @@ async function verifyArticleCardPaint(browser, cover = null) {
       backdrop: backdrop.toString('base64'), clip, right, top, bottom });
     assert.ok(pixels.topEdge, 'White paint follows the full sampled upper-right curve');
     assert.ok(pixels.bottomEdge, 'White paint follows the full sampled lower-right curve');
-    assert.ok(pixels.exteriorDelta <= 2, `Card paint must not leak into the cut-off lower-right corner (RGB delta ${pixels.exteriorDelta})`);
+    assert.ok(pixels.exteriorDelta <= 2, `Card paint must not leak into the cut-off right corners (RGB delta ${pixels.exteriorDelta})`);
+    if (cover) {
+      await card.evaluate(element => {
+        element.style.width = '4px';
+        element.style.height = '4px';
+      });
+      await settlePaint();
+    }
+    assert.deepEqual(errors, [], 'A transient box with no space for the inset does not throw');
   } finally { await page.close(); }
 }
 
@@ -144,16 +155,12 @@ async function verifyStaticArticleTitles(browser) {
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
       if (path === '/') {
         const card = page.locator('.article-card').first();
-        await expect(card.locator('.article-card-tags > span')).toHaveCount(2);
-        assert.ok(await card.evaluate(element => {
-          const body = element.querySelector('.article-card-body').getBoundingClientRect();
-          return [...element.querySelectorAll('.article-card-tags > span')].every(tag => {
-            const range = document.createRange();
-            range.selectNodeContents(tag);
-            const text = range.getBoundingClientRect();
-            return text.left >= body.left && text.right <= body.right && text.bottom <= body.bottom;
-          });
-        }), 'Long tags fit inside the article card');
+        await expect(card).toHaveText(title);
+        assert.ok(await heading.evaluate(element => {
+          const card = element.closest('.article-card').getBoundingClientRect();
+          const box = element.getBoundingClientRect();
+          return Math.abs(card.width / card.height - 1.6) < .02 && box.bottom <= card.bottom && box.top > card.top;
+        }), 'The home title stays within the bottom of the 16:10 card');
       }
     }
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -595,12 +602,11 @@ try {
 
       await page.setViewportSize({ width: 1366, height: 900 });
       await page.goto(`${base}/?lang=zh-CN`);
-      await verifyArticleCardText(page.locator('.article-card').first(), 1);
+      const homeCard = page.locator('.article-card').first();
+      await expect(homeCard).toHaveAccessibleName(summary.article_title);
+      await expect(homeCard).toHaveText(summary.article_title);
 
       await page.setViewportSize({ width: 320, height: 640 });
-      const stats = page.locator('.article-card-stats').first();
-      await expect(stats).toContainText('9 点赞');
-      assert.ok(await stats.evaluate(element => element.scrollWidth <= element.clientWidth), 'All counts fit a narrow home card');
       await page.goto(`${base}/sort?lang=zh-CN`);
       await verifyArticleCardText(page.locator('.original-list-card').first(), 1);
       await page.goto(`${base}/search?q=story&lang=en`);

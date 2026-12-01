@@ -139,16 +139,59 @@ export function usePhotoPages(
   };
 }
 
+let captionCanvas: HTMLCanvasElement | undefined;
+
+function linearChannel(channel: number) {
+  const srgb = channel / 255;
+  return srgb <= .04045 ? srgb / 12.92 : ((srgb + .055) / 1.055) ** 2.4;
+}
+
+function photoTone(image: HTMLImageElement) {
+  const { naturalWidth, naturalHeight, width, height } = image;
+  if (!naturalWidth || !naturalHeight || !width || !height ||
+    new URL(image.currentSrc).origin !== window.location.origin) return "dark";
+
+  const aspect = width / height;
+  const cropWidth = Math.min(naturalWidth, naturalHeight * aspect);
+  const cropHeight = cropWidth / aspect;
+  const canvas = captionCanvas ??= document.createElement("canvas");
+  // Reset the origin-clean flag before reuse if a same-origin URL redirected.
+  canvas.width = 16;
+  canvas.height = 8;
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  if (!context) return "dark";
+  try {
+    context.drawImage(image,
+      (naturalWidth - cropWidth) / 2,
+      (naturalHeight - cropHeight) / 2 + cropHeight * .65,
+      cropWidth * .8, cropHeight * .35,
+      0, 0, canvas.width, canvas.height);
+    const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+    let total = 0;
+    for (let index = 0; index < pixels.length; index += 4) {
+      total += (0.2126 * linearChannel(pixels[index]) +
+        0.7152 * linearChannel(pixels[index + 1]) +
+        0.0722 * linearChannel(pixels[index + 2])) * pixels[index + 3] / 255;
+    }
+    // Black and white have equal contrast against a relative luminance of .179.
+    return total / (canvas.width * canvas.height) > .179 ? "light" : "dark";
+  } catch {
+    return "dark";
+  }
+}
+
 const PhotoCard = memo(function PhotoCard({ item, onPreview }: {
   item: PhotoItem;
   onPreview: (preview: ImagePreview) => void;
 }) {
   const cover = safeImageUrl(item.cover);
   const title = item.title || item.classify || t("相册照片", "Album photo");
+  const date = item.create_time?.slice(0, 10);
   return (
     <button
-      ref={publicCorner.card}
+      ref={publicCorner.photo}
       className="travel-photo-card"
+      data-photo-tone="dark"
       type="button"
       disabled={!cover}
       aria-label={t("查看照片：{0}", "View photo: {0}", [title])}
@@ -156,18 +199,23 @@ const PhotoCard = memo(function PhotoCard({ item, onPreview }: {
         if (cover) onPreview({ src: cover, alt: title });
       }}
     >
-      <span ref={publicCorner.photo} className="travel-photo-image">
-        {cover ? (
-          <img src={cover} alt="" loading="lazy" decoding="async" />
-        ) : (
-          <span>{t("记录美好瞬间", "Capture beautiful moments")}</span>
+      <span className="travel-photo-image">
+        {cover && (
+          <img
+            src={cover}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            onLoad={({ currentTarget }) => {
+              currentTarget.closest(".travel-photo-card")?.setAttribute("data-photo-tone", photoTone(currentTarget));
+            }}
+          />
         )}
       </span>
       <span className="travel-photo-body">
         <strong>{title}</strong>
         <small>
-          {t("日期（UTC）：", "Date (UTC): ")}
-          {item.create_time?.slice(0, 10) || t("最近", "Recently")}
+          {date ? <time dateTime={date}>{date}</time> : t("最近", "Recently")}
         </small>
       </span>
     </button>

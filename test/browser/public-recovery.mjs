@@ -20,13 +20,15 @@ async function homeCoverLayout(browser) {
     await page.goto(`${base}/?lang=en`);
     const cards = page.locator('.article-card');
     await expect(cards).toHaveCount(2);
-    const placeholder = cards.first().locator('.article-card-cover');
-    const photo = cards.last().locator('.article-card-cover');
-    await expect(placeholder.locator('span')).toHaveText('Let the spring breeze guide you');
+    const placeholder = cards.first();
+    const photo = cards.last();
+    await expect(cards.locator('.article-card-cover h3')).toHaveText([summary.article_title, summary.article_title]);
+    await expect(cards).toHaveText([summary.article_title, summary.article_title]);
+    await expect(placeholder.locator('img')).toHaveCount(0);
     await expect(photo.locator('img')).toHaveAttribute('src', `${base}${fixtureImage}`);
-    const aspectRatioError = cover => cover.evaluate(node => {
+    const aspectRatioError = card => card.evaluate(node => {
       const { width, height } = node.getBoundingClientRect();
-      return Math.abs(width / height - 16 / 9);
+      return Math.abs(width / height - 16 / 10);
     });
     await expect.poll(() => aspectRatioError(placeholder)).toBeLessThan(.01);
 
@@ -34,14 +36,14 @@ async function homeCoverLayout(browser) {
     await expect(page.locator('html')).toHaveCSS('font-size', '32px');
     for (const width of [320, 1024]) {
       await page.setViewportSize({ width, height: 900 });
-      await expect.poll(() => placeholder.evaluate(node => {
+      await expect.poll(() => cards.evaluateAll(nodes => nodes.every(node => {
         const frame = node.getBoundingClientRect();
         const range = document.createRange();
-        range.selectNodeContents(node.querySelector('span'));
+        range.selectNodeContents(node.querySelector('h3'));
         const text = range.getBoundingClientRect();
         return text.left >= frame.left && text.right <= frame.right
           && text.top >= frame.top && text.bottom <= frame.bottom;
-      })).toBe(true);
+      }))).toBe(true);
       await expect.poll(() => aspectRatioError(photo)).toBeLessThan(.01);
       await expect(cards.first()).toHaveCSS('clip-path', /^path\(/);
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
@@ -854,9 +856,13 @@ async function photoRecovery(browser) {
 async function verifyPhotoThumbnail(card) {
   const frame = card.locator('.travel-photo-image');
   const image = frame.locator('img');
-  await expect(card).toHaveCSS('clip-path', curvedSurface);
-  await expect(frame).toHaveCSS('clip-path', /^path\("M.+Z"\)$/i);
-  await expect(frame).toHaveCSS('overflow', 'hidden');
+  await expect(card).toHaveCSS('clip-path', /^path\("M.+Z"\)$/i);
+  await expect(card).toHaveCSS('overflow', 'hidden');
+  await expect(frame).toHaveCSS('clip-path', 'none');
+  await expect.poll(() => card.evaluate(node => {
+    const { width, height } = node.getBoundingClientRect();
+    return Math.abs(width / height - 16 / 10);
+  })).toBeLessThan(.01);
   await card.page().mouse.move(0, 0);
   await image.scrollIntoViewIfNeeded();
   await image.evaluate(node => node.decode());
@@ -875,9 +881,10 @@ async function initialPhotoCollection(browser) {
   const longClass = 'TheArchiveOfIndependentSounds';
   const widePhoto = '/__test-media/album-landscape.svg';
   const tallPhoto = '/__test-media/album-portrait.svg';
+  const photoDate = '2026-10-08';
   const photos = Array.from({ length: 14 }, (_, index) => ({
     id: index + 1, title: `Photo ${index + 1}`, classify: index < 2 ? firstClass : longClass,
-    cover: [widePhoto, tallPhoto][index] ?? null, url: null, introduction: null, link_type: 'lovePhoto', create_time: null,
+    cover: [widePhoto, tallPhoto][index] ?? null, url: null, introduction: null, link_type: 'lovePhoto', create_time: photoDate,
   }));
   const classes = [{ classify: firstClass, count: 2 }, { classify: longClass, count: 12 }];
   const classUrl = '**/api/v1/links/classes?kind=lovePhoto';
@@ -886,9 +893,10 @@ async function initialPhotoCollection(browser) {
   let failClasses = false;
   await mockApi(page, { authenticated: false });
   await page.route(`**${widePhoto}`, route => route.fulfill({ contentType: 'image/svg+xml',
-    body: '<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="570"><rect width="100%" height="100%" fill="#aacff1"/></svg>' }));
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="570"><rect width="100%" height="100%" fill="#181818"/></svg>' }));
+  // The full portrait is mostly dark; only its visible center crop is bright.
   await page.route(`**${tallPhoto}`, route => route.fulfill({ contentType: 'image/svg+xml',
-    body: '<svg xmlns="http://www.w3.org/2000/svg" width="570" height="1100"><rect width="100%" height="100%" fill="#e0bfc9"/></svg>' }));
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="1200"><rect width="100%" height="100%" fill="#000"/><rect y="505" width="240" height="190" fill="#fff"/></svg>' }));
   await page.route(classUrl, async route => {
     await initialClasses;
     return failClasses ? unavailable(route) : route.fulfill({ json: classes });
@@ -911,6 +919,13 @@ async function initialPhotoCollection(browser) {
     releaseClasses();
     await expect(heading).toHaveText(firstClass);
     await expect(gallery).toHaveCount(2);
+    await expect(page.locator('.travel-banner')).toHaveCount(0);
+    await expect(page.locator('.travel-end')).toHaveCount(0);
+    const filters = page.locator('.travel-filters');
+    await expect(filters).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    for (const button of await filters.getByRole('button').all()) {
+      await expect(button).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    }
     await waitForApplication(page);
     assert.deepEqual(photoReads, [[firstClass, 1]]);
     assert.equal(waitingForClasses, 1, 'The initial loading state is visible while categories are pending');
@@ -938,8 +953,15 @@ async function initialPhotoCollection(browser) {
     await expect(alert).toHaveCount(0);
     await waitForApplication(page);
     assert.deepEqual(photoReads, [[null, 1], [null, 2], [firstClass, 1]]);
-    await verifyPhotoThumbnail(gallery.first());
-    await verifyPhotoThumbnail(gallery.nth(1));
+    for (const [index, tone, color] of [[0, 'dark', 'rgb(255, 255, 255)'], [1, 'light', 'rgb(0, 0, 0)']]) {
+      const card = gallery.nth(index);
+      await verifyPhotoThumbnail(card);
+      await expect(card).toHaveAttribute('data-photo-tone', tone);
+      await expect(card.locator('.travel-photo-body strong')).toHaveCSS('color', color);
+      const date = card.locator('time');
+      await expect(date).toHaveAttribute('datetime', photoDate);
+      await expect(date).toHaveCSS('color', color);
+    }
 
     await page.setViewportSize({ width: 568, height: 320 });
     const opener = page.getByRole('button', { name: 'View photo: Photo 1', exact: true });
@@ -970,8 +992,10 @@ async function initialPhotoCollection(browser) {
     assert.equal(await page.evaluate(() => scrollY), position, 'Closing with the opener still in view preserves the page position');
 
     await page.setViewportSize({ width: 800, height: 320 });
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    const shortViewport = { width: 800, height: Math.floor((await opener.boundingBox()).y) - 1 };
+    await page.setViewportSize(shortViewport);
     await opener.evaluate(node => {
-      window.scrollTo({ top: 0, behavior: 'instant' });
       node.focus({ preventScroll: true });
     });
     await expect(opener).not.toBeInViewport();
@@ -986,7 +1010,7 @@ async function initialPhotoCollection(browser) {
     await expect(opener).toBeInViewport({ ratio: 1 });
     await opener.press('Enter');
     await expect(close).toBeFocused();
-    await page.setViewportSize({ width: 800, height: 320 });
+    await page.setViewportSize(shortViewport);
     await expect(gallery.first()).not.toBeInViewport();
     await page.keyboard.press('Escape');
     await expect(opener).toBeFocused();
@@ -1001,20 +1025,16 @@ async function initialPhotoCollection(browser) {
 
     await page.evaluate(() => document.documentElement.style.setProperty('font-size', '32px', 'important'));
     await expect(page.locator('html')).toHaveCSS('font-size', '32px');
-    const banner = page.locator('.travel-banner');
-    await expect(banner.getByRole('heading')).toHaveText(['Photo album', 'Every photo holds a memory']);
-    await expect(banner).toHaveCSS('clip-path', curvedSurface);
-    await expect(banner).toHaveCSS('overflow', 'hidden');
-    await expect.poll(() => banner.evaluate(node => {
-      const bounds = node.getBoundingClientRect();
-      return [...node.querySelectorAll('h1, h2')].every(heading => {
+    await expect(page.getByRole('heading', { name: 'Photo album', exact: true })).toHaveCount(1);
+    await expect.poll(() => filters.getByRole('button').evaluateAll(buttons =>
+      buttons.every(button => {
+        const bounds = button.getBoundingClientRect();
         const range = document.createRange();
-        range.selectNodeContents(heading);
+        range.selectNodeContents(button);
         const text = range.getBoundingClientRect();
-        return text.top >= bounds.top && text.bottom <= bounds.bottom
-          && text.left >= bounds.left && text.right <= bounds.right;
-      });
-    })).toBe(true);
+        return text.left >= bounds.left && text.right <= bounds.right;
+      }))).toBe(true);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   } finally {
     releaseClasses();
     await page.close();
@@ -2256,7 +2276,7 @@ async function correctedPage(browser) {
       })).toBe(true);
       await expect.poll(() => imageCover.evaluate(node => {
         const { width, height } = node.getBoundingClientRect();
-        return Math.abs(width / height - 16 / 9);
+        return Math.abs(width / height - 16 / 10);
       })).toBeLessThan(.01);
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
       await page.evaluate(() => document.documentElement.style.removeProperty('font-size'));

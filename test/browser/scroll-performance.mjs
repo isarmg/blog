@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { chromium } from './dependencies.mjs';
-import { article, mockApi, pageOf, summary } from './browser-fixtures.mjs';
+import { article, fixtureImage, mockApi, pageOf, summary } from './browser-fixtures.mjs';
 import { preview } from '../tools/assets/test-preview.mjs';
 
 const categories = Array.from({ length: 12 }, (_, index) => ({
@@ -15,7 +15,7 @@ const sections = [
   })),
 ];
 const summaries = Array.from({ length: 36 }, (_, index) => ({
-  ...summary, id: index + 1, article_title: `第 ${index + 1} 篇记录 · Article title`,
+  ...summary, id: index + 1, article_title: `第 ${index + 1} 篇记录 · Article title`, article_cover: fixtureImage,
 }));
 const paragraph = 'Some detailed words about an everyday experience. 整理日常阅读记录与生活故事。'.repeat(3);
 const longArticle = { ...article, article_content: Array.from({ length: 240 }, (_, index) =>

@@ -141,7 +141,7 @@
 }
 
 /* A banner with configured media keeps its cover and the text treatment for photos. */
-.public-site.original-public :is(.message-hero, .travel-banner, .love-hero, .love-letter, .favorite-banner):not([data-public-cover]):not(:has(> video)) {
+.public-site.original-public :is(.message-hero, .love-hero, .love-letter, .favorite-banner):not([data-public-cover]):not(:has(> video)) {
   background: var(--haze-banner);
   color: var(--public-ink);
 }
@@ -192,10 +192,9 @@
   .announcement,
   .aside-search,
   .aside-recommended,
-  .original-tag-panel,
+  .original-tag-panel:not(.travel-filters, .love-photo-filters),
   .favorite-link-card,
   .friend-site-info,
-  .travel-grid .travel-photo-card,
   .wall-list > .wall-card,
   .love-tabs button,
   .love-moment-card,
@@ -215,34 +214,26 @@
   box-shadow: none;
 }
 
-.public-site.original-public :is(.article-card-surface, .article-card-outline) {
+.public-site.original-public .article-card-outline {
   display: none;
 }
 
 @media not all and (forced-colors: active) {
   .public-site.original-public [data-article-card-contour] {
-    background: transparent;
     border-color: transparent;
     border-radius: 0;
     overflow: visible;
     clip-path: var(--article-card-clip);
   }
 
-  .public-site.original-public [data-article-card-contour] > :is(.article-card-surface, .article-card-outline) {
+  .public-site.original-public [data-article-card-contour] > .article-card-outline {
     display: block;
     position: absolute;
     inset: var(--article-card-frame-inset);
     width: calc(100% - 2 * var(--article-card-frame-inset));
     height: calc(100% - 2 * var(--article-card-frame-inset));
+    overflow: visible;
     pointer-events: none;
-  }
-
-  .public-site.original-public [data-article-card-contour] > .article-card-surface {
-    z-index: -1;
-    fill: var(--haze-panel);
-  }
-
-  .public-site.original-public [data-article-card-contour] > .article-card-outline {
     z-index: 1;
     fill: var(--haze-edge);
   }
@@ -250,6 +241,15 @@
   .public-site.original-public [data-article-card-contour]:focus-visible > .article-card-outline {
     fill: var(--public-accent);
   }
+
+  /* The cover starts at the inside edge of the border box. */
+  .public-site.original-public [data-article-card-contour] > :is(.article-card-cover, .original-list-cover) {
+    clip-path: var(--article-card-cover-clip);
+  }
+}
+
+.public-site.original-public :is(.article-card-cover, .original-list-cover):has(img) {
+  background: transparent;
 }
 
 .public-site.original-public :is(.article-card-cover, .original-list-cover):not(:has(img)) {

@@ -1,5 +1,4 @@
 import { safeMediaUrl } from "../../shared/site-media";
-import { formatUtcTime } from "../../shared/utc-time";
 import {
   isArticlePage,
   isCategories,
@@ -35,32 +34,9 @@ function HomeArticleCard({ item }: { item: ArticleSummary }) {
       <ArticleCardCover
         className="article-card-cover"
         src={safeMediaUrl(item.article_cover)}
-      />
-      <div className="article-card-body">
-        <small>
-          {t("📅 发布于 ", "📅 Published ")}
-          <span>{formatUtcTime(item.create_time) || t("最近", "Recently")}</span>
-        </small>
-        <h3>{item.article_title}</h3>
-        <p className="article-card-stats">
-          <span>
-            🔥 {item.view_count}{t(" 热度", " views")}
-          </span>{" "}
-          <span>
-            💬 {item.comment_count}{t(" 评论", " comments")}
-          </span>{" "}
-          <span>
-            🧡 {item.like_count}{t(" 点赞", " likes")}
-          </span>
-        </p>
-        <span className="article-card-tags">
-          {item.sort_name && <span>📁 {item.sort_name}</span>}
-          {item.label_name && <span>🏷 {item.label_name}</span>}
-          {item.view_status === 0 && (
-            <span>{t("🔒 密码文章", "🔒 Password protected")}</span>
-          )}
-        </span>
-      </div>
+      >
+        <h3 className="article-card-title">{item.article_title}</h3>
+      </ArticleCardCover>
     </ArticleCard>
   );
 }
@@ -184,16 +160,9 @@ function HomeAside({
               {cover ? (
                 <img ref={publicCorner.photo} src={cover} alt="" loading="lazy" />
               ) : (
-                <span className="aside-recommend-cover">
-                  {t("诗意生活", "A poetic life")}
-                </span>
+                <span className="aside-recommend-cover" aria-hidden="true" />
               )}
-              <span>
-                {item.article_title}
-                <small>
-                  ◷ {formatUtcTime(item.create_time) || t("最近", "Recently")}
-                </small>
-              </span>
+              <span>{item.article_title}</span>
             </a>
           ))}
         </section>

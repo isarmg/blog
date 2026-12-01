@@ -124,6 +124,28 @@ async function checkPhotoContour(photo) {
   assert.ok(Math.abs(width - rightJoin - extent) < .1);
   assert.equal(leftJoin, extent, 'The two axes use the same physical corner extent');
 }
+async function checkAlbumCard(card) {
+  await checkPhotoContour(card);
+  const geometry = await card.evaluate(node => {
+    const box = selector => node.querySelector(selector).getBoundingClientRect().toJSON();
+    return {
+      card: node.getBoundingClientRect().toJSON(),
+      frame: box('.travel-photo-image'),
+      title: box('strong'),
+      date: box('time'),
+    };
+  });
+  const { card: bounds, frame, title, date } = geometry;
+  assert.ok(Math.abs(bounds.width / bounds.height - 16 / 10) < .02, 'Album cards have 16:10 frames');
+  assert.ok(['left', 'right', 'top', 'bottom'].every(edge => Math.abs(frame[edge] - bounds[edge]) < 1),
+    'The photo frame fills the entire card');
+  assert.ok(title.left >= frame.left && title.left < frame.left + frame.width / 4 &&
+    Math.abs(title.left - date.left) < 1 && title.right <= frame.right && date.right <= frame.right &&
+    title.top >= frame.top + frame.height / 2 && date.top >= title.bottom && date.bottom <= frame.bottom,
+  `Photo caption stays in the lower left of the frame: ${JSON.stringify(geometry)}`);
+  await expect(card.locator('time')).toHaveAttribute('datetime', '2026-10-08');
+  await expect(card.locator('time')).toHaveText('2026-10-08');
+}
 async function accessible(page) {
   const { violations } = await new AxeBuilder({ page }).include('.love-page').withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
   assert.deepEqual(violations.map(item => ({ id: item.id, nodes: item.nodes.map(node => node.target) })), [], page.url());
@@ -164,12 +186,12 @@ try {
             await expect(page.locator('.journey-item')).toHaveCount(15);
             const geometry = await page.locator('.journey-grid').evaluate(grid => ({ columns: getComputedStyle(grid).gridTemplateColumns.split(' ').length, pictures: [...grid.querySelectorAll('.journey-image')].map(node => ({ ratio: node.clientWidth / node.clientHeight, fit: getComputedStyle(node.querySelector('img')).objectFit })), rows: [...grid.querySelectorAll('.journey-item')].map(node => node.getBoundingClientRect().top) }));
             assert.equal(geometry.columns, width >= 1001 ? 5 : 2);
-            assert.ok(geometry.pictures.every(item => Math.abs(item.ratio - 1.5) < .02 && item.fit === 'cover'), 'Journey pictures fill 3:2 frames with uniform scaling');
+            assert.ok(geometry.pictures.every(item => Math.abs(item.ratio - 16 / 10) < .02 && item.fit === 'cover'), 'Journey pictures fill 16:10 frames with uniform scaling');
             if (width >= 1001) assert.equal(geometry.rows.filter(top => Math.abs(top - geometry.rows[0]) < 2).length, 5);
             await checkPhotoContour(page.locator('.journey-picture').first());
           }
           if (path === '/travel' || path === '/love') {
-            await checkPhotoContour(page.locator('.travel-photo-image').first());
+            await checkAlbumCard(page.locator('.travel-photo-card').first());
           }
           assert.equal(await page.getByRole('alert').count(), 0, path);
         }
@@ -183,13 +205,6 @@ try {
         await expect(page.locator('.love-story-card')).toContainText(families[0].family_info);
         await expect(page.locator('.travel-photo-card')).toHaveCount(12);
         await expect(page.locator('.love-photo-filters').getByRole('button', { name: /^All/ })).toHaveText('All 14');
-        const caption = await page.locator('.travel-photo-card').first().evaluate(card => ({
-          imageBottom: card.querySelector('.travel-photo-image').getBoundingClientRect().bottom,
-          titleTop: card.querySelector('strong').getBoundingClientRect().top,
-          titleBottom: card.querySelector('strong').getBoundingClientRect().bottom,
-          dateTop: card.querySelector('small').getBoundingClientRect().top,
-        }));
-        assert.ok(caption.titleTop >= caption.imageBottom && caption.dateTop >= caption.titleBottom, `Photo captions overlap: ${JSON.stringify(caption)}`);
         await page.getByRole('button', { name: 'Load more photos', exact: true }).click();
         await expect(page.locator('.travel-photo-card')).toHaveCount(14);
         await expect(page.getByRole('button', { name: 'Load more photos', exact: true })).toHaveCount(0);

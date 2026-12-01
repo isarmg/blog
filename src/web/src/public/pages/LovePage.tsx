@@ -272,7 +272,7 @@ export function LovePage() {
                   aria-controls="love-panel"
                   onClick={() => showTab(item.id)}
                 >
-                  {item.icon ? <img className="love-tab-icon" ref={publicCorner.photo} src={item.icon} alt="" /> : <span className="love-tab-icon" aria-hidden="true">✦</span>}
+                  {item.icon ? <img className="love-tab-icon" src={item.icon} alt="" /> : <span className="love-tab-icon" aria-hidden="true">✦</span>}
                   <span>
                     <strong>{item.label}</strong>
                     <small>{item.description}</small>

@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ImageLightbox, type ImagePreview } from "../../shared/MediaPreview";
 import { PublicChrome } from "../PublicChrome";
 import { PhotoGrid, usePhotoPages } from "../PhotoGallery";
-import { publicCorner, useCornerRef } from "../public-corners";
+import { useCornerRef } from "../public-corners";
 
 export function PhotosPage() {
   const [classes, setClasses] = useState<LinkClass[]>([]);
@@ -18,8 +18,6 @@ export function PhotosPage() {
   const retryButton = useRef<HTMLButtonElement>(null);
   const selectedCategory = useRef<HTMLButtonElement>(null);
   const albumHeading = useRef<HTMLHeadingElement>(null);
-  const retryControl = useCornerRef("control", retryButton);
-  const selectedControl = useCornerRef("control", selectedCategory);
   const restoreRetryFocus = useRef(false);
   useEffect(() => {
     const controller = new AbortController();
@@ -69,21 +67,14 @@ export function PhotosPage() {
   return (
     <PublicChrome plainHeader title={t("时光相册", "Photo album")}>
       <div className="travel-page">
-        <section ref={publicCorner.card} className="travel-banner">
-          <div>
-            <h1>{t("时光相册", "Photo album")}</h1>
-            <h2>
-              {t("每一张照片都是一次美好的记忆", "Every photo holds a memory")}
-            </h2>
-          </div>
-        </section>
+        <h1 className="xcss-visually-hidden">{t("时光相册", "Photo album")}</h1>
         <div className="travel-content">
-          <div ref={publicCorner.panel} className="original-tag-panel">
+          <div className="original-tag-panel travel-filters">
             {classesError && (
               <p role="alert">
                 {classesError}{" "}
                 <button
-                  ref={retryControl}
+                  ref={retryButton}
                   type="button"
                   aria-disabled={classesBusy}
                   tabIndex={classesBusy ? -1 : undefined}
@@ -95,7 +86,7 @@ export function PhotosPage() {
             )}
             {classes.length > 0 && (
               <button
-                ref={selected === "" ? selectedControl : publicCorner.control}
+                ref={selected === "" ? selectedCategory : undefined}
                 type="button"
                 aria-pressed={selected === ""}
                 className={selected === "" ? "active" : ""}
@@ -106,7 +97,7 @@ export function PhotosPage() {
             )}
             {classes.map((item) => (
               <button
-                ref={selected === item.classify ? selectedControl : publicCorner.control}
+                ref={selected === item.classify ? selectedCategory : undefined}
                 type="button"
                 aria-pressed={selected === item.classify}
                 className={selected === item.classify ? "active" : ""}
@@ -118,7 +109,9 @@ export function PhotosPage() {
             ))}
           </div>
           {selected !== null && (
-            <h2 ref={albumHeading} tabIndex={-1}>{selected || t("全部照片", "All photos")}</h2>
+            <h2 ref={albumHeading} className="travel-album-heading" tabIndex={-1}>
+              {selected || t("全部照片", "All photos")}
+            </h2>
           )}
           <PhotoCollection
             key={selected ?? undefined}
@@ -139,7 +132,7 @@ function PhotoCollection({
   classify: string | null;
   onPreview: (preview: ImagePreview) => void;
 }) {
-  const { result, items, error, busy, pageAction, endMessage, loadMore, retry } = usePhotoPages(classify);
+  const { result, items, error, busy, page, pageAction, endMessage, loadMore, retry } = usePhotoPages(classify);
   const pageControl = useCornerRef("control", pageAction);
   return (
     <>
@@ -161,7 +154,7 @@ function PhotoCollection({
         >
           {error ? t("重试", "Try again") : t("下一页", "Next page")}
         </button>
-      ) : result && (
+      ) : result && page > 1 && (
         <p ref={endMessage} className="travel-end" tabIndex={-1}>
           {t("~~到底啦~~", "~~You have reached the end~~")}
         </p>

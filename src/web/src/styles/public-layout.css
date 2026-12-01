@@ -2,6 +2,7 @@
 .original-public {
   --public-gutter: clamp(16px, 2.4vw, 56px);
   --public-width: 1920px;
+  --public-photo-ratio: 16 / 10;
   --public-header-height: 38px;
   --public-surface: #fff;
   --public-soft: #f4f7f8;
@@ -103,40 +104,56 @@
 .original-public .section-heading h2 { font-size: 1.2rem; overflow-wrap: anywhere; }
 .original-public .section-heading > a { display: inline-flex; align-items: center; min-height: 44px; }
 .original-public .article-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 24px; }
-.original-public .article-card,
-.original-public .article-card:nth-child(even) {
-  display: grid; grid-template-rows: auto 1fr; height: auto; min-height: 0;
-  border: 1px solid var(--public-border); background: var(--public-surface); color: var(--public-ink);
-  box-shadow: 0 3px 16px #142d3f0a;
+.original-public .article-card {
+  display: block; box-sizing: border-box; min-width: 0; aspect-ratio: var(--public-photo-ratio);
+  overflow: hidden; text-decoration: none;
 }
-.original-public .article-card-cover { width: 100%; height: auto; aspect-ratio: 16/9; padding: 0; }
-.original-public .article-card-cover:has(> span) { aspect-ratio: auto; }
-.original-public .article-card-cover > span { grid-area: 1 / 1; }
-.original-public .article-card-cover:has(> span)::before {
-  content: ""; grid-area: 1 / 1; inline-size: 100%; aspect-ratio: 16/9;
+.original-public .article-card-cover {
+  --article-title-size: clamp(1rem, 1.4vw, 1.35rem);
+  --article-title-inset: clamp(12px, 1.5vw, 22px);
+  position: absolute; inset: 0; overflow: hidden; isolation: isolate;
 }
-.original-public .article-card-cover img { width: 100%; height: 100%; object-fit: cover; }
-.original-public .article-card-body,
-.original-public .article-card:nth-child(even) .article-card-body { height: auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 20px 26px; }
-.original-public .article-card-body h3 { min-width: 0; margin: 0; font-size: 1.18rem; line-height: 1.5; overflow-wrap: anywhere; }
-.original-public .article-card-body :is(small, .article-card-stats) { color: var(--public-muted); font-size: .8rem!important; }
-.original-public .article-card-tags { margin-top: auto; padding-top: 4px; flex-wrap: wrap; }
-.original-public .article-card-tags span { padding: 4px 8px; font-size: .75rem; }
+.original-public .article-card-cover::after {
+  content: ""; position: absolute; inset: auto 0 0;
+  height: min(100%, calc(3.4 * var(--article-title-size) + 2 * var(--article-title-inset) + 16px));
+  background: linear-gradient(transparent, rgb(6 18 24 / 65%) 40%, rgb(6 18 24 / 84%));
+  mask-image: linear-gradient(transparent, black 40%);
+  pointer-events: none;
+}
+.original-public .article-card-cover:has(> img)::after {
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+.original-public .article-card-title {
+  position: absolute; z-index: 1; inset: auto var(--article-title-inset) var(--article-title-inset);
+  margin: 0; color: #fff; font-size: var(--article-title-size); line-height: 1.35;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  overflow: hidden; overflow-wrap: anywhere;
+}
+.original-public .original-list-cover {
+  position: relative; align-self: start; width: 100%; aspect-ratio: var(--public-photo-ratio); padding: 0;
+}
+.original-public .original-list-cover:has(> span) { aspect-ratio: auto; }
+.original-public .original-list-cover > span { grid-area: 1 / 1; }
+.original-public .original-list-cover:has(> span)::before {
+  content: ""; grid-area: 1 / 1; inline-size: 100%; aspect-ratio: var(--public-photo-ratio);
+}
+.original-public :is(.article-card-cover, .original-list-cover) img {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center;
+}
 .original-public .original-tag-panel { max-width: none; margin: 0 0 24px; padding: 16px; background: var(--public-surface); box-shadow: none; }
 .original-public .original-category-panel:focus-visible { outline: 3px solid var(--public-accent); outline-offset: 4px; }
 .original-public .original-tag-panel button { min-height: 44px; max-inline-size: 100%; padding: 10px 16px; font-size: .95rem; overflow-wrap: anywhere; }
 .original-public .original-article-list { max-width: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 540px), 1fr)); gap: 24px; }
 .original-public .original-article-list > :is(h2, .pager) { grid-column: 1/-1; margin-block: 0; }
 .original-public .original-list-card {
-  display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); height: auto; min-height: 270px;
+  display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); height: auto;
   margin: 0; border: 1px solid var(--public-border); background: var(--public-surface); color: var(--public-ink);
 }
-.original-public .original-list-cover { width: 100%; height: 100%; min-height: 220px; }
 .original-public .original-list-body { min-width: 0; min-height: 0; padding: 24px 26px; overflow-wrap: anywhere; }
 .original-public .original-list-body h3 { font-size: 1.2rem; line-height: 1.5; white-space: normal; }
 .original-public .original-list-body p { color: var(--public-muted); }
-.original-public :is(.article-card-tags, .original-list-tags) { max-inline-size: 100%; }
-.original-public :is(.article-card-tags, .original-list-tags) span { overflow-wrap: anywhere; }
+.original-public .original-list-tags { max-inline-size: 100%; }
+.original-public .original-list-tags span { overflow-wrap: anywhere; }
 .original-public .original-search-count { overflow-wrap: anywhere; }
 .original-public .search-form { max-width: none; margin: 0 0 28px; }
 .original-public .search-form input { min-height: 48px; background: var(--public-surface); color: var(--public-ink); border-color: var(--public-border); }
@@ -145,33 +162,64 @@
 .original-public .browse-pager[data-visible=false]:not(:focus-within) { display: none; }
 .original-public .browse-pager button { scroll-margin-block: 8px; }
 .original-public .browse-pager button[aria-disabled=true] { opacity: .6; cursor: default; }
-.original-public .travel-page { box-sizing: border-box; max-width: none; width: 100%; margin: 0; padding: 0; }
-.original-public .travel-banner { height: auto; min-height: 210px; }
-.original-public .travel-banner > div { padding: 32px; align-items: flex-start; text-align: left; }
-.original-public .travel-banner h1 { font-size: clamp(1.6rem, 2.6vw, 2.4rem); }
-.original-public .travel-banner h2 { font-size: 1.1rem; line-height: 1.7; }
-.original-public .travel-content { padding: 32px 0 0; overflow-wrap: anywhere; }
+.original-public .travel-content { overflow-wrap: anywhere; }
+.original-public .travel-album-heading { margin: 0 0 16px; font-size: 1.15rem; }
+.original-public .travel-album-heading:not(:focus) {
+  position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+.original-public :is(.original-tag-panel.travel-filters, .original-tag-panel.love-photo-filters) {
+  justify-content: flex-start; gap: 0 16px;
+  padding: 0; margin: 0; background: transparent; box-shadow: none; text-align: left;
+}
+.original-public .original-tag-panel.travel-filters { margin-block-end: 20px; }
+.original-public .travel-filters:empty { display: none; }
+.original-public :is(.original-tag-panel.travel-filters, .original-tag-panel.love-photo-filters) button {
+  min-width: 0; margin: 0; padding: 8px 6px; border: 0;
+  background: transparent; color: var(--public-muted); box-shadow: none; transform: none;
+  text-underline-offset: .26em; text-decoration-thickness: 2px;
+}
+.original-public :is(.travel-filters, .love-photo-filters) button:is(:hover, [aria-pressed=true]) {
+  color: var(--public-accent); text-decoration-line: underline;
+}
+.original-public :is(.travel-filters, .love-photo-filters) button[aria-pressed=true] { font-weight: 700; }
+.original-public .love-photo-filters small { margin-inline-start: 4px; font-size: .85rem; }
 .original-public .travel-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 24px; padding: 0; }
 .original-public .travel-grid .travel-photo-card {
-  position: relative; display: block; box-sizing: border-box; text-align: left; cursor: pointer;
-  width: 100%; height: auto; min-width: 0; margin: 0; padding: 12px;
-  transform: none; border: 1px solid var(--public-border);
-  background: var(--public-surface); color: var(--public-ink); box-shadow: 0 3px 12px #142d3f0a;
+  --photo-caption-ink: #fff;
+  --photo-caption-bottom: rgb(6 18 24 / 88%);
+  --photo-caption-fill: rgb(6 18 24 / 62%);
+  position: relative; display: block; box-sizing: border-box;
+  width: 100%; min-width: 0; aspect-ratio: var(--public-photo-ratio); margin: 0; padding: 0; border: 0;
+  border-radius: 12px; overflow: hidden; background: var(--public-soft); box-shadow: none;
+  text-align: left; scroll-margin-block: 8px;
 }
-.original-public .travel-grid .travel-photo-card:hover { transform: translateY(-3px); }
-.original-public .travel-grid .travel-photo-card:disabled { opacity: 1; transform: none; }
-.original-public .travel-photo-image {
-  display: grid; grid-template-rows: minmax(0, 1fr); place-items: center;
-  aspect-ratio: 4/3; overflow: hidden; background: var(--public-soft); color: var(--public-muted);
+.original-public .travel-grid .travel-photo-card[data-photo-tone=light] {
+  --photo-caption-ink: #000;
+  --photo-caption-bottom: rgb(255 255 255 / 92%);
+  --photo-caption-fill: rgb(255 255 255 / 68%);
 }
-.original-public .travel-photo-image img { width: 100%; height: 100%; object-fit: cover; transition: transform .5s; }
-.original-public .travel-photo-card:hover .travel-photo-image img { transform: scale(1.12); }
-.original-public .travel-photo-body { display: grid; gap: 6px; padding: 16px 8px 8px; text-align: left; }
+.original-public .travel-grid .travel-photo-card:disabled { opacity: 1; }
+.original-public .travel-grid .travel-photo-card:focus-visible { outline: 2px solid white; outline-offset: -6px; }
+.original-public .travel-photo-card:focus-visible::after {
+  content: ""; position: absolute; inset: 6px; pointer-events: none;
+  border: 2px solid #16665f; border-radius: 9px;
+}
+.original-public .travel-photo-image { position: absolute; inset: 0; }
+.original-public .travel-photo-image img {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center;
+}
+.original-public .travel-photo-body {
+  position: absolute; inset: auto 0 0; box-sizing: border-box; max-height: 100%;
+  display: grid; gap: 4px; padding: 22px clamp(12px, 1.4vw, 20px) 12px;
+  background: linear-gradient(to top, var(--photo-caption-bottom), var(--photo-caption-fill) calc(100% - 22px), transparent);
+  color: var(--photo-caption-ink); overflow: hidden;
+}
 .original-public .travel-grid .travel-photo-body strong {
-  position: static; padding: 0; background: none; color: var(--public-ink);
-  font-size: 1rem; line-height: 1.6; white-space: normal; overflow-wrap: anywhere; overflow: hidden;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  font-size: 1rem; line-height: 1.35; overflow-wrap: anywhere; overflow: hidden;
 }
-.original-public .travel-photo-body small { color: var(--public-muted); font-size: .85rem; }
+.original-public .travel-photo-body small { font-size: .8rem; line-height: 1.35; }
 .original-public .travel-more { display: block; margin: 24px auto 0; border: 0; scroll-margin-block: 8px; }
 .original-public :is(.travel-more, .travel-content > .original-tag-panel button)[aria-disabled=true] { opacity: .6; cursor: default; }
 html:has(.original-public dialog:modal) { overflow: hidden; }
@@ -199,14 +247,14 @@ html:has(.original-public dialog[data-preserve-scrollbar]:modal) { scrollbar-gut
 .original-public .journey-page > header { color: var(--public-ink); border-color: var(--public-ink); }
 .original-public .journey-grid { --journey-gap: clamp(24px, 3vw, 52px); --journey-row-gap: 34px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--journey-row-gap) var(--journey-gap); margin-top: 32px; }
 .original-public .journey-item { position: relative; display: grid; align-content: start; gap: 8px; min-width: 0; padding-top: 0; color: var(--public-ink); }
-.original-public .journey-image { position: relative; display: block; height: auto; aspect-ratio: 3/2; overflow: visible; background: transparent; }
-.original-public .journey-picture { display: grid; place-items: center; width: 100%; height: 100%; overflow: hidden; background: var(--public-border); }
-.original-public .journey-picture img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; }
+.original-public .journey-image { position: relative; display: block; aspect-ratio: var(--public-photo-ratio); overflow: visible; background: transparent; }
+.original-public .journey-picture { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; background: var(--public-border); }
+.original-public .journey-picture img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; }
 .original-public .journey-item > strong { min-width: 0; font-size: 1rem; line-height: 1.5; overflow-wrap: anywhere; }
 .original-public .journey-item small { display: flex; min-width: 0; gap: 8px; justify-content: space-between; font-size: .8rem; line-height: 1.5; color: var(--public-muted); white-space: nowrap; }
 .original-public .journey-item time { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
-/* The 3:2 picture center is one third of the grid item's width from its top. */
-.original-public .journey-connector { position: absolute; top: 0; margin-block-start: calc(100% / 3); left: 100%; width: var(--journey-gap); border-top: 1px dashed var(--public-muted); pointer-events: none; opacity: .65; }
+/* Percentage margins use the item width. Divide by the ratio to reach half the photo height. */
+.original-public .journey-connector { position: absolute; top: 0; margin-block-start: calc(50% / (var(--public-photo-ratio))); left: 100%; width: var(--journey-gap); border-top: 1px dashed var(--public-muted); pointer-events: none; opacity: .65; }
 .original-public .journey-connector::after { content: ''; position: absolute; right: 2px; top: -4px; width: 7px; height: 7px; border-top: 1px solid var(--public-muted); border-right: 1px solid var(--public-muted); transform: rotate(45deg); }
 .original-public .journey-reverse .journey-connector { left: auto; right: 100%; }
 .original-public .journey-reverse .journey-connector::after { right: auto; left: 2px; transform: rotate(-135deg); }
@@ -232,6 +280,10 @@ html:has(.original-public dialog[data-preserve-scrollbar]:modal) { scrollbar-gut
 .original-public.page-jotting .wall-layout.wall-reading-layout { grid-template-columns: minmax(0, 1fr); }
 .original-public .wall-list > .wall-card :is(p, small) { color: inherit; }
 .original-public .wall-reading-layout .wall-card small { overflow-wrap: anywhere; }
+.original-public .wall-photo-button { width: min(100%, 520px); }
+.original-public :is(.wall-photo-button img, .aside-featured img, .push-dialog img, .music-cover) {
+  display: block; width: 100%; aspect-ratio: var(--public-photo-ratio); object-fit: cover; object-position: center;
+}
 .original-public .favorite-page, .original-public .friend-page { max-width: none; padding-inline: 0; background: transparent; }
 .original-public .favorite-link-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 24px; }
 .original-public .favorite-groups { overflow-wrap: anywhere; }
@@ -432,16 +484,7 @@ html:has(.original-public dialog[data-preserve-scrollbar]:modal) { scrollbar-gut
 .original-public .love-section-heading :is(p, span) { margin: 8px 0 0; font-size: .9rem; line-height: 1.7; color: var(--public-muted); }
 .original-public .love-section-heading a { display: inline-flex; align-items: center; min-height: 44px; color: var(--public-accent); }
 .original-public .love-panel > .love-section-heading { display: grid; justify-content: center; justify-items: center; gap: 4px; margin: 0 0 20px; text-align: center; }
-.original-public .love-photo-filters { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 18px; padding: 0; margin: 0; background: transparent; text-align: left; }
-.original-public .original-tag-panel.love-photo-filters button { margin: 0; min-height: 52px; padding: 12px 20px; border: 2px solid transparent; background: #0b819c; color: #fff; box-shadow: none; }
-.original-public .love-photo-filters button:nth-child(3n) { background: #a93b77; }
-.original-public .love-photo-filters button:nth-child(3n + 1) { background: #14745e; }
-.original-public .love-photo-filters button:nth-child(3n + 2) { background: #7460ad; }
-.original-public .love-photo-filters button.active { outline: 3px solid var(--public-ink); outline-offset: 3px; }
-.original-public .love-photo-filters button.active:focus-visible { outline-color: var(--public-accent); }
-.original-public .love-photo-filters small { margin-left: 6px; font-size: .85rem; }
 .original-public .love-panel .travel-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; }
-.original-public .love-panel .travel-photo-image { aspect-ratio: 3/2; }
 .original-public .love-moments-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); align-items: start; gap: 24px; }
 .original-public .love-moment-card { min-width: 0; padding: 24px 26px; border: 1px solid var(--public-border); background: var(--public-surface); }
 .original-public .love-moment-card small { color: var(--public-muted); font-size: .85rem; }
@@ -516,18 +559,8 @@ html:has(.original-public dialog[data-preserve-scrollbar]:modal) { scrollbar-gut
   .original-public .public-header .brand { width: 70px; }
   .original-public .home-aside { grid-template-columns: minmax(0, 1fr); }
   .original-public .article-grid { grid-template-columns: minmax(0, 1fr); }
-  .original-public .article-card-cover { height: auto; }
   .original-public .original-list-card { grid-template-columns: minmax(0, 1fr); }
   .original-public .original-list-card:nth-of-type(even) .original-list-body { align-items: flex-start; text-align: left; }
-  .original-public .original-list-cover { min-height: 0; height: auto; aspect-ratio: 16/9; }
-  .original-public .original-list-cover:has(> span) { aspect-ratio: auto; }
-  .original-public .original-list-cover > span { grid-area: 1 / 1; }
-  .original-public .original-list-cover:has(> span)::before {
-    /* Keep 16:9 when the fallback text fits, and let the same row grow when it wraps. */
-    content: ""; grid-area: 1 / 1; inline-size: 100%; aspect-ratio: 16/9;
-  }
-  .original-public .travel-banner > div { padding: 24px; }
-  .original-public .travel-banner { min-height: 180px; }
   .original-public .love-tabs { grid-template-columns: minmax(0, 1fr); gap: 12px; margin-bottom: 24px; }
   .original-public .love-tabs button { min-height: 104px; padding: 16px; gap: 20px; }
   .original-public .love-tabs strong { font-size: 1.3rem; }
@@ -577,9 +610,7 @@ html:has(.original-public dialog[data-preserve-scrollbar]:modal) { scrollbar-gut
 .original-public .public-menu-toggle { border-radius: var(--xcss-server-corner-control, 27px); }
 .original-public .original-tag-panel { border-radius: var(--xcss-server-corner-panel, 42px); }
 .original-public :is(.search-form button, .pager button, .travel-more, .comment-form > button[type=submit]) { border-radius: var(--xcss-server-corner-control, 27px); }
-.original-public .travel-banner { border-radius: var(--xcss-server-corner-notification, 48px); }
-.original-public .travel-grid .travel-photo-card { border-radius: var(--xcss-server-corner-notification, 48px); }
-.original-public :is(.travel-photo-image, .journey-picture) { border-radius: 12px; }
+.original-public .journey-picture { border-radius: 12px; }
 .original-public .wall-list > .wall-card,
 .original-public .wall-list > .wall-card:nth-of-type(even),
 .original-public.page-jotting .wall-list > .wall-card,
@@ -595,7 +626,6 @@ html:has(.original-public dialog[data-preserve-scrollbar]:modal) { scrollbar-gut
 .original-public .love-letter { border-radius: var(--xcss-server-corner-notification, 48px); }
 .original-public .love-story-card p { border-radius: var(--xcss-server-corner-panel, 42px); }
 .original-public .love-tabs button { border-radius: var(--xcss-server-corner-panel, 42px); }
-.original-public .original-tag-panel.love-photo-filters button { border-radius: var(--xcss-server-corner-control, 27px); }
 .original-public .love-moment-card { border-radius: var(--xcss-server-corner-notification, 48px); }
 .original-public .love-wishes { border-radius: var(--xcss-server-corner-notification, 48px); }
 @media (max-width: 600px) {
