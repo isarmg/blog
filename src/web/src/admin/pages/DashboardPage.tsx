@@ -3,7 +3,7 @@ import { t } from "@xcss/web/admin-ui/i18n";
 import { useEffect, useState } from "react";
 import { useAdminApplication } from "@xcss/web/admin-shell";
 import { ErrorState, LoadingState, PageHeader, Table } from "@xcss/web/admin-ui";
-import { adminGroups } from "../AdminLayout";
+import { adminNavigationGroups } from "../AdminWorkspace";
 import { adminPanelCorner } from "../admin-corners";
 
 export function DashboardPage() {
@@ -73,8 +73,8 @@ export function DashboardPage() {
       ) : (
         !failure && <LoadingState />
       )}
-      <div className="xocs-dashboard-sections">
-        {adminGroups.map((group) => (
+      <div className="dashboard-panels">
+        {adminNavigationGroups.map((group) => (
           <section ref={adminPanelCorner} className="xcss-content-panel" key={group.id}>
             <h2>{group.title}</h2>
             <nav aria-label={group.title}>

@@ -222,8 +222,8 @@ try {
         } catch (error) {
           try {
             const geometry = await page.evaluate(() => {
-              const field = document.querySelector('input[aria-describedby="xocs-site-author-error"]');
-              const alert = document.getElementById('xocs-site-author-error');
+              const field = document.querySelector('input[aria-describedby="site-author-error"]');
+              const alert = document.getElementById('site-author-error');
               const root = document.scrollingElement;
               const box = node => {
                 const rect = node?.getBoundingClientRect();

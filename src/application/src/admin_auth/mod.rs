@@ -1,8 +1,7 @@
 //! Framework- and database-independent administrator authentication primitives.
 //!
-//! This crate defines the current primitive policy. xcss Core, Stores and
-//! HTTP adapters own admission, persistence, cookies, expiry and security audit;
-//! products compose those capabilities without a second credential algorithm.
+//! The administrator service manages authentication and session expiry. The
+//! SQLite store persists sessions and audit records, and the HTTP adapter owns cookies.
 
 use argon2::{
     Algorithm, Argon2, Params, Version,

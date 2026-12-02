@@ -54,7 +54,7 @@ fn identity(mode: BuildMode) -> BuildIdentity<'static> {
         source_tree_sha256: Some("b".repeat(64)),
         build_mode: mode,
         schema_sha256: "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-        core_source_sha256: "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        application_source_sha256: "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
     }
 }
 

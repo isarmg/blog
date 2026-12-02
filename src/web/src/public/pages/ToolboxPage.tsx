@@ -3,7 +3,7 @@ import { isLinkPage, type Link } from "../../api/contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BrowseError, BrowsePager, useBrowseFocus } from "../BrowsePager";
-import { PublicChrome, useSiteInfo } from "../PublicChrome";
+import { PublicPageLayout, useSiteInfo } from "../PublicPageLayout";
 import { languageHref } from "../../shared/language";
 import {
   useBrowseData,
@@ -55,7 +55,7 @@ export function ToolboxPage() {
   const background = mediaBackground(site?.media.toolbox_background);
   const video = safeMediaUrl(site?.media.toolbox_video);
   return (
-    <PublicChrome site={site} plainHeader title={t("百宝箱", "Toolbox")}>
+    <PublicPageLayout site={site} plainHeader title={t("百宝箱", "Toolbox")}>
       <div className="favorite-page">
         <section className="favorite-banner" ref={publicCorner.card} data-public-cover={background ? "" : undefined} style={background}>
           {video && (
@@ -103,7 +103,7 @@ export function ToolboxPage() {
                 <div>
                   <p>
                     <b>{t("网站名称", "Site name")}</b>
-                    <span>{site?.web_name || "xocs"}</span>
+                    <span>{site?.web_name || "blog"}</span>
                   </p>
                   <p>
                     <b>{t("网址", "URL")}</b>
@@ -172,7 +172,7 @@ export function ToolboxPage() {
           </BrowsePager>
         </section>
       </div>
-    </PublicChrome>
+    </PublicPageLayout>
   );
 }
 

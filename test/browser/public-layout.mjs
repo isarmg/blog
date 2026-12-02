@@ -282,7 +282,7 @@ try {
         });
         await expect(page.locator('.public-header')).toBeVisible();
         await page.getByRole('button', { name: 'Switch to dark mode', exact: true }).click();
-        await expect(page.locator('.original-public')).toHaveClass(/theme-dark/);
+        await expect(page.locator('.public-page')).toHaveClass(/theme-dark/);
         await page.keyboard.press('Escape');
         await widthCheck(page, '.love-content');
         if (width === 1920) {

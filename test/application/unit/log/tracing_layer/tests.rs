@@ -5,7 +5,7 @@ use tracing_subscriber::prelude::*;
 #[test]
 #[ignore = "manual HTTP completion log throughput measurement"]
 fn measure_http_completion_log() {
-    let layer = BlogStructuredLayer::new("blog")
+    let layer = StructuredLogLayer::new("blog")
         .unwrap()
         .with_writer(std::io::sink());
     let subscriber = tracing_subscriber::registry().with(layer.clone());
@@ -43,7 +43,7 @@ impl std::io::Write for Output {
 #[test]
 fn tracing_events_inherit_scope_and_safe_fields_without_legacy_error_messages() {
     let output = Output(Arc::default());
-    let layer = BlogStructuredLayer::new("example")
+    let layer = StructuredLogLayer::new("example")
         .unwrap()
         .with_writer(output.clone());
     let subscriber = tracing_subscriber::registry().with(layer.clone());
@@ -88,7 +88,7 @@ fn tracing_events_inherit_scope_and_safe_fields_without_legacy_error_messages() 
 #[test]
 fn common_events_keep_registered_templates_and_reject_unknown_names() {
     let output = Output(Arc::default());
-    let layer = BlogStructuredLayer::new("example")
+    let layer = StructuredLogLayer::new("example")
         .unwrap()
         .with_writer(output.clone());
     let subscriber = tracing_subscriber::registry().with(layer.clone());
@@ -116,7 +116,7 @@ fn common_events_keep_registered_templates_and_reject_unknown_names() {
 #[test]
 fn malformed_structured_fields_are_rejected_instead_of_becoming_missing_defaults() {
     let output = Output(Arc::default());
-    let layer = BlogStructuredLayer::new("example")
+    let layer = StructuredLogLayer::new("example")
         .unwrap()
         .with_writer(output.clone());
     let subscriber = tracing_subscriber::registry().with(layer.clone());
@@ -138,7 +138,7 @@ fn malformed_structured_fields_are_rejected_instead_of_becoming_missing_defaults
 fn installed_layer_keeps_the_held_log_directory_after_renaming() {
     use std::{fs, os::unix::fs::PermissionsExt};
     let output = Output(Arc::default());
-    let layer = BlogStructuredLayer::new("example")
+    let layer = StructuredLogLayer::new("example")
         .unwrap()
         .with_writer(output.clone());
     let subscriber = tracing_subscriber::registry().with(layer.clone());

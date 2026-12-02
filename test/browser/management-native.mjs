@@ -393,7 +393,7 @@ for (const engine of [chromium, firefox].filter(engine=>requestedEngines.include
     await publicPage.goto(`${base}/article/${own.article.id}?lang=en`);
     await expect(publicPage.getByRole('heading', { name: renamedArticle, exact: true })).toBeVisible();
     await expect(publicPage.getByText(own.news.content, { exact: true })).toBeVisible();
-    await expect(publicPage.locator('.article-news')).toContainText('2026-10-13 01:02:03 UTC');
+    await expect(publicPage.locator('.article-updates')).toContainText('2026-10-13 01:02:03 UTC');
 
     phase = 'Own article password hint editor';
     await page.getByRole('checkbox', { name: /^Public access/ }).uncheck();

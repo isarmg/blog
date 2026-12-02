@@ -48,7 +48,8 @@ pub const SHUTDOWN_DRAIN_TIMEOUT: Duration = Duration::from_secs(30);
 pub struct ProductDescriptor {
     pub id: String,
     pub version: String,
-    pub core_source_sha256: String,
+    #[serde(rename = "core_source_sha256")]
+    pub application_source_sha256: String,
     pub profile: String,
     pub capabilities: Vec<String>,
 }
@@ -71,7 +72,7 @@ impl ProductDescriptor {
                 return Err(Error::InvalidDescriptor(label));
             }
         }
-        if !crate::is_sha256_hex(&self.core_source_sha256) {
+        if !crate::is_sha256_hex(&self.application_source_sha256) {
             return Err(Error::InvalidDescriptor("core_source_sha256"));
         }
         Ok(())
@@ -438,7 +439,7 @@ struct PlatformState {
     handle: RuntimeHandle,
 }
 
-/// Compose the xcss-owned auth, health and readiness routes.
+/// Compose the administrator authentication, liveness and readiness routes.
 /// Request IDs are installed once by `serve`, outside product URI validation.
 /// No administrator diagnostics endpoint is provided. Product routes must be merged separately.
 /// # Errors

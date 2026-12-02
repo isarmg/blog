@@ -108,7 +108,7 @@ export function ArticleListPage({ initialPage, onEdit }: {
           <tbody>
             {data.items.map((item) => (
               <tr key={item.id}>
-                <td className="xcss-title-cell">
+                <td className="admin-wrapping-cell">
                   <strong>{item.article_title}</strong>
                   <small className="muted">#{item.id}</small>
                 </td>

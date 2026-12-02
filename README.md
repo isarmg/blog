@@ -7,7 +7,7 @@
 从 [GitHub Releases](https://github.com/isarmg/blog/releases) 下载 Linux AMD64 安装包及 `SHA256SUMS`，核对后按[部署说明](deploy/linux-x86_64/README.md)安装。初始化和离线检查使用安装包中的 `blog-setup`，服务运行入口为 `blog --root ROOT`。
 
 - [首次运行](docs/getting-started.md)
-- [发布内容与管理账号](docs/usage.md)
+- [发布内容与管理账号](docs/content-management.md)
 - [配置参考](docs/configuration.md)
 - [运行与排障](docs/operations.md)
 
@@ -34,4 +34,4 @@ Cargo 从 `vendor/` 离线读取 Cargo.lock 锁定的 crates.io 源码。SQLite 
 
 修改代码遵循根目录的 [Rust 编码规范](AGENTS.md)。
 
-项目使用 [MIT 许可证](LICENSE)。第三方依赖的许可证与来源见[第三方源码](docs/THIRD_PARTY_RUST_SOURCES.md)。
+项目使用 [MIT 许可证](LICENSE)。第三方依赖的许可证与来源见[第三方源码](docs/rust-dependency-sources.md)。

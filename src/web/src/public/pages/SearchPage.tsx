@@ -4,7 +4,7 @@ import { t } from "@xcss/web/admin-ui/i18n";
 import { ArticleListCard } from "../ArticleCard";
 import { BrowseError, BrowsePager, useBrowseFocus } from "../BrowsePager";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
-import { PublicChrome } from "../PublicChrome";
+import { PublicPageLayout } from "../PublicPageLayout";
 import { publicCorner } from "../public-corners";
 import { languageHref } from "../../shared/language";
 import {
@@ -90,7 +90,7 @@ export function SearchPage() {
     navigate({ q: next || null, page: null });
   }
   return (
-    <PublicChrome
+    <PublicPageLayout
       title={t("搜索文章", "Search articles")}
       subtitle={t(
         "在文字里寻找熟悉的故事。",
@@ -175,6 +175,6 @@ export function SearchPage() {
           onPageChange={setPage}
         />
       </section>
-    </PublicChrome>
+    </PublicPageLayout>
   );
 }

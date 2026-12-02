@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ImageLightbox, type ImagePreview } from "../../shared/MediaPreview";
 import { BrowseError, BrowsePager, useBrowseFocus } from "../BrowsePager";
 import { NoteCard } from "../NoteCard";
-import { PublicChrome } from "../PublicChrome";
+import { PublicPageLayout } from "../PublicPageLayout";
 import { useBrowseParams, useBrowseData, useCorrectedPage } from "../browse";
 import { publicCorner } from "../public-corners";
 
@@ -21,7 +21,7 @@ export function JournalPage() {
   const { resultsRef, pagerRef, retryProps } = useBrowseFocus(data);
   useCorrectedPage(result, page, navigate);
   return (
-    <PublicChrome title="blog">
+    <PublicPageLayout title="blog">
       <div className="wall-layout wall-reading-layout">
         <section
           ref={resultsRef}
@@ -62,6 +62,6 @@ export function JournalPage() {
         </section>
       </div>
       <ImageLightbox src={lightbox?.src ?? null} onClose={() => setLightbox(null)} />
-    </PublicChrome>
+    </PublicPageLayout>
   );
 }

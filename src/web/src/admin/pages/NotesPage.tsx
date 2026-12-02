@@ -295,7 +295,7 @@ export function NotesPage() {
         event.preventDefault();
         void save();
       }}>
-        <fieldset className="xocs-fieldset" disabled={saving}>
+        <fieldset className="admin-form-fieldset" disabled={saving}>
           <h2>
             {editing ? t("编辑随笔", "Edit note") : t("新增随笔", "Add note")}
           </h2>
@@ -305,7 +305,7 @@ export function NotesPage() {
               className="xcss-input"
               aria-label={t("随笔正文", "Note content")}
               aria-invalid={invalidDraft || undefined}
-              aria-describedby={invalidDraft ? "xocs-note-content-error" : undefined}
+              aria-describedby={invalidDraft ? "note-content-error" : undefined}
               maxLength={2048}
               required
               value={draft}
@@ -317,7 +317,7 @@ export function NotesPage() {
             />
           </FormField>
           {invalidDraft && (
-            <p id="xocs-note-content-error" className="xcss-error" role="alert">
+            <p id="note-content-error" className="xcss-error" role="alert">
               {t("随笔正文须为 1–1024 个字符", "Note content must contain 1–1024 characters")}
             </p>
           )}
@@ -402,7 +402,7 @@ export function NotesPage() {
             {data.items.map((item) => (
               <tr key={item.id}>
                 <td>
-                  <span className="xocs-note-author">
+                  <span className="note-author">
                     {item.username || t("站长", "Site owner")}
                   </span>
                 </td>

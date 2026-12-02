@@ -1,4 +1,4 @@
-.public-site.original-public {
+.public-site.public-page {
   --public-soft: #e8f1f5;
   --public-surface: #f8fbfc;
   --public-ink: #263942;
@@ -27,7 +27,7 @@
     var(--public-soft);
 }
 
-.public-site.original-public.theme-dark {
+.public-site.public-page.theme-dark {
   --public-soft: #182630;
   --public-surface: #263742;
   --public-ink: #edf4f4;
@@ -46,15 +46,15 @@
   --haze-shadow: 0 10px 28px rgb(0 0 0 / 26%);
 }
 
-.public-site.original-public .public-main {
+.public-site.public-page .public-main {
   background: transparent;
 }
 
-.public-site.original-public.page-favorite .public-main {
+.public-site.public-page.page-favorite .public-main {
   padding-top: calc(var(--public-header-height) + 2 * var(--haze-header-offset));
 }
 
-.public-site.original-public .public-header {
+.public-site.public-page .public-header {
   inset: var(--haze-header-offset) var(--public-gutter) auto;
   width: auto;
   padding-inline: clamp(10px, 1.4vw, 22px);
@@ -63,7 +63,7 @@
 }
 
 /* Paint the bar separately so the menu can open outside its contour. */
-.public-site.original-public .public-header-surface {
+.public-site.public-page .public-header-surface {
   position: absolute;
   z-index: -1;
   inset: 0;
@@ -75,49 +75,49 @@
   backdrop-filter: blur(18px);
 }
 
-.public-site.original-public .public-header.header-hidden:not(:has(:focus-visible)) {
+.public-site.public-page .public-header.header-hidden:not(:has(:focus-visible)) {
   transform: translateY(calc(-100% - var(--haze-header-offset)));
   pointer-events: none;
 }
 
-.public-site.original-public .public-header.header-hidden:has(:focus-visible) {
+.public-site.public-page .public-header.header-hidden:has(:focus-visible) {
   transition: none;
 }
 
-.public-site.original-public .public-header-controls button,
-.public-site.original-public .public-menu-toggle {
+.public-site.public-page .public-header-controls button,
+.public-site.public-page .public-menu-toggle {
   color: var(--haze-nav-ink);
 }
 
-.public-site.original-public .public-header :is(a, button):focus-visible {
+.public-site.public-page .public-header :is(a, button):focus-visible {
   outline-color: var(--public-accent);
 }
 
-.public-site.original-public .public-menu-toggle {
+.public-site.public-page .public-menu-toggle {
   border-color: var(--haze-edge);
   background: var(--haze-panel);
 }
 
-.public-site.original-public .public-header :where(nav a, .public-header-controls button) {
+.public-site.public-page .public-header :where(nav a, .public-header-controls button) {
   border-radius: var(--public-radius-control);
 }
 
-.public-site.original-public .public-header :is(nav a, .public-header-controls button):is(:hover, [aria-current="page"]) {
+.public-site.public-page .public-header :is(nav a, .public-header-controls button):is(:hover, [aria-current="page"]) {
   background: var(--haze-selected);
   color: var(--haze-nav-ink);
 }
 
 @media (width > 73.75em) {
-  .public-site.original-public .public-header nav > a {
+  .public-site.public-page .public-header nav > a {
     height: calc(var(--public-header-height) - 4px);
     padding-inline: clamp(6px, 3vw - 29px, 12px);
   }
 }
 
 @media (max-width: 73.75em) {
-  .public-site.original-public .public-nav-frame { border-radius: 14px; }
+  .public-site.public-page .public-nav-frame { border-radius: 14px; }
 
-  .public-site.original-public .public-nav-frame:is(.open, :focus-within) {
+  .public-site.public-page .public-nav-frame:is(.open, :focus-within) {
     --haze-menu-gap: 8px;
     display: grid;
     grid-template-rows: minmax(0, 1fr);
@@ -138,18 +138,18 @@
 }
 
 /* A banner with configured media keeps its cover and the text treatment for photos. */
-.public-site.original-public :is(.message-hero, .love-hero, .love-letter, .favorite-banner):not([data-public-cover]):not(:has(> video)) {
+.public-site.public-page :is(.message-hero, .love-hero, .love-letter, .favorite-banner):not([data-public-cover]):not(:has(> video)) {
   background: var(--haze-banner);
   color: var(--public-ink);
 }
 
-.public-site.original-public .hero:not([data-public-cover]) {
+.public-site.public-page .hero:not([data-public-cover]) {
   isolation: isolate;
   background: transparent;
   color: var(--public-ink);
 }
 
-.public-site.original-public .hero:not([data-public-cover])::before {
+.public-site.public-page .hero:not([data-public-cover])::before {
   content: "";
   position: absolute;
   z-index: -1;
@@ -159,34 +159,34 @@
   pointer-events: none;
 }
 
-.public-site.original-public .hero:not([data-public-cover]) :is(.hero-center, .hero-article-info, .hero-down) {
+.public-site.public-page .hero:not([data-public-cover]) :is(.hero-center, .hero-article-info, .hero-down) {
   text-shadow: none;
 }
 
-.public-site.original-public .hero:not([data-public-cover]) .hero-poem {
+.public-site.public-page .hero:not([data-public-cover]) .hero-poem {
   background: none;
 }
 
-.public-site.original-public .favorite-banner:not([data-public-cover]):not(:has(> video))::after,
-.public-site.original-public .love-hero:not([data-public-cover])::before {
+.public-site.public-page .favorite-banner:not([data-public-cover]):not(:has(> video))::after,
+.public-site.public-page .love-hero:not([data-public-cover])::before {
   background: transparent;
 }
 
-.public-site.original-public .love-page {
+.public-site.public-page .love-page {
   --love-surface: var(--public-soft);
   background: transparent;
 }
 
-.public-site.original-public .love-hero:not([data-public-cover]) .love-pair-card {
+.public-site.public-page .love-hero:not([data-public-cover]) .love-pair-card {
   background: var(--haze-panel);
 }
 
-.public-site.original-public .love-hero:not([data-public-cover]) .love-pair-card :is(strong, p) {
+.public-site.public-page .love-hero:not([data-public-cover]) .love-pair-card :is(strong, p) {
   color: var(--public-ink);
 }
 
 /* The page gradient already provides a soft backdrop for scrolling panels. */
-.public-site.original-public :is(
+.public-site.public-page :is(
   .announcement,
   .aside-search,
   .aside-featured,
@@ -210,10 +210,10 @@
   box-shadow: var(--haze-shadow);
 }
 
-.public-site.original-public :is(
+.public-site.public-page :is(
   .original-list-card,
   .article-copyright-dialog,
-  .push-dialog,
+  .recommendation-dialog,
   .public-empty-state,
   .public-feedback,
   .favorite-group-empty,
@@ -223,12 +223,12 @@
   background: var(--haze-panel);
 }
 
-.public-site.original-public :is(.article-copyright-dialog, .push-dialog, .letter-paper) {
+.public-site.public-page :is(.article-copyright-dialog, .recommendation-dialog, .letter-paper) {
   -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
 }
 
-.public-site.original-public :is(.article-card, .original-list-card) {
+.public-site.public-page :is(.article-card, .original-list-card) {
   position: relative;
   background: var(--haze-panel);
   border: 2px solid var(--haze-edge);
@@ -236,19 +236,19 @@
   box-shadow: none;
 }
 
-.public-site.original-public .article-card-outline {
+.public-site.public-page .article-card-outline {
   display: none;
 }
 
 @media not all and (forced-colors: active) {
-  .public-site.original-public [data-article-card-contour] {
+  .public-site.public-page [data-article-card-contour] {
     border-color: transparent;
     border-radius: 0;
     overflow: visible;
     clip-path: var(--article-card-clip);
   }
 
-  .public-site.original-public [data-article-card-contour] > .article-card-outline {
+  .public-site.public-page [data-article-card-contour] > .article-card-outline {
     display: block;
     position: absolute;
     inset: var(--article-card-frame-inset);
@@ -260,68 +260,68 @@
     fill: var(--haze-edge);
   }
 
-  .public-site.original-public [data-article-card-contour]:focus-visible > .article-card-outline {
+  .public-site.public-page [data-article-card-contour]:focus-visible > .article-card-outline {
     fill: var(--public-accent);
   }
 
   /* The cover starts at the inside edge of the border box. */
-  .public-site.original-public [data-article-card-contour] > :is(.article-card-cover, .original-list-cover) {
+  .public-site.public-page [data-article-card-contour] > :is(.article-card-cover, .original-list-cover) {
     clip-path: var(--article-card-cover-clip);
   }
 }
 
-.public-site.original-public :is(.article-card-cover, .original-list-cover):has(img) {
+.public-site.public-page :is(.article-card-cover, .original-list-cover):has(img) {
   background: transparent;
 }
 
-.public-site.original-public :is(.article-card-cover, .original-list-cover):not(:has(img)) {
+.public-site.public-page :is(.article-card-cover, .original-list-cover):not(:has(img)) {
   background: var(--haze-banner);
   color: var(--public-muted);
 }
 
-.public-site.original-public .home-aside > section.aside-profile {
+.public-site.public-page .home-aside > section.aside-profile {
   background: var(--haze-banner);
   box-shadow: var(--haze-shadow);
 }
 
-.public-site.original-public .home-aside :is(.aside-profile h2, .aside-stats, .aside-search label, .aside-recommended h2) {
+.public-site.public-page .home-aside :is(.aside-profile h2, .aside-stats, .aside-search label, .aside-recommended h2) {
   color: var(--public-ink);
 }
 
-.public-site.original-public .aside-avatar,
-.public-site.original-public .aside-search :is(input, button) {
+.public-site.public-page .aside-avatar,
+.public-site.public-page .aside-search :is(input, button) {
   background: var(--haze-panel);
   border-color: var(--public-border);
   color: var(--public-ink);
 }
 
-.public-site.original-public .aside-avatar > span,
-.public-site.original-public .aside-search button {
+.public-site.public-page .aside-avatar > span,
+.public-site.public-page .aside-search button {
   color: var(--public-accent);
 }
 
-.public-site.original-public .aside-search label::before {
+.public-site.public-page .aside-search label::before {
   color: currentColor;
 }
 
-.public-site.original-public .section-heading > a {
+.public-site.public-page .section-heading > a {
   color: var(--public-muted);
 }
 
-.public-site.original-public .reading-card.reading-article {
+.public-site.public-page .reading-card.reading-article {
   background: transparent;
   box-shadow: none;
 }
 
-.public-site.original-public .reading-article .article-markdown {
+.public-site.public-page .reading-article .article-markdown {
   color: var(--public-ink);
 }
 
-.public-site.original-public .reading-article .article-markdown code:not(pre code) {
+.public-site.public-page .reading-article .article-markdown code:not(pre code) {
   background: var(--public-soft);
 }
 
-.public-site.original-public .reading-article .article-markdown blockquote {
+.public-site.public-page .reading-article .article-markdown blockquote {
   background: var(--haze-panel);
   border-color: var(--public-accent);
 }

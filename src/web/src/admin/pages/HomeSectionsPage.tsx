@@ -125,7 +125,7 @@ export function HomeSectionsPage() {
     }
   }
   return (
-    <section className="xcss-content-stack xocs-home-sections">
+    <section className="xcss-content-stack home-sections-editor">
       <PageHeader>
         <div>
           <h1>{t("首页栏目", "Home sections")}</h1>
@@ -169,7 +169,7 @@ export function HomeSectionsPage() {
         </div>
       )}
       {rows ? (
-        <fieldset className="xocs-fieldset" disabled={saving}>
+        <fieldset className="admin-form-fieldset" disabled={saving}>
           <div className="xcss-actions">
             <Button
               disabled={rows.length >= 12}

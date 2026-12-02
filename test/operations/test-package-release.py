@@ -650,7 +650,8 @@ class PackageIntegrity(unittest.TestCase):
             for origin in ('src/application/LICENSE', 'src/tools/assets/LICENSE', 'LICENSE',
                            'deploy/linux-x86_64/config.json.example', 'deploy/linux-x86_64/README.md',
                            *(f'docs/{name}.md' for name in
-                             ('getting-started', 'configuration', 'usage', 'operations', 'contracts'))):
+                             ('getting-started', 'configuration', 'content-management', 'operations',
+                              'data-and-request-contracts'))):
                 target = source / origin
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(ROOT / origin, target)
@@ -694,7 +695,8 @@ class PackageIntegrity(unittest.TestCase):
                 self.assertEqual((archive.parent / 'SHA256SUMS').read_text(), f'{archive_digest}  {archive.name}\n')
                 with tarfile.open(archive) as packed:
                     prefix = 'blog-1.0.1-linux-x86_64/share/'
-                    for name in ('README.md', 'docs/configuration.md', 'docs/operations.md'):
+                    for name in ('README.md', 'docs/configuration.md', 'docs/operations.md',
+                                 'docs/content-management.md', 'docs/data-and-request-contracts.md'):
                         self.assertIn(prefix + name, packed.getnames())
                     with packed.extractfile(prefix + 'LICENSE') as license:
                         self.assertEqual(license.read(), original_license)

@@ -3,7 +3,7 @@ import { t } from "@xcss/web/admin-ui/i18n";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { publicErrorMessage, request } from "../../api/client";
 import { isArticle, isArticleAccess, type Article } from "../../api/contracts";
-import { PublicChrome } from "../PublicChrome";
+import { PublicPageLayout } from "../PublicPageLayout";
 import { publicCorner, useCornerRef } from "../public-corners";
 import { ReadingArticle } from "./ReadingArticle";
 
@@ -112,7 +112,7 @@ function ArticlePage({ articleId }: { articleId: string }) {
 
   const article = view.kind === "article" ? view.article : null;
   return (
-    <PublicChrome
+    <PublicPageLayout
       title={article?.article_title || t("文章", "Articles")}
       cover={article?.article_cover}
       deferFallbackCover={view.kind === "loading"}
@@ -160,6 +160,6 @@ function ArticlePage({ articleId }: { articleId: string }) {
         </form>
       )}
       {view.kind === "article" && <ReadingArticle article={view.article} focusAfterUnlock={view.focusAfterUnlock} />}
-    </PublicChrome>
+    </PublicPageLayout>
   );
 }

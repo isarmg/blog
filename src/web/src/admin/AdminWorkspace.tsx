@@ -4,7 +4,7 @@ import { HeaderActions, HeaderNavigation } from "@xcss/web/admin-shell";
 import { Button } from "@xcss/web/admin-ui";
 import { t } from "@xcss/web/admin-ui/i18n";
 
-export const adminGroups = [
+export const adminNavigationGroups = [
   { id: 'content', title: t('内容管理', 'Content management'), pages: [
     { id: 'articles', label: t('文章管理', 'Articles') },
     { id: 'categories', label: t('分类管理', 'Categories') },
@@ -29,7 +29,7 @@ export const adminGroups = [
 
 const adminPages = [
   { id: 'dashboard', label: t('总览', 'Overview') },
-  ...adminGroups.flatMap(group => group.pages),
+  ...adminNavigationGroups.flatMap(group => group.pages),
 ];
 
 export function AdminWorkspace({
@@ -87,7 +87,7 @@ export function AdminWorkspace({
     window.location.hash = id;
   };
   return (
-    <div className="xocs-admin-workspace xcss-content-stack">
+    <div className="admin-workspace xcss-content-stack">
       <HeaderNavigation label={t("后台导航", "Administration navigation")}>
         {adminPages.map((item) => (
           <Button
@@ -101,7 +101,7 @@ export function AdminWorkspace({
       </HeaderNavigation>
       <HeaderActions>
         <a
-          className="xocs-site-link"
+          className="admin-view-site-link"
           href={languageHref("/")}
           aria-label={t("返回网站", "Back to site")}
           title={t("返回网站", "Back to site")}

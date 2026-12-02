@@ -39,7 +39,8 @@ struct Identity {
     source_tree_sha256: String,
     build_mode: NativeMode,
     schema_sha256: String,
-    core_source_sha256: String,
+    #[serde(rename = "core_source_sha256")]
+    application_source_sha256: String,
 }
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -151,7 +152,7 @@ fn validate_identity(identity: &Identity) -> Result<()> {
         || !sha(&identity.web_assets_sha256)
         || !sha(&identity.source_tree_sha256)
         || !sha(&identity.schema_sha256)
-        || !sha(&identity.core_source_sha256)
+        || !sha(&identity.application_source_sha256)
     {
         return Err(NativeBuildError::InvalidIdentity);
     }

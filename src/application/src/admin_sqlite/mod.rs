@@ -1,4 +1,4 @@
-//! Transactional persistent implementation of the xcss administrator store.
+//! SQLite storage for administrator accounts, sessions and audit events.
 
 mod installation_contract;
 mod login_attempts;
@@ -168,9 +168,7 @@ impl SqliteAdministratorStore {
         Ok(deleted.rows_affected())
     }
 
-    /// Validates every stored administrator against the current xcss
-    /// identity and password-hash contract before a server starts accepting
-    /// requests.
+    /// Validates stored administrator identities and password hashes before the server accepts requests.
     /// # Errors
     /// The database cannot be read or does not contain the required valid administrator.
     pub async fn validate_all_administrators(&self) -> Result<(), Error> {

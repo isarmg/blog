@@ -1125,8 +1125,8 @@ mod media_names;
 #[path = "tests/family.rs"]
 mod family;
 
-#[path = "tests/schema_v3.rs"]
-mod schema_v3;
+#[path = "tests/schema_version_rejection.rs"]
+mod schema_version_rejection;
 
 #[path = "tests/public_browse.rs"]
 mod public_browse;
@@ -1134,8 +1134,8 @@ mod public_browse;
 #[path = "tests/management.rs"]
 mod management;
 
-#[path = "tests/news_timestamps.rs"]
-mod news_timestamps;
+#[path = "tests/article_update_timestamps.rs"]
+mod article_update_timestamps;
 
 #[path = "tests/media_management.rs"]
 mod media_management;

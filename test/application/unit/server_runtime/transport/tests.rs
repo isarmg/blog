@@ -8,8 +8,8 @@ fn runtime_builder() -> ServerRuntimeBuilder {
     ServerRuntime::builder(ProductDescriptor {
         id: "fixture".into(),
         version: "1.0.0".into(),
-        core_source_sha256: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-            .into(),
+        application_source_sha256:
+            "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef".into(),
         profile: "server-filesystem".into(),
         capabilities: vec![],
     })

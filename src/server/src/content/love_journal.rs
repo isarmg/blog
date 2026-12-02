@@ -6,7 +6,7 @@ use blog_application::server_cli::ContractPath as Path;
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, sqlx::FromRow)]
-pub(super) struct PublicFamily {
+pub(super) struct PublicLoveJournalEntry {
     id: i64,
     bg_cover: Option<String>,
     man_cover: Option<String>,
@@ -18,17 +18,19 @@ pub(super) struct PublicFamily {
     countdown_time: Option<String>,
     family_info: Option<String>,
 }
-macro_rules! family_columns {
+macro_rules! love_journal_columns {
     () => {
         "id,bg_cover,man_cover,woman_cover,man_name,woman_name,timing,countdown_title,countdown_time,family_info"
     };
 }
-pub(super) async fn family(State(state): State<AppState>) -> ApiResult<Vec<PublicFamily>> {
+pub(super) async fn list_public(
+    State(state): State<AppState>,
+) -> ApiResult<Vec<PublicLoveJournalEntry>> {
     let author = crate::site_author_id(&state.pool).await?;
     Ok(Json(
         sqlx::query_as(concat!(
             "SELECT ",
-            family_columns!(),
+            love_journal_columns!(),
             " FROM family WHERE user_id=? AND status=1"
         ))
         .bind(author)
@@ -38,18 +40,20 @@ pub(super) async fn family(State(state): State<AppState>) -> ApiResult<Vec<Publi
 }
 
 #[derive(Serialize, sqlx::FromRow)]
-pub(super) struct AdminFamily {
+pub(super) struct AdminLoveJournalEntry {
     #[sqlx(flatten)]
     #[serde(flatten)]
-    profile: PublicFamily,
+    profile: PublicLoveJournalEntry,
     status: Option<i64>,
 }
-pub(super) async fn content_family(State(state): State<AppState>) -> ApiResult<Vec<AdminFamily>> {
+pub(super) async fn list_admin(
+    State(state): State<AppState>,
+) -> ApiResult<Vec<AdminLoveJournalEntry>> {
     let author = crate::site_author_id(&state.pool).await?;
     Ok(Json(
         sqlx::query_as(concat!(
             "SELECT ",
-            family_columns!(),
+            love_journal_columns!(),
             ",status FROM family WHERE user_id=?"
         ))
         .bind(author)
@@ -59,7 +63,7 @@ pub(super) async fn content_family(State(state): State<AppState>) -> ApiResult<V
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct FamilyInput {
+pub(super) struct LoveJournalInput {
     bg_cover: Option<String>,
     man_cover: Option<String>,
     woman_cover: Option<String>,
@@ -71,11 +75,15 @@ pub(super) struct FamilyInput {
     family_info: Option<String>,
     status: bool,
 }
-type FamilyWrite =
-    sqlx::query::QueryAs<'static, sqlx::Sqlite, AdminFamily, sqlx::sqlite::SqliteArguments>;
+type LoveJournalWrite = sqlx::query::QueryAs<
+    'static,
+    sqlx::Sqlite,
+    AdminLoveJournalEntry,
+    sqlx::sqlite::SqliteArguments,
+>;
 
-impl FamilyInput {
-    fn write_query(self, sql: &'static str, author: i64) -> FamilyWrite {
+impl LoveJournalInput {
+    fn write_query(self, sql: &'static str, author: i64) -> LoveJournalWrite {
         sqlx::query_as(sql)
             .bind(author)
             .bind(self.bg_cover)
@@ -97,7 +105,7 @@ fn valid_image(value: Option<&str>) -> bool {
             && (v.starts_with("https://") || v.starts_with("http://") || v.starts_with("/media/"))
     })
 }
-fn validate_family(input: &FamilyInput) -> Result<(), AppError> {
+fn validate_love_journal(input: &LoveJournalInput) -> Result<(), AppError> {
     let invalid_name = |name: &str| name.trim().is_empty() || name.chars().count() > 32;
     if invalid_name(&input.man_name)
         || invalid_name(&input.woman_name)
@@ -118,20 +126,20 @@ fn validate_family(input: &FamilyInput) -> Result<(), AppError> {
     }
     Ok(())
 }
-pub(super) async fn create_family(
+pub(super) async fn create(
     State(state): State<AppState>,
     axum::Extension(identity): axum::Extension<AuthenticatedIdentity>,
-    crate::ContractJson(input): crate::ContractJson<FamilyInput>,
-) -> ApiResult<AdminFamily> {
-    validate_family(&input)?;
+    crate::ContractJson(input): crate::ContractJson<LoveJournalInput>,
+) -> ApiResult<AdminLoveJournalEntry> {
+    validate_love_journal(&input)?;
     let mut transaction = crate::content::begin_mutation(&state.pool, &identity).await?;
     let author = crate::site_author_id(&mut *transaction).await?;
-    let family = input.write_query(
+    let entry = input.write_query(
         concat!(
             "INSERT INTO family(user_id,bg_cover,man_cover,woman_cover,man_name,woman_name,timing,countdown_title,countdown_time,family_info,status)
          SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11 WHERE NOT EXISTS (SELECT 1 FROM family WHERE user_id=?1)
          RETURNING ",
-            family_columns!(),
+            love_journal_columns!(),
             ",status"
         ),
         author,
@@ -140,23 +148,23 @@ pub(super) async fn create_family(
     .await?
     .ok_or(AppError::Public(HttpStatus::Conflict, "家已创建，请编辑现有资料"))?;
     transaction.commit().await?;
-    Ok(Json(family))
+    Ok(Json(entry))
 }
-pub(super) async fn update_family(
+pub(super) async fn edit(
     State(state): State<AppState>,
     axum::Extension(identity): axum::Extension<AuthenticatedIdentity>,
     Path(id): Path<i64>,
-    crate::ContractJson(input): crate::ContractJson<FamilyInput>,
-) -> ApiResult<AdminFamily> {
-    validate_family(&input)?;
+    crate::ContractJson(input): crate::ContractJson<LoveJournalInput>,
+) -> ApiResult<AdminLoveJournalEntry> {
+    validate_love_journal(&input)?;
     let mut transaction = crate::content::begin_mutation(&state.pool, &identity).await?;
     let author = crate::site_author_id(&mut *transaction).await?;
-    let family = input.write_query(
+    let entry = input.write_query(
         concat!(
             "UPDATE family SET bg_cover=?2,man_cover=?3,woman_cover=?4,man_name=?5,woman_name=?6,timing=?7,
          countdown_title=?8,countdown_time=?9,family_info=?10,status=?11,update_time=CURRENT_TIMESTAMP
          WHERE id=?12 AND user_id=?1 RETURNING ",
-            family_columns!(),
+            love_journal_columns!(),
             ",status"
         ),
         author,
@@ -166,9 +174,9 @@ pub(super) async fn update_family(
     .await?
     .ok_or_else(absent)?;
     transaction.commit().await?;
-    Ok(Json(family))
+    Ok(Json(entry))
 }
-pub(super) async fn delete_family(
+pub(super) async fn delete(
     State(state): State<AppState>,
     axum::Extension(identity): axum::Extension<AuthenticatedIdentity>,
     Path(id): Path<i64>,

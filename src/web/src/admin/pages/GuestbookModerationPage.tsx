@@ -18,7 +18,7 @@ import { useRowMutation } from "../row-mutation";
 
 const MessageThumbnail = memo(ModerationPhoto);
 
-export function TreeHolePage() {
+export function GuestbookModerationPage() {
   const { client, notify } = useAdminApplication();
   const mutate = useRowMutation(client);
   const [failure, setFailure] = useState("");
@@ -75,7 +75,7 @@ export function TreeHolePage() {
               <tr key={item.id}>
                 <td>{item.id}</td>
                 <td>
-                  <span className="xocs-message-author">
+                  <span className="guestbook-author">
                     {item.username ||
                       (item.user_id
                         ? t("用户 {0}", "User {0}", [item.user_id])

@@ -1,14 +1,14 @@
 @media not all and (forced-colors: active) {
-  .public-site.original-public [data-public-corner] {
+  .public-site.public-page [data-public-corner] {
     clip-path: var(--public-corner-clip);
     border-radius: var(--public-corner-radius);
   }
 
-  .public-site.original-public [data-public-corner="photo"] {
+  .public-site.public-page [data-public-corner="photo"] {
     border-radius: 0;
   }
 
-  .public-site.original-public [data-public-corner="photo"]:focus-visible {
+  .public-site.public-page [data-public-corner="photo"]:focus-visible {
     outline-offset: -4px;
   }
 }

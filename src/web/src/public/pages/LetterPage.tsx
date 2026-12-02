@@ -1,7 +1,7 @@
 import { isPublicLetter } from "../../api/contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { PublicChrome } from "../PublicChrome";
+import { PublicPageLayout } from "../PublicPageLayout";
 import { useBrowseData } from "../browse";
 import { publicCorner } from "../public-corners";
 
@@ -36,7 +36,7 @@ export function LetterPage() {
   );
   const letter = data.value;
   return (
-    <PublicChrome plainHeader title={t("信笺", "Letter")}>
+    <PublicPageLayout plainHeader title={t("信笺", "Letter")}>
       <div className="letter-page">
         <h1>{t("信笺", "Letter")}</h1>
         <div className="letter-sakura" aria-hidden="true">
@@ -91,6 +91,6 @@ export function LetterPage() {
           </div>
         )}
       </div>
-    </PublicChrome>
+    </PublicPageLayout>
   );
 }

@@ -205,17 +205,17 @@ export const isPublicComment = (value: unknown): value is PublicComment =>
   isString(value.comment_content) &&
   isCount(value.reply_count);
 export const isPublicCommentPage = pageOf(isPublicComment, 50);
-export type NewsEntry = {
+export type ArticleUpdate = {
   id: number;
   content: string;
   create_time: string | null;
 };
-export const isNewsEntry = (value: unknown): value is NewsEntry =>
+export const isArticleUpdate = (value: unknown): value is ArticleUpdate =>
   isRecord(value) &&
   isId(value.id) &&
   isString(value.content) &&
   isNullableString(value.create_time);
-export const isNews = arrayOf(isNewsEntry);
+export const isArticleUpdates = arrayOf(isArticleUpdate);
 export type PublicLetter = {
   recipient: string;
   sender: string;
@@ -292,7 +292,7 @@ export const isLinkClasses = arrayOf(
   (value: unknown): value is LinkClass =>
     isRecord(value) && isString(value.classify) && isCount(value.count),
 );
-export type Family = {
+export type LoveJournalEntry = {
   id: number;
   bg_cover: string | null;
   man_cover: string | null;
@@ -304,7 +304,7 @@ export type Family = {
   countdown_time: string | null;
   family_info: string | null;
 };
-export const isFamily = (value: unknown): value is Family =>
+export const isLoveJournalEntry = (value: unknown): value is LoveJournalEntry =>
   isRecord(value) &&
   isId(value.id) &&
   hasNullableStrings(value, [
@@ -318,4 +318,4 @@ export const isFamily = (value: unknown): value is Family =>
     "countdown_time",
     "family_info",
   ]);
-export const isFamilies = arrayOf(isFamily);
+export const isLoveJournalEntries = arrayOf(isLoveJournalEntry);

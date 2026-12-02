@@ -4,7 +4,7 @@ const pages = new Map<string, () => Promise<ComponentType>>([
   ["/", () => import("./pages/HomePage").then(module => module.HomePage)],
   ["/jotting", () => import("./pages/JournalPage").then(module => module.JournalPage)],
   ["/menory", () => import("./pages/JourneyPage").then(module => module.JourneyPage)],
-  ["/message", () => import("./pages/MessagePage").then(module => module.MessagePage)],
+  ["/message", () => import("./pages/GuestbookPage").then(module => module.GuestbookPage)],
   ["/favorite", () => import("./pages/ToolboxPage").then(module => module.ToolboxPage)],
   ["/travel", () => import("./pages/PhotosPage").then(module => module.PhotosPage)],
   ["/love", () => import("./pages/LovePage").then(module => module.LovePage)],

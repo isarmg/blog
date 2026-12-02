@@ -3,7 +3,7 @@ import { expect } from './dependencies.mjs';
 
 const applicationModule = /\/assets\/main-[^/]+\.js(?:\?|$)/u;
 const routeModule = /\/assets\/(?:[A-Z][^/]+Page|AdminApp)-[^/]+\.js(?:\?|$)/u;
-const routeStylesheet = /\/assets\/(?:PublicChrome|AdminApp)-[^/]+\.css(?:\?|$)/u;
+const routeStylesheet = /\/assets\/(?:PublicPageLayout|AdminApp)-[^/]+\.css(?:\?|$)/u;
 
 // Exercise the application module loader, including recovery by a user action.
 // Consumers supply their real built page and any API fixtures it needs.

@@ -47,7 +47,8 @@ def stage_verified_server(binary, receipt_bytes, stage):
 def stage_documentation(destination, revision, *, source):
     manuals = {'deploy/linux-x86_64/README.md': 'README.md',
                **{f'docs/{name}.md': f'docs/{name}.md' for name in
-                  ('getting-started', 'configuration', 'usage', 'operations', 'contracts')}}
+                  ('getting-started', 'configuration', 'content-management', 'operations',
+                   'data-and-request-contracts')}}
     for origin, relative in manuals.items():
         value = package.read_regular(source / origin).decode('utf-8')
         if relative == 'README.md':

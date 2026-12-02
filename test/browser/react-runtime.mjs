@@ -644,7 +644,7 @@ try {
       await mockApi(page, { authenticated: true });
 
       await verifyHomeSections(page);
-      await verifyStyleScope(page, 'PublicChrome', 'AdminApp');
+      await verifyStyleScope(page, 'PublicPageLayout', 'AdminApp');
       assert.ok(loadedModule('HomePage'));
       assert.ok(!['ArticlePage', 'SearchPage', 'AdminApp', 'markdown'].some(loadedModule),
         'The homepage loads only the code for its own route');
@@ -693,7 +693,7 @@ try {
       const region = page.getByRole('region', { name: 'Articles', exact: true });
       await expect(region).toBeVisible();
       await expect(region.getByText(summary.article_title, { exact: true })).toBeVisible();
-      await verifyStyleScope(page, 'AdminApp', 'PublicChrome');
+      await verifyStyleScope(page, 'AdminApp', 'PublicPageLayout');
       assert.ok(!['ArticleEditor', 'markdown'].some(loadedModule));
       await page.getByRole('button', { name: 'Add article', exact: true }).click();
       await expect(page).toHaveTitle('Add article · blog');

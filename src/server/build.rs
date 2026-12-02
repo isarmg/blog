@@ -22,8 +22,8 @@ fn main() -> Result<()> {
         .and_then(|path| path.parent())
         .expect("repository root")
         .to_path_buf();
-    let source_digest = core_source_sha256(&root.join("src/application"))?;
-    println!("cargo:rustc-env=BLOG_CORE_SOURCE_SHA256={source_digest}");
+    let application_source_digest = application_source_sha256(&root.join("src/application"))?;
+    println!("cargo:rustc-env=BLOG_APPLICATION_SOURCE_SHA256={application_source_digest}");
     let web = env::var_os("BLOG_WEB_DIST").map_or_else(|| root.join("src/web/dist"), PathBuf::from);
     let target = env::var("TARGET").expect("Cargo build target");
     let revision = match env::var("BLOG_SOURCE_REVISION") {
@@ -51,7 +51,7 @@ fn main() -> Result<()> {
     // This is trusted DDL composed from owned source constants, never input.
     let fingerprint = blog_application::sqlite::fingerprint_trusted_ddl(&[&schema])?;
     println!("cargo:rustc-env=BLOG_SCHEMA_SHA256={fingerprint}");
-    blog_application::web_assets::build::generate(web, &fingerprint, &source_digest)?;
+    blog_application::web_assets::build::generate(web, &fingerprint, &application_source_digest)?;
     emit_offline_metadata(&fingerprint, &schema, revision)
 }
 
@@ -125,7 +125,7 @@ fn emit_offline_metadata(schema_hash: &str, ddl: &str, revision: String) -> Resu
     Ok(())
 }
 
-fn core_source_sha256(directory: &std::path::Path) -> Result<String> {
+fn application_source_sha256(directory: &std::path::Path) -> Result<String> {
     use sha2::{Digest, Sha256};
     fn collect(directory: &std::path::Path, files: &mut Vec<PathBuf>) -> std::io::Result<()> {
         for entry in fs::read_dir(directory)? {

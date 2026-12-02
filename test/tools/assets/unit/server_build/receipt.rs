@@ -47,7 +47,7 @@ fn self_consistent_receipt_cannot_replace_the_identity_embedded_in_binary() -> R
         source_tree_sha256: "b".repeat(64),
         build_mode: NativeMode::Candidate,
         schema_sha256: "d".repeat(64),
-        core_source_sha256: "e".repeat(64),
+        application_source_sha256: "e".repeat(64),
     };
     let identity_bytes = serde_json::to_vec(&identity)?;
     let binary_bytes = [

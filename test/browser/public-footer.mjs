@@ -20,7 +20,7 @@ try {
           for (const pathname of pages) {
             const url = new URL(pathname, base); url.searchParams.set('lang', 'en');
             await page.goto(url.href);
-            const root = page.locator('.original-public');
+            const root = page.locator('.public-page');
             await expect(root).toBeVisible();
             await expect(page.locator('.public-footer, footer')).toHaveCount(0);
             await expect(page.locator('body')).not.toContainText('Powered by blog');

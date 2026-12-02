@@ -1,22 +1,5 @@
-# Native source integration
+# 原生应用基础的源码来源
 
-`crates/blog-core` is maintained inside this repository. Its original source is
-xcss commit `d9f6f2a900d85eac0bb8c53575ccd4ca09890514`; it is not downloaded or
-linked as an external Git package. `manifest.json` records each selected original
-file, its original SHA-256, the local destination, current SHA-256, and adaptation notes.
-`modifications.patch` records the exact original-to-local changes. The
-Apache-2.0 license is retained byte for byte in `crates/blog-core/LICENSE`.
-No root NOTICE file exists in that pinned source.
+当前的 `blog-application` 位于 [src/application](../../src/application)，提供管理员认证、SQLite 校验、运行生命周期和内嵌 Web 资源支持。原生应用基础支持 AMD64 Linux GNU/glibc，原作者与 Apache-2.0 许可随[源码许可证](../../src/application/LICENSE)保留。
 
-Authentication, CSRF and origin enforcement, private-file identity checks,
-SQLite limits and snapshot validation, instance locks, bounded HTTP transport,
-shutdown draining, and embedded-resource verification remain implemented by the
-selected original modules. The local crate is Linux x86_64 GNU only. Testkit is
-compiled only for its own unit tests. Unused platform lifecycle, encrypted secret
-handling, Hyper admin adapter, operations client and Windows logging are omitted.
-
-The product uses `blog_core::` directly. Installation source descriptors reference
-local paths; Web inventories are `blog-web-assets.rs`; generated Rust refers to
-`blog_core::web_assets`. Local adaptations and additional modifications must stay
-recorded in the manifest. The original upstream author and license notices remain
-in the copied source and license.
+首次整合使用 xcss 提交 `d9f6f2a900d85eac0bb8c53575ccd4ca09890514`。[来源清单](manifest.json)记录当时选用的文件、整合前后的 SHA-256、当时的本地路径和适配说明。[差异补丁](modifications.patch)记录首次整合的改动。此后的源码演进可查阅本仓库 Git 历史。

@@ -65,7 +65,7 @@ async function checkAccessibility(page) {
 }
 
 async function checkDashboardPanel(page) {
-  const panel = page.locator('.xocs-dashboard-sections .xcss-content-panel').first();
+  const panel = page.locator('.dashboard-panels .xcss-content-panel').first();
   await expectRoundedSurface(panel);
   await expect(panel).toHaveCSS('clip-path', /^path\(/);
   const color = await panel.evaluate(node => {
@@ -131,7 +131,7 @@ try {
       await page.setViewportSize({ width: 390, height: 900 });
       await checkDashboardPanel(page);
       await checkAccessibility(page);
-      const dashboardPanel = page.locator('.xocs-dashboard-sections .xcss-content-panel').first();
+      const dashboardPanel = page.locator('.dashboard-panels .xcss-content-panel').first();
       await page.emulateMedia({ forcedColors: 'active' });
       await expect(dashboardPanel).toHaveCSS('clip-path', 'none');
       await expectRoundedSurface(dashboardPanel);

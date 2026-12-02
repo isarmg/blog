@@ -57,7 +57,7 @@ pub(crate) async fn run(root: &Path) -> Result<(), Error> {
             blog_application::server_runtime::ProductDescriptor {
                 id: PRODUCT_ID.into(),
                 version: env!("CARGO_PKG_VERSION").into(),
-                core_source_sha256: env!("BLOG_CORE_SOURCE_SHA256").into(),
+                application_source_sha256: env!("BLOG_APPLICATION_SOURCE_SHA256").into(),
                 profile: "public-content".into(),
                 capabilities: vec!["admin-persistent".into()],
             },
@@ -116,7 +116,7 @@ fn attach_log_file(settings: &config::Settings) -> Result<(), Error> {
 
 fn initialize_logging(settings: &config::Settings) -> Result<(), Error> {
     use tracing_subscriber::prelude::*;
-    let log_layer = blog_application::log::BlogStructuredLayer::new("blog")?;
+    let log_layer = blog_application::log::StructuredLogLayer::new("blog")?;
     tracing_subscriber::registry()
         .with(
             settings

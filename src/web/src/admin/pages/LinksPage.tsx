@@ -203,7 +203,7 @@ export function LinksPage() {
           </Select>
         </FormField>
       </div>
-      <fieldset className="xocs-fieldset" disabled={saving}>
+      <fieldset className="admin-form-fieldset" disabled={saving}>
         <form className="editor-form" onSubmit={(event) => void save(event)}>
           <h2 ref={editorHeading} tabIndex={-1}>
             {editing
@@ -294,7 +294,7 @@ export function LinksPage() {
             <tbody>
               {data.items.map((item) => (
                 <tr key={item.id}>
-                  <td className="xcss-title-cell">{item.title || "—"}</td>
+                  <td className="admin-wrapping-cell">{item.title || "—"}</td>
                   <td>{item.link_type || "—"}</td>
                   <td>
                     {item.status

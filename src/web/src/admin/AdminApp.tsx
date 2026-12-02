@@ -7,7 +7,7 @@ import { createAdministratorApiClient } from "@xcss/web/admin-web";
 import { createXcssAdminApplication, AccountPage } from "@xcss/web/admin-shell";
 import { ErrorState, LoadingState } from "@xcss/web/admin-ui";
 import { t } from "@xcss/web/admin-ui/i18n";
-import { AdminWorkspace } from "./AdminLayout";
+import { AdminWorkspace } from "./AdminWorkspace";
 import { clearValidation, languageHref, localizeValidation } from "../shared/language";
 import { DashboardPage } from "./pages/DashboardPage";
 import { ArticleListPage } from "./articles/ArticleListPage";
@@ -34,7 +34,7 @@ const ArticleEditor = lazyPage(
   t("文章编辑器加载失败", "Unable to load the article editor"),
 );
 
-const pages = new Map<string, ComponentType>([
+const adminPagesByRoute = new Map<string, ComponentType>([
   ["account", AccountPage],
   ["dashboard", DashboardPage],
   ["categories", lazyPage(() => import("./pages/CategoriesPage").then(module => module.CategoriesPage))],
@@ -42,55 +42,55 @@ const pages = new Map<string, ComponentType>([
   ["notes", lazyPage(() => import("./pages/NotesPage").then(module => module.NotesPage))],
   ["letter", lazyPage(() => import("./pages/LetterPage").then(module => module.LetterPage))],
   ["comments", lazyPage(() => import("./pages/CommentsPage").then(module => module.CommentsPage))],
-  ["tree-hole", lazyPage(() => import("./pages/TreeHolePage").then(module => module.TreeHolePage))],
-  ["resources", lazyPage(() => import("./pages/ResourcesPage").then(module => module.ResourcesPage))],
+  ["tree-hole", lazyPage(() => import("./pages/GuestbookModerationPage").then(module => module.GuestbookModerationPage))],
+  ["resources", lazyPage(() => import("./pages/MediaFilesPage").then(module => module.MediaFilesPage))],
   ["links", lazyPage(() => import("./pages/LinksPage").then(module => module.LinksPage))],
-  ["family", lazyPage(() => import("./pages/FamilyPage").then(module => module.FamilyPage))],
+  ["family", lazyPage(() => import("./pages/LoveJournalPage").then(module => module.LoveJournalPage))],
   ["site", lazyPage(() => import("./pages/SiteSettingsPage").then(module => module.SiteSettingsPage))],
   ["home", lazyPage(() => import("./pages/HomeSectionsPage").then(module => module.HomeSectionsPage))],
 ]);
 
-function adminPage() {
-  const page = window.location.hash.slice(1);
-  if (pages.has(page) || page === "new" ||
-      (page.startsWith("edit/") && isId(Number(page.slice(5))))) return page;
+function readAdminRoute() {
+  const route = window.location.hash.slice(1);
+  if (adminPagesByRoute.has(route) || route === "new" ||
+      (route.startsWith("edit/") && isId(Number(route.slice(5))))) return route;
   return "articles";
 }
 
 function AdminPages() {
-  const [{ page, articlePage }, setRoute] = useState(() => ({ page: adminPage(), articlePage: 1 }));
+  const [{ route, articleListPage }, setRoute] = useState(() => ({ route: readAdminRoute(), articleListPage: 1 }));
   useEffect(() => {
-    const update = () => {
-      const page = adminPage();
-      setRoute((current) => current.page === page ? current : { page, articlePage: 1 });
+    const syncRoute = () => {
+      const route = readAdminRoute();
+      setRoute((current) => current.route === route ? current : { route, articleListPage: 1 });
     };
-    window.addEventListener("hashchange", update);
-    return () => window.removeEventListener("hashchange", update);
+    window.addEventListener("hashchange", syncRoute);
+    return () => window.removeEventListener("hashchange", syncRoute);
   }, []);
-  function goToArticlePage(page: string, articlePage: number) {
-    setRoute({ page, articlePage });
-    window.location.hash = page;
+  function navigateArticleRoute(route: string, articleListPage: number) {
+    setRoute({ route, articleListPage });
+    window.location.hash = route;
   }
-  const Page = pages.get(page);
-  const editing = page.startsWith("edit/");
+  const Page = adminPagesByRoute.get(route);
+  const editing = route.startsWith("edit/");
   return (
-    <AdminWorkspace page={page}>
-      <Suspense key={page} fallback={<LoadingState />}>
-        {editing || page === "new" ? (
-          <ArticleEditor id={editing ? Number(page.slice(5)) : undefined}
-            onSaved={() => goToArticlePage("articles", articlePage)} />
+    <AdminWorkspace page={route}>
+      <Suspense key={route} fallback={<LoadingState />}>
+        {editing || route === "new" ? (
+          <ArticleEditor id={editing ? Number(route.slice(5)) : undefined}
+            onSaved={() => navigateArticleRoute("articles", articleListPage)} />
         ) : Page ? (
           <Page />
         ) : (
-          <ArticleListPage initialPage={articlePage}
-            onEdit={(id, currentPage) => goToArticlePage('edit/' + id, currentPage)} />
+          <ArticleListPage initialPage={articleListPage}
+            onEdit={(articleId, currentPage) => navigateArticleRoute('edit/' + articleId, currentPage)} />
         )}
       </Suspense>
     </AdminWorkspace>
   );
 }
 
-const XcssAdminApp = createXcssAdminApplication({
+const AdminSessionShell = createXcssAdminApplication({
   product: { name: "blog" },
   client: createAdministratorApiClient({ fetchImpl: fetchJsonResponse }),
   workspace: { fontFamily: "var(--blog-font-ui)" },
@@ -110,8 +110,8 @@ const XcssAdminApp = createXcssAdminApplication({
 
 export default function AdminApp() {
   return (
-    <div ref={observeAdminLogin} className="xocs-admin-app" data-xcss-scope="">
-      <XcssAdminApp />
+    <div ref={observeAdminLogin} className="admin-application" data-xcss-scope="">
+      <AdminSessionShell />
     </div>
   );
 }

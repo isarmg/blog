@@ -70,7 +70,8 @@ struct CompiledIdentity {
     source_tree_sha256: Option<String>,
     build_mode: BuildMode,
     schema_sha256: String,
-    core_source_sha256: String,
+    #[serde(rename = "core_source_sha256")]
+    application_source_sha256: String,
 }
 
 pub(crate) fn verify_identity() -> Result<(), AssetError> {
@@ -101,7 +102,7 @@ fn verify_identity_bytes(bytes: &[u8], expected_sha256: &str) -> Result<(), Asse
         && identity.build_mode.as_str() == env!("BLOG_COMPILED_BUILD_MODE")
         && identity.web_assets_sha256 == DIGEST
         && identity.schema_sha256 == env!("BLOG_SCHEMA_SHA256")
-        && identity.core_source_sha256 == env!("BLOG_CORE_SOURCE_SHA256"))
+        && identity.application_source_sha256 == env!("BLOG_APPLICATION_SOURCE_SHA256"))
     {
         return Err(AssetError::InputMismatch);
     }

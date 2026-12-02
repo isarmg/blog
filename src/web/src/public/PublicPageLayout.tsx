@@ -1,6 +1,6 @@
 import "../styles/shared";
 import "../styles/public-base.css";
-import "../styles/public-original.css";
+import "../styles/public-components.css";
 import "../styles/public-layout.css";
 import "../styles/public-haze.css";
 import "../styles/public-corners.css";
@@ -30,6 +30,8 @@ const links = [
 ] as const;
 // Match the header breakpoints relative to the browser's preferred text size.
 const mobileNavigation = "(max-width: 73.75em)";
+// Releases share this key so the user's public theme stays selected.
+const publicThemeStorageKey = "xocs-theme";
 
 export function useSiteInfo(enabled = true) {
   const [site, setSite] = useState<SiteInfo | null>(null);
@@ -60,7 +62,7 @@ function randomCover(value: string | null | undefined) {
   return items.length ? items[Math.floor(Math.random() * items.length)] : null;
 }
 
-export function PublicChrome({
+export function PublicPageLayout({
   site,
   title,
   home = false,
@@ -100,7 +102,7 @@ export function PublicChrome({
   const main = useRef<HTMLElement>(null);
   const [dark, setDark] = useState(() => {
     try {
-      return window.localStorage.getItem("xocs-theme") === "dark";
+      return window.localStorage.getItem(publicThemeStorageKey) === "dark";
     } catch {
       return false;
     }
@@ -195,7 +197,7 @@ export function PublicChrome({
     setDark((value) => {
       const next = !value;
       try {
-        window.localStorage.setItem("xocs-theme", next ? "dark" : "light");
+        window.localStorage.setItem(publicThemeStorageKey, next ? "dark" : "light");
       } catch {
         /* Storage may be unavailable. */
       }
@@ -277,7 +279,7 @@ export function PublicChrome({
       onInvalidCapture={localizeValidation}
       onInputCapture={clearValidation}
       onChangeCapture={clearValidation}
-      className={`public-site original-public page-${pathname.slice(1).replace(/[^a-zA-Z0-9_-]/g, "") || "home"}${dark ? " theme-dark" : ""}`}
+      className={`public-site public-page page-${pathname.slice(1).replace(/[^a-zA-Z0-9_-]/g, "") || "home"}${dark ? " theme-dark" : ""}`}
     >
       <header
         className={`public-header${headerHidden && !menuOpen ? " header-hidden" : ""}`}

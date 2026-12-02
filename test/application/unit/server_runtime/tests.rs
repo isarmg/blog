@@ -65,8 +65,8 @@ fn descriptor() -> ProductDescriptor {
     ProductDescriptor {
         id: "example".into(),
         version: "1.0.0".into(),
-        core_source_sha256: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-            .into(),
+        application_source_sha256:
+            "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef".into(),
         profile: "server-control-plane".into(),
         capabilities: vec!["server-runtime".into()],
     }
@@ -282,9 +282,9 @@ async fn product_error_correlation_is_consistent_and_bounded() {
 fn core_identity_requires_a_full_source_sha256() {
     let mut product = descriptor();
     assert!(product.validate().is_ok());
-    product.core_source_sha256.truncate(7);
+    product.application_source_sha256.truncate(7);
     assert!(product.validate().is_err());
-    product.core_source_sha256 = "A".repeat(64);
+    product.application_source_sha256 = "A".repeat(64);
     assert!(product.validate().is_err());
     product = descriptor();
     product.id = "p".repeat(crate::log::MAX_IDENTIFIER_BYTES + 1);

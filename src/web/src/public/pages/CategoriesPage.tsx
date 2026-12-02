@@ -9,7 +9,7 @@ import { t } from "@xcss/web/admin-ui/i18n";
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { ArticleListCard } from "../ArticleCard";
 import { BrowseError, BrowsePager, useBrowseFocus } from "../BrowsePager";
-import { PublicChrome } from "../PublicChrome";
+import { PublicPageLayout } from "../PublicPageLayout";
 import { publicCorner, useCornerRef } from "../public-corners";
 import { languageHref } from "../../shared/language";
 import {
@@ -148,7 +148,7 @@ export function CategoriesPage() {
     navigate({ label_id: value > 0 ? String(value) : null, page: null });
   }
   return (
-    <PublicChrome
+    <PublicPageLayout
       title={category?.sort_name || t("文章分类", "Article categories")}
       subtitle={t(
         "就算风吹散了冰雪，想念也会留下来。",
@@ -269,6 +269,6 @@ export function CategoriesPage() {
           {articles && t("第 {0} 页 · 共 {1} 篇", "Page {0} · {1} articles", [page, articles.total])}
         </BrowsePager>
       </section>
-    </PublicChrome>
+    </PublicPageLayout>
   );
 }

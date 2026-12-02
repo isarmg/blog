@@ -15,15 +15,15 @@ mod articles;
 mod authorization;
 mod catalog;
 mod comments;
-mod family;
 mod guestbook;
 mod home;
 mod input;
 mod letter;
 mod links;
+mod love_journal;
+mod media_library;
 mod notes;
 mod pagination;
-mod resources;
 mod site;
 mod statistics;
 
@@ -59,7 +59,7 @@ pub fn public_routes() -> Router<AppState> {
         )
         .route("/api/v1/links/page", get(links::link_page))
         .route("/api/v1/links/classes", get(links::link_classes))
-        .route("/api/v1/family", get(family::family))
+        .route("/api/v1/family", get(love_journal::list_public))
         .merge(home::public_routes())
 }
 
@@ -89,7 +89,7 @@ pub fn admin_routes() -> Router<AppState> {
             axum::routing::put(catalog::update_label).delete(catalog::delete_label),
         )
         .route("/api/v1/content/statistics", get(statistics::statistics))
-        .route("/api/v1/content/resources", get(resources::resources))
+        .route("/api/v1/content/resources", get(media_library::list))
         .route(
             "/api/v1/content/links",
             get(links::content_links).post(links::create_link),
@@ -124,11 +124,11 @@ pub fn admin_routes() -> Router<AppState> {
         )
         .route(
             "/api/v1/content/family",
-            get(family::content_family).post(family::create_family),
+            get(love_journal::list_admin).post(love_journal::create),
         )
         .route(
             "/api/v1/content/family/{id}",
-            axum::routing::put(family::update_family).delete(family::delete_family),
+            axum::routing::put(love_journal::edit).delete(love_journal::delete),
         )
         .merge(home::admin_routes())
 }

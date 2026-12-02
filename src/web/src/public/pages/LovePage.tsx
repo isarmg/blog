@@ -2,7 +2,7 @@ import { languageHref } from "../../shared/language";
 import { mediaBackground, safeMediaUrl } from "../../shared/site-media";
 import { parseUtcDate } from "../../shared/utc-time";
 import {
-  isFamilies,
+  isLoveJournalEntries,
   isLinkClasses,
   isNotePage,
 } from "../../api/contracts";
@@ -13,9 +13,9 @@ import { BrowsePager, useBrowseFocus } from "../BrowsePager";
 import { useBrowseData } from "../browse";
 import { NoteCard } from "../NoteCard";
 import { PhotoGrid, usePhotoPages } from "../PhotoGallery";
-import { PublicChrome, useSiteInfo } from "../PublicChrome";
+import { PublicPageLayout, useSiteInfo } from "../PublicPageLayout";
 import { PublicComments } from "../PublicComments";
-import { ReferencePetals } from "../ReferencePetals";
+import { FallingPetals } from "../FallingPetals";
 import { LoveTimer } from "../LoveTimer";
 import { publicCorner, useCornerRef } from "../public-corners";
 
@@ -67,13 +67,13 @@ function Feedback({ message, onRetry, buttonRef }: {
 
 export function LovePage() {
   const site = useSiteInfo();
-  const family = useBrowseData(
+  const journal = useBrowseData(
     "/api/v1/family",
-    isFamilies,
+    isLoveJournalEntries,
     t("故事加载失败", "Unable to load our story"),
     true,
   );
-  const love = family.value?.[0];
+  const love = journal.value?.[0];
   const [tab, setTab] = useState<Tab>("photos");
   const [notePage, setNotePage] = useState(1);
   const noteRequest = useBrowseData(
@@ -175,8 +175,8 @@ export function LovePage() {
   const letterBackground = mediaBackground(site?.media.love_letter_background);
   const photoTotal = photoPages.result?.total ?? null;
   return (
-    <PublicChrome site={site} plainHeader title={t("恋爱笔记", "Love journal")}>
-      <ReferencePetals />
+    <PublicPageLayout site={site} plainHeader title={t("恋爱笔记", "Love journal")}>
+      <FallingPetals />
       <div className="love-page">
         <section
           className="love-hero"
@@ -232,8 +232,8 @@ export function LovePage() {
           </svg>
         </section>
         <div className="love-content">
-          {family.error && (
-            <Feedback message={family.error} onRetry={family.retry} />
+          {journal.error && (
+            <Feedback message={journal.error} onRetry={journal.retry} />
           )}
           <LoveTimer
             since={since}
@@ -458,6 +458,6 @@ export function LovePage() {
         </div>
       </div>
       <ImageLightbox src={lightbox?.src ?? null} alt={lightbox?.alt} onClose={() => setLightbox(null)} />
-    </PublicChrome>
+    </PublicPageLayout>
   );
 }

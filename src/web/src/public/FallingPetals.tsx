@@ -1,8 +1,8 @@
 import type { CSSProperties } from "react";
 
-export function ReferencePetals() {
+export function FallingPetals() {
   return (
-    <div className="reference-petals" aria-hidden="true">
+    <div className="falling-petals" aria-hidden="true">
       {Array.from({ length: 18 }, (_, index) => (
         <span
           key={index}

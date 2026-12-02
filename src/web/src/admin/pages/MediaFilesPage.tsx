@@ -1,7 +1,7 @@
 import {
-  isResourcePage,
+  isMediaFilePage,
   isDeleted,
-  type Resource,
+  type MediaFile,
 } from "../../api/admin-contracts";
 import { publicErrorMessage } from "../../api/client";
 import { t } from "@xcss/web/admin-ui/i18n";
@@ -19,10 +19,10 @@ import { FilePicker } from "../media/FilePicker";
 import { imageTypes, uploadMedia } from "../media/upload-media";
 import { AdminPager, useAdminPage } from "../pagination";
 
-type ResourceOperation = { kind: "upload" } | { kind: "delete"; id: number };
+type MediaFileOperation = { kind: "upload" } | { kind: "delete"; id: number };
 
-export function ResourcesPage() {
-  const [operation, setOperation] = useState<ResourceOperation | null>(null);
+export function MediaFilesPage() {
+  const [operation, setOperation] = useState<MediaFileOperation | null>(null);
   const pending = useRef<AbortController | null>(null);
   const uploading = operation?.kind === "upload";
   const deleting = operation?.kind === "delete" ? operation.id : null;
@@ -40,7 +40,7 @@ export function ResourcesPage() {
   } = useAdminPage(
     client,
     "/api/v1/content/resources",
-    isResourcePage,
+    isMediaFilePage,
     t("文件列表加载失败", "Unable to load files"),
   );
   const [file, setFile] = useState<File | null>(null);
@@ -53,7 +53,7 @@ export function ResourcesPage() {
     };
   }, [client]);
 
-  function startOperation(next: ResourceOperation) {
+  function startOperation(next: MediaFileOperation) {
     const controller = new AbortController();
     pending.current = controller;
     setOperation(next);
@@ -87,7 +87,7 @@ export function ResourcesPage() {
       finishOperation(controller);
     }
   }
-  async function remove(item: Resource) {
+  async function remove(item: MediaFile) {
     if (
       !item.path ||
       pending.current ||
@@ -152,7 +152,7 @@ export function ResourcesPage() {
       )}
       {loadFailure && <ErrorState onRetry={reload}>{loadFailure}</ErrorState>}
       <fieldset
-        className="xocs-fieldset"
+        className="admin-form-fieldset"
         disabled={operation !== null}
       >
         <form className="inline-form" onSubmit={(event) => void upload(event)}>
@@ -191,7 +191,7 @@ export function ResourcesPage() {
           <tbody>
             {data.items.map((item) => (
               <tr key={item.id}>
-                <td className="xcss-title-cell">
+                <td className="admin-wrapping-cell">
                   {item.original_name || t("文件 {0}", "File {0}", [item.id])}
                 </td>
                 <td>{item.resource_type || "—"}</td>

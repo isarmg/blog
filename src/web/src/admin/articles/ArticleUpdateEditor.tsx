@@ -1,6 +1,6 @@
-import { isNewsPage, isDeleted } from "../../api/admin-contracts";
+import { isArticleUpdatePage, isDeleted } from "../../api/admin-contracts";
 import { formatUtcTime, parseUtcDate, utcDateTimeInput } from "../../shared/utc-time";
-import { isNewsEntry, type NewsEntry } from "../../api/contracts";
+import { isArticleUpdate, type ArticleUpdate } from "../../api/contracts";
 import { publicErrorMessage } from "../../api/client";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -20,7 +20,7 @@ import { isTextLengthValid } from "../text-length";
 
 type UpdateCreation = CreationRequest & Readonly<{ content: string; date: string }>;
 
-function editableUpdate({ id, content, create_time }: NewsEntry) {
+function editableUpdate({ id, content, create_time }: ArticleUpdate) {
   const timestamp = parseUtcDate(create_time);
   const date = Number.isFinite(timestamp)
     ? new Date(timestamp).toISOString().slice(0, 19)
@@ -28,19 +28,19 @@ function editableUpdate({ id, content, create_time }: NewsEntry) {
   return { id, content, date };
 }
 
-export const ArticleNewsEditor = memo(function ArticleNewsEditor({
-  id,
+export const ArticleUpdateEditor = memo(function ArticleUpdateEditor({
+  articleId,
   onUnfinishedChange,
 }: {
-  id: number;
+  articleId: number;
   onUnfinishedChange: (unfinished: boolean) => void;
 }) {
   const { client, notify } = useAdminApplication();
-  const path = `/api/v1/content/articles/${id}/news`;
+  const updatesPath = `/api/v1/content/articles/${articleId}/news`;
   const { data, pagination, loadFailure, busy, currentPage: page, setCurrentPage, reload } = useAdminPage(
     client,
-    path,
-    isNewsPage,
+    updatesPath,
+    isArticleUpdatePage,
     t("文章进展加载失败", "Unable to load article updates"),
   );
   const [content, setContent] = useState(""),
@@ -74,8 +74,8 @@ export const ArticleNewsEditor = memo(function ArticleNewsEditor({
       savePending.current?.abort();
       savePending.current = null;
     };
-  }, [client, id]);
-  function edit(item: NewsEntry) {
+  }, [client, articleId]);
+  function edit(item: ArticleUpdate) {
     if (
       savePending.current ||
       pendingCreation ||
@@ -119,9 +119,9 @@ export const ArticleNewsEditor = memo(function ArticleNewsEditor({
       });
       if (!editing) creation = retry ?? { key: crypto.randomUUID(), body, content, date };
       const saved = await client.request(
-        `${path}${editing ? `/${editing.id}` : ""}`,
-        (value): value is NewsEntry =>
-          isNewsEntry(value) &&
+        `${updatesPath}${editing ? `/${editing.id}` : ""}`,
+        (value): value is ArticleUpdate =>
+          isArticleUpdate(value) &&
           (retry !== undefined ||
             ((!editing || value.id === editing.id) && value.content === content.trim())),
         {
@@ -171,7 +171,7 @@ export const ArticleNewsEditor = memo(function ArticleNewsEditor({
     setFailure("");
     try {
       await client.request(
-        `${path}/${entryId}`,
+        `${updatesPath}/${entryId}`,
         isDeleted,
         { method: "DELETE", signal: controller.signal },
       );
@@ -217,7 +217,7 @@ export const ArticleNewsEditor = memo(function ArticleNewsEditor({
           void publish();
         }}
       >
-        <fieldset className="xocs-fieldset" disabled={saving || !ready}>
+        <fieldset className="admin-form-fieldset" disabled={saving || !ready}>
           <h3 ref={editorHeading}>
             {editing
               ? t("编辑进展", "Edit update")
@@ -241,7 +241,7 @@ export const ArticleNewsEditor = memo(function ArticleNewsEditor({
               onChange={(event) => setDate(event.target.value)}
             />
           </FormField>
-          <p className="xocs-field-help">
+          <p className="admin-field-help">
             {t(
               "新增时留空使用当前 UTC；编辑时留空保留原时间。",
               "Leave blank to use current UTC for a new update, or keep its existing time when editing.",

@@ -25,7 +25,7 @@ async fn seed(pool: &SqlitePool) {
 }
 
 #[tokio::test]
-async fn news_rejects_relative_times_and_invalid_calendar_dates_without_mutation() {
+async fn article_updates_reject_relative_times_and_invalid_calendar_dates_without_mutation() {
     let (_directory, app, pool) = setup().await;
     let auth = login(&app).await;
     seed(&pool).await;
@@ -98,7 +98,7 @@ async fn news_rejects_relative_times_and_invalid_calendar_dates_without_mutation
 }
 
 #[tokio::test]
-async fn news_normalized_absolute_time_keeps_lost_response_retries_on_one_record() {
+async fn article_update_absolute_time_keeps_lost_response_retries_on_one_record() {
     let (_directory, app, pool) = setup().await;
     let auth = login(&app).await;
     seed(&pool).await;
@@ -138,7 +138,7 @@ async fn news_normalized_absolute_time_keeps_lost_response_retries_on_one_record
 }
 
 #[tokio::test]
-async fn news_accepts_absolute_utc_dates_and_blank_edit_preserves_the_saved_time() {
+async fn article_updates_accept_absolute_utc_dates_and_blank_edits_preserve_the_saved_time() {
     let (_directory, app, pool) = setup().await;
     let auth = login(&app).await;
     seed(&pool).await;

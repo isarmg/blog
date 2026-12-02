@@ -196,7 +196,7 @@ async function invalidArticleRoute(browser) {
   } finally { await page.close(); }
 }
 
-async function articleNewsRetry(browser) {
+async function articleUpdatesRetry(browser) {
   const page = await browser.newPage({ locale: 'en', viewport: { width: 1280, height: 900 } });
   let articleReads = 0, updateReads = 0;
   try {
@@ -210,7 +210,7 @@ async function articleNewsRetry(browser) {
       return route.fulfill({ json: [{ id: 7, content: 'The recovered update', create_time: '2026-10-12 12:34:56' }] });
     });
     await page.goto(base + '/article/1?lang=en');
-    const section = page.locator('.article-news');
+    const section = page.locator('.article-updates');
     const editor = page.getByRole('textbox', { name: 'Write your thoughts', exact: true });
     await expect(section.getByRole('alert')).toBeVisible();
     await editor.fill('An unsent comment');
@@ -245,12 +245,12 @@ async function readingDetailsLayout(browser) {
     await expect(page.locator('.hero-article-meta')).toContainText(details.username);
     await expect(page.locator('.article-end-info blockquote')).toContainText(details.username);
     await expect(page.locator('.article-end-info > a')).toContainText(details.label_name);
-    await expect(page.locator('.article-news li p')).toHaveText(update);
+    await expect(page.locator('.article-updates li p')).toHaveText(update);
     await page.evaluate(() => document.fonts.ready);
     const regions = [
       ['.hero-article-info', 'h1, .hero-article-meta'],
       ['.article-end-info', 'blockquote, a'],
-      ['.article-news', 'li p'],
+      ['.article-updates', 'li p'],
     ];
     for (const fontSize of ['16px', '32px']) {
       await page.evaluate(size => document.documentElement.style.setProperty('font-size', size, 'important'), fontSize);
@@ -1263,7 +1263,7 @@ async function lovePhotoRecovery(browser) {
       if (dark) {
         await page.evaluate(() => localStorage.setItem('xocs-theme', 'dark'));
         await page.reload();
-        await expect(page.locator('.original-public')).toHaveClass(/theme-dark/);
+        await expect(page.locator('.public-page')).toHaveClass(/theme-dark/);
       }
       await filter.click();
       await expect(filter).toHaveAttribute('aria-pressed', 'true');
@@ -2696,7 +2696,7 @@ try {
       await homeCoverLayout(browser);
       await articleRecovery(browser);
       await invalidArticleRoute(browser);
-      await articleNewsRetry(browser);
+      await articleUpdatesRetry(browser);
       await readingDetailsLayout(browser);
       await readingLayout(browser);
       await readingProgressAfterLateImage(browser);

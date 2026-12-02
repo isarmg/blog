@@ -56,7 +56,8 @@ struct BuildIdentity<'a> {
     source_tree_sha256: Option<String>,
     build_mode: BuildMode,
     schema_sha256: &'a str,
-    core_source_sha256: &'a str,
+    #[serde(rename = "core_source_sha256")]
+    application_source_sha256: &'a str,
 }
 
 const VITE_MANIFEST: &str = ".vite/manifest.json";
@@ -101,14 +102,14 @@ fn versioned_vite_assets(manifest: &[u8]) -> Result<BTreeSet<String>> {
 }
 
 /// Generate the exact Web inventory and a canonical compiled product identity.
-/// The product passes its already computed current schema and local core hashes.
+/// The product passes the current schema fingerprint and application source hash.
 /// Runtime and offline setup both validate this identity before opening state.
 /// # Errors
 /// The product identity, source binding, or asset inventory is invalid, or files cannot be read or written.
 pub fn generate(
     root: impl AsRef<Path>,
     schema_sha256: &str,
-    core_source_sha256: &str,
+    application_source_sha256: &str,
 ) -> Result<()> {
     const FILENAME: &str = "blog-browser-assets.rs";
     for name in [
@@ -165,7 +166,7 @@ pub fn generate(
         source_tree_sha256,
         build_mode,
         schema_sha256,
-        core_source_sha256,
+        application_source_sha256,
     };
     validate_build_identity(&identity, debug)?;
     println!(
@@ -213,7 +214,7 @@ fn environment(name: &'static str) -> Result<String> {
 
 fn validate_build_identity(identity: &BuildIdentity<'_>, debug: bool) -> Result<()> {
     if !crate::is_sha256_hex(identity.schema_sha256)
-        || !crate::is_sha256_hex(identity.core_source_sha256)
+        || !crate::is_sha256_hex(identity.application_source_sha256)
     {
         return Err(Error::NativeHash);
     }

@@ -3,7 +3,7 @@ import { request } from "../../api/client";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ImageLightbox, type ImagePreview } from "../../shared/MediaPreview";
-import { PublicChrome } from "../PublicChrome";
+import { PublicPageLayout } from "../PublicPageLayout";
 import { PhotoGrid, usePhotoPages } from "../PhotoGallery";
 import { useCornerRef } from "../public-corners";
 
@@ -65,7 +65,7 @@ export function PhotosPage() {
     setClassesAttempt((value) => value + 1);
   }
   return (
-    <PublicChrome plainHeader title={t("时光相册", "Photo album")}>
+    <PublicPageLayout plainHeader title={t("时光相册", "Photo album")}>
       <div className="travel-page">
         <h1 className="xcss-visually-hidden">{t("时光相册", "Photo album")}</h1>
         <div className="travel-content">
@@ -121,7 +121,7 @@ export function PhotosPage() {
         </div>
       </div>
       <ImageLightbox src={lightbox?.src ?? null} alt={lightbox?.alt} onClose={() => setLightbox(null)} />
-    </PublicChrome>
+    </PublicPageLayout>
   );
 }
 

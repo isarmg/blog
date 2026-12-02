@@ -25,7 +25,7 @@ const MAX_FIELD_BYTES: usize = 2048;
 
 #[derive(Clone)]
 #[must_use]
-pub struct BlogStructuredLayer {
+pub struct StructuredLogLayer {
     service: Arc<str>,
     rejected: Arc<AtomicU64>,
     output: Arc<Mutex<Sink>>,
@@ -38,7 +38,7 @@ enum Sink {
     File(crate::log::RotatingLogFile),
 }
 
-impl BlogStructuredLayer {
+impl StructuredLogLayer {
     /// # Errors
     /// The service identity cannot be used in a valid log record.
     pub fn new(service: &str) -> Result<Self, LogError> {
@@ -188,7 +188,7 @@ impl Visit for Captured {
     }
 }
 
-impl<S> Layer<S> for BlogStructuredLayer
+impl<S> Layer<S> for StructuredLogLayer
 where
     S: Subscriber + for<'a> LookupSpan<'a>,
 {

@@ -24,7 +24,7 @@ export function FilePicker({
   return (
     <div className="xcss-form-field">
       <label htmlFor={inputId}>{label}</label>
-      <div className="xocs-file-picker">
+      <div className="admin-file-picker">
         <input
           id={inputId}
           ref={fieldRef}
@@ -50,7 +50,7 @@ export function FilePicker({
           {t("选择文件", "Choose file")}
         </Button>
         <span
-          className="xocs-file-picker-name"
+          className="file-picker-filename"
           id={filenameId}
           aria-live="polite"
         >

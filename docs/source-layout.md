@@ -27,4 +27,4 @@ cargo +1.100.0 vendor --locked --versioned-dirs --manifest-path blog/Cargo.toml 
 python3 blog/src/tools/check-vendor.py
 ```
 
-提交版本声明、Cargo.lock 和 vendor/ 的变化。Web 依赖通过 npm 更新 `src/web/package.json` 和 `src/web/package-lock.json`。发布许可证的来源见[第三方源码](THIRD_PARTY_RUST_SOURCES.md)。
+提交版本声明、Cargo.lock 和 vendor/ 的变化。Web 依赖通过 npm 更新 `src/web/package.json` 和 `src/web/package-lock.json`。发布许可证的来源见[第三方源码](rust-dependency-sources.md)。

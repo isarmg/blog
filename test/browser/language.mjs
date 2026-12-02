@@ -216,17 +216,17 @@ try {
       await expect(theme).toBeFocused();
       await expect(theme).toHaveCSS('outline-color', 'rgb(22, 102, 95)');
       await page.keyboard.press('Enter');
-      await expect(page.locator('.original-public')).toHaveClass(/theme-dark/);
+      await expect(page.locator('.public-page')).toHaveClass(/theme-dark/);
       await expect(theme).toBeFocused();
       await expect(theme).toHaveCSS('outline-color', 'rgb(145, 221, 204)');
       await expect(page.getByRole('button', { name: 'Switch to light mode', exact: true })).toHaveAttribute('aria-pressed', 'true');
       await assertEnglish(page);
       await page.reload();
-      await expect(page.locator('.original-public')).toHaveClass(/theme-dark/);
+      await expect(page.locator('.public-page')).toHaveClass(/theme-dark/);
       await page.getByRole('button', { name: 'Switch to Chinese', exact: true }).click();
       await expect(page.getByRole('heading', { name: '相信记录的力量', exact: true })).toBeVisible();
       await page.getByRole('button', { name: '切换到浅色模式', exact: true }).click();
-      await expect(page.locator('.original-public')).not.toHaveClass(/theme-dark/);
+      await expect(page.locator('.public-page')).not.toHaveClass(/theme-dark/);
       await expect(page.getByRole('button', { name: '切换到深色模式', exact: true })).toHaveAttribute('aria-pressed', 'false');
       await context.close();
 

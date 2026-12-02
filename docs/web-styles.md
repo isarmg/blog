@@ -1,4 +1,4 @@
-# 管理后台样式
+# Web 界面样式
 
 管理后台使用 npm 锁定的 `@xcss/web` 组件与设计变量。登录、账号管理、导航和通用表单控件由发布包提供，Blog 的后台样式和业务布局集中在 `src/web/src/styles/admin.css`。
 

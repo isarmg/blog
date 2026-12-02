@@ -12,7 +12,7 @@ fn compiled_identity_is_consumed_and_rejects_changed_product_schema_or_source() 
         SourceTree,
         BuildMode,
         Schema,
-        CoreSource,
+        ApplicationSource,
         WebAssets,
     }
     verify().unwrap();
@@ -24,7 +24,7 @@ fn compiled_identity_is_consumed_and_rejects_changed_product_schema_or_source() 
         Field::SourceTree,
         Field::BuildMode,
         Field::Schema,
-        Field::CoreSource,
+        Field::ApplicationSource,
         Field::WebAssets,
     ] {
         let mut identity: CompiledIdentity = serde_json::from_slice(BUILD_IDENTITY).unwrap();
@@ -38,7 +38,7 @@ fn compiled_identity_is_consumed_and_rejects_changed_product_schema_or_source() 
             Field::SourceTree => identity.source_tree_sha256 = Some("e".repeat(64)),
             Field::BuildMode => identity.build_mode = BuildMode::Release,
             Field::Schema => identity.schema_sha256 = "a".repeat(64),
-            Field::CoreSource => identity.core_source_sha256 = "b".repeat(64),
+            Field::ApplicationSource => identity.application_source_sha256 = "b".repeat(64),
             Field::WebAssets => identity.web_assets_sha256 = "c".repeat(64),
         }
         let bytes = serde_json::to_vec(&identity).unwrap();

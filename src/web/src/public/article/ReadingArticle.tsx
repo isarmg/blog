@@ -7,7 +7,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type SyntheticEv
 import { languageHref } from "../../shared/language";
 import { PublicComments } from "../PublicComments";
 import { publicCorner } from "../public-corners";
-import { ArticleNews } from "./ArticleNews";
+import { ArticleUpdates } from "./ArticleUpdates";
 import { ReadingLayout } from "./ReadingLayout";
 import { ImageLightbox, PublicDialog, type ImagePreview } from "../../shared/MediaPreview";
 
@@ -152,7 +152,7 @@ export function ReadingArticle({ article, focusAfterUnlock = false }: { article:
           <a href={articleListHref()}>{t("← 返回文章", "← Back to articles")}</a>
           {article.video_url && <ArticleVideo url={article.video_url} poster={article.article_cover} /> }
           {article.password_required === 0 && (
-            <ArticleNews articleId={article.id} />
+            <ArticleUpdates articleId={article.id} />
           )}
           <div
             className="article-markdown"

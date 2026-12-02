@@ -1,4 +1,4 @@
-import { isDeleted, isAdminFamily, type AdminFamily } from "../../api/admin-contracts";
+import { isDeleted, isAdminLoveJournalEntry, type AdminLoveJournalEntry } from "../../api/admin-contracts";
 import { publicErrorMessage } from "../../api/client";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
@@ -13,7 +13,7 @@ import {
 } from "@xcss/web/admin-ui";
 import { useRowMutation } from "../row-mutation";
 
-const familyPath = "/api/v1/content/family";
+const loveJournalPath = "/api/v1/content/family";
 const emptyFamily = {
   bg_cover: "",
   man_cover: "",
@@ -26,7 +26,7 @@ const emptyFamily = {
   family_info: "",
   status: true,
 };
-function familyEditor(item?: AdminFamily) {
+function loveJournalForm(item?: AdminLoveJournalEntry) {
   if (!item) return { id: null, form: emptyFamily };
   return {
     id: item.id,
@@ -44,10 +44,10 @@ function familyEditor(item?: AdminFamily) {
     },
   };
 }
-export function FamilyPage() {
+export function LoveJournalPage() {
   const { client, notify } = useAdminApplication();
   const mutate = useRowMutation(client);
-  const [editor, setEditor] = useState<ReturnType<typeof familyEditor> | null>(null);
+  const [editor, setEditor] = useState<ReturnType<typeof loveJournalForm> | null>(null);
   const form = editor?.form;
   const editing = editor?.id;
   const [saving, setSaving] = useState(false),
@@ -61,13 +61,13 @@ export function FamilyPage() {
     setSaving(false);
     void client
       .request(
-        familyPath,
-        (value): value is AdminFamily[] =>
-          Array.isArray(value) && value.length <= 1 && value.every(isAdminFamily),
+        loveJournalPath,
+        (value): value is AdminLoveJournalEntry[] =>
+          Array.isArray(value) && value.length <= 1 && value.every(isAdminLoveJournalEntry),
         { signal: controller.signal },
       )
       .then((value) => {
-        if (!controller.signal.aborted) setEditor(familyEditor(value[0]));
+        if (!controller.signal.aborted) setEditor(loveJournalForm(value[0]));
       })
       .catch((reason) => {
         if (!controller.signal.aborted)
@@ -114,19 +114,19 @@ export function FamilyPage() {
         family_info: form.family_info || null,
       };
       const home = await client.request(
-        editing ? `${familyPath}/${editing}` : familyPath,
-        isAdminFamily,
+        editing ? `${loveJournalPath}/${editing}` : loveJournalPath,
+        isAdminLoveJournalEntry,
         { method: editing ? "PUT" : "POST", signal, body: JSON.stringify(payload) },
       );
       if (signal.aborted) return;
-      setEditor(familyEditor(home));
+      setEditor(loveJournalForm(home));
       notify(t("家的资料已保存", "Home details saved"));
     }, t("保存失败", "Unable to save"));
   }
   function remove() {
     if (!editing) return;
     return write(async (signal) => {
-      await client.request(`${familyPath}/${editing}`, isDeleted, { method: "DELETE", signal });
+      await client.request(`${loveJournalPath}/${editing}`, isDeleted, { method: "DELETE", signal });
       if (signal.aborted) return;
       setVersion((value) => value + 1);
       notify(t("家的资料已删除", "Home details deleted"));
@@ -174,8 +174,8 @@ export function FamilyPage() {
         </LoadingState>
       )}
       {form && (
-        <form className="editor-form xocs-family-form" onSubmit={(event) => void save(event)}>
-          <fieldset className="xocs-fieldset" disabled={saving}>
+        <form className="editor-form relationship-form" onSubmit={(event) => void save(event)}>
+          <fieldset className="admin-form-fieldset" disabled={saving}>
             <h2>
               {editing
                 ? t("编辑家的资料", "Edit home details")
@@ -266,7 +266,7 @@ export function FamilyPage() {
               {t(" 公开显示", " Show publicly")}
             </label>
           </fieldset>
-          <div ref={saveFeedback} className="xocs-family-feedback">
+          <div ref={saveFeedback} className="relationship-save-feedback">
             {failure && <ErrorState>{failure}</ErrorState>}
             <div className="xcss-actions">
               <Button type="submit" aria-disabled={saving} tabIndex={saving ? -1 : undefined}>

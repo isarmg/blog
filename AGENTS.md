@@ -1,6 +1,6 @@
 # Rust 编码与项目约束
 
-完整方案见 [RUST_CODING_RULES.md](RUST_CODING_RULES.md)。修改本仓库时遵循以下规则；完整方案中的通用示例按本项目约束应用。
+完整方案见 [Rust 编码指南](docs/rust-coding-guidelines.md)。修改本仓库时遵循以下规则；指南中的通用示例按本项目约束应用。
 
 ## 项目约束
 

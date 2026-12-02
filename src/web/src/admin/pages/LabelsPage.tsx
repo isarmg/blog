@@ -187,10 +187,10 @@ export function LabelsPage() {
   const rows = useMemo(() => labels?.map((item) => (
     <tr key={item.id}>
       <td>{item.id}</td>
-      <td><span className="xocs-taxonomy-name">{item.label_name}</span></td>
-      <td className="xcss-title-cell">{item.label_description || "—"}</td>
+      <td><span className="admin-taxonomy-name">{item.label_name}</span></td>
+      <td className="admin-wrapping-cell">{item.label_description || "—"}</td>
       <td>
-        <span className="xocs-taxonomy-name">
+        <span className="admin-taxonomy-name">
           {categoryNames.get(item.sort_id) || item.sort_id}
         </span>
       </td>
@@ -238,7 +238,7 @@ export function LabelsPage() {
           <a href="/admin#categories">{t("分类管理", "Categories")}</a>
         </p>
       )}
-      <fieldset className="xocs-fieldset" disabled={saving}>
+      <fieldset className="admin-form-fieldset" disabled={saving}>
         <form className="inline-form" onSubmit={(event) => void save(event)}>
           <FormField label={t("分类", "Category")}>
             <Select

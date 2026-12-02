@@ -66,37 +66,37 @@ pub fn files(root: &Path) -> Result<Files> {
 /// Validate immutable historical evidence while allowing the maintained source
 /// to evolve. Current implementation bytes are recorded separately by snapshot.
 pub fn maintained_source(repository: &Path, directory: &Path) -> Result<Value> {
-    let source = receipt(&directory.join("ORIGIN.json"))?;
-    validate_maintained_source(repository, directory, source)
+    let origin = receipt(&directory.join("ORIGIN.json"))?;
+    validate_maintained_source(repository, directory, origin)
 }
 
-fn validate_maintained_source(repository: &Path, directory: &Path, source: Value) -> Result<Value> {
-    if !(source["format"] == 1
-        && source["ownership"] == "repository-maintained"
-        && source["changes"]
+fn validate_maintained_source(repository: &Path, directory: &Path, origin: Value) -> Result<Value> {
+    if !(origin["format"] == 1
+        && origin["ownership"] == "repository-maintained"
+        && origin["changes"]
             .as_array()
             .is_some_and(|changes| !changes.is_empty()))
     {
         return Err(InventoryError::Ownership);
     }
-    let upstream = &source["upstream"];
-    let original = read_evidence(repository, upstream, "receipt")
+    let upstream = &origin["upstream"];
+    let upstream_receipt = read_evidence(repository, upstream, "receipt")
         .and_then(|(path, bytes)| parse_receipt(&path, &bytes))?;
     drop(read_evidence(repository, upstream, "archive")?);
-    if !(original["package"] == upstream["package"]
-        && original["version"] == upstream["version"]
-        && original["files"]
+    if !(upstream_receipt["package"] == upstream["package"]
+        && upstream_receipt["version"] == upstream["version"]
+        && upstream_receipt["files"]
             .as_object()
             .is_some_and(|files| !files.is_empty()))
     {
         return Err(InventoryError::OriginalIdentityChanged);
     }
-    if let Some(license) = original["files"]["LICENSE"].as_str()
-        && sha(&read(&directory.join("LICENSE"))?) != license
+    if let Some(license_digest) = upstream_receipt["files"]["LICENSE"].as_str()
+        && sha(&read(&directory.join("LICENSE"))?) != license_digest
     {
         return Err(InventoryError::LicenseChanged);
     }
-    Ok(source)
+    Ok(origin)
 }
 
 fn read_evidence(repository: &Path, upstream: &Value, kind: &str) -> Result<(PathBuf, Vec<u8>)> {

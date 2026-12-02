@@ -141,8 +141,8 @@ export function LetterPage() {
         </ErrorState>
       )}
       {original ? (
-        <form className="editor-form xocs-letter-form" onSubmit={(event) => void save(event)}>
-          <fieldset className="xocs-fieldset" disabled={saving}>
+        <form className="editor-form admin-letter-form" onSubmit={(event) => void save(event)}>
+          <fieldset className="admin-form-fieldset" disabled={saving}>
             <FormField label={t("收信人", "Recipient")}>
               <TextField
                 required

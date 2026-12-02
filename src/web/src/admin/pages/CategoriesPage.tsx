@@ -195,7 +195,7 @@ export function CategoriesPage() {
           {failure}
         </ErrorState>
       )}
-      <fieldset className="xocs-fieldset" disabled={saving}>
+      <fieldset className="admin-form-fieldset" disabled={saving}>
         <form ref={categoryForm} className="inline-form" onSubmit={(event) => void save(event)}>
           <FormField label={t("分类名称", "Category name")}>
             <TextField
@@ -236,7 +236,7 @@ export function CategoriesPage() {
           )}
         </form>
         {categories.length ? (
-          <Table className="xocs-category-table" aria-label={t("分类列表", "Category list")}>
+          <Table className="category-management-table" aria-label={t("分类列表", "Category list")}>
             <thead>
               <tr>
                 <th>{t("名称", "Name")}</th>
@@ -248,8 +248,8 @@ export function CategoriesPage() {
             <tbody>
               {categories.map((item) => (
                 <tr key={item.id}>
-                  <td><span className="xocs-taxonomy-name">{item.sort_name}</span></td>
-                  <td className="xcss-title-cell">{item.sort_description || "—"}</td>
+                  <td><span className="admin-taxonomy-name">{item.sort_name}</span></td>
+                  <td className="admin-wrapping-cell">{item.sort_description || "—"}</td>
                   <td>{item.priority ?? 0}</td>
                   <td>
                     <div className="xcss-actions">

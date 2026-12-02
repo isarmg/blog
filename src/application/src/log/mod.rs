@@ -10,7 +10,7 @@ pub use rotating::RotatingLogFile;
 #[cfg(feature = "tracing")]
 mod tracing_layer;
 #[cfg(feature = "tracing")]
-pub use tracing_layer::BlogStructuredLayer;
+pub use tracing_layer::StructuredLogLayer;
 
 use chrono::{SecondsFormat, Utc};
 use serde::Serialize;

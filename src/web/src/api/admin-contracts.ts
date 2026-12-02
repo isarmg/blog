@@ -1,20 +1,20 @@
 import {
   hasNullableStrings,
   isCount,
-  isFamily,
+  isLoveJournalEntry,
   isFlag,
   isId,
   isInteger,
   isLetter,
   isLink,
-  isNewsEntry,
+  isArticleUpdate,
   isNote,
   isNullableId,
   isRecord,
   isSiteInfo,
   isWallPost,
   pageOf,
-  type Family,
+  type LoveJournalEntry,
   type Link,
   type PublicLetter,
   type SiteInfo,
@@ -43,7 +43,7 @@ export type Comment = {
   comment_content: string;
   create_time: string | null;
 };
-export type Resource = {
+export type MediaFile = {
   id: number;
   original_name: string | null;
   path: string | null;
@@ -61,7 +61,7 @@ export type Statistics = {
 export type AdminLink = Link & {
   status: number | null;
 };
-export type AdminFamily = Family & {
+export type AdminLoveJournalEntry = LoveJournalEntry & {
   status: number | null;
 };
 type UploadedImage = {
@@ -82,7 +82,7 @@ const isComment = (value: unknown): value is Comment =>
   isNullableId(value.user_id) &&
   typeof value.comment_content === "string" &&
   hasNullableStrings(value, ["comment_type", "username", "create_time"]);
-const isResource = (value: unknown): value is Resource =>
+const isMediaFile = (value: unknown): value is MediaFile =>
   isRecord(value) &&
   isId(value.id) &&
   (value.size === null || isCount(value.size)) &&
@@ -90,8 +90,8 @@ const isResource = (value: unknown): value is Resource =>
   hasNullableStrings(value, ["original_name", "path", "resource_type", "create_time"]);
 export const isAdminLink = (value: unknown): value is AdminLink =>
   isLink(value) && "status" in value && (value.status === null || isFlag(value.status));
-export const isAdminFamily = (value: unknown): value is AdminFamily =>
-  isFamily(value) && "status" in value && (value.status === null || isFlag(value.status));
+export const isAdminLoveJournalEntry = (value: unknown): value is AdminLoveJournalEntry =>
+  isLoveJournalEntry(value) && "status" in value && (value.status === null || isFlag(value.status));
 export const isStatistics = (value: unknown): value is Statistics =>
   isRecord(value) &&
   ["articles", "comments", "members", "categories"].every((key) =>
@@ -112,7 +112,7 @@ export const isUploadedImage = (value: unknown): value is UploadedImage =>
   value.size > 0 &&
   value.size <= 10 * 1024 * 1024;
 export const isCommentPage = pageOf(isComment),
-  isResourcePage = pageOf(isResource),
+  isMediaFilePage = pageOf(isMediaFile),
   isLinksPage = pageOf(isAdminLink),
   isTreePage = pageOf(isWallPost),
   isNotesPage = pageOf(isNote);
@@ -120,4 +120,4 @@ export const isSite = (value: unknown): value is AdminSite =>
   isSiteInfo(value) && "author_name" in value && typeof value.author_name === "string";
 export const isAdminLetter = (value: unknown): value is AdminLetter =>
   isLetter(value) && "is_public" in value && typeof value.is_public === "boolean";
-export const isNewsPage = pageOf(isNewsEntry);
+export const isArticleUpdatePage = pageOf(isArticleUpdate);

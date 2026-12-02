@@ -121,9 +121,10 @@ def links(text: str) -> list[tuple[int, str]]:
 
 
 def documents(root: Path) -> list[Path]:
-    paths = [root / 'README.md', root / 'AGENTS.md', root / 'RUST_CODING_RULES.md', root / 'test/README.md']
+    paths = [root / 'README.md', root / 'AGENTS.md', root / 'test/README.md']
     paths.extend((root / 'docs').rglob('*.md'))
     paths.extend((root / 'deploy').rglob('*.md'))
+    paths.extend((root / 'compliance').rglob('*.md'))
     paths.extend((root / 'src/tools').rglob('*.md'))
     return sorted(path for path in set(paths) if path.is_file())
 

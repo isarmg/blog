@@ -5,7 +5,7 @@ use blog_application::server_cli::ContractQuery as Query;
 use serde::Serialize;
 
 #[derive(Serialize, sqlx::FromRow)]
-pub(super) struct AdminResource {
+pub(super) struct MediaFile {
     id: i64,
     original_name: Option<String>,
     path: Option<String>,
@@ -14,10 +14,10 @@ pub(super) struct AdminResource {
     status: Option<i64>,
     create_time: Option<String>,
 }
-pub(super) async fn resources(
+pub(super) async fn list(
     State(state): State<AppState>,
     Query(query): Query<PageQuery>,
-) -> ApiResult<PageResult<AdminResource>> {
+) -> ApiResult<PageResult<MediaFile>> {
     let pagination = query.admin_bounds();
     let transaction = state.pool.begin().await?;
     let count = sqlx::query_scalar("SELECT COUNT(*) FROM resource");

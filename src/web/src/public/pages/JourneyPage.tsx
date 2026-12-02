@@ -3,9 +3,9 @@ import { safeHttpUrl } from "../../shared/site-media";
 import { isArticlePage } from "../../api/contracts";
 import { t } from "@xcss/web/admin-ui/i18n";
 import { BrowseError, BrowsePager, useBrowseFocus } from "../BrowsePager";
-import { PublicChrome } from "../PublicChrome";
+import { PublicPageLayout } from "../PublicPageLayout";
 import { languageHref } from "../../shared/language";
-import { ReferencePetals } from "../ReferencePetals";
+import { FallingPetals } from "../FallingPetals";
 import { useBrowseParams, useBrowseData, useCorrectedPage } from "../browse";
 import { publicCorner } from "../public-corners";
 
@@ -20,8 +20,8 @@ export function JourneyPage() {
   const { resultsRef, pagerRef, retryProps } = useBrowseFocus(data);
   useCorrectedPage(result, page, navigate);
   return (
-    <PublicChrome title="blog">
-      <ReferencePetals />
+    <PublicPageLayout title="blog">
+      <FallingPetals />
       <section
         ref={resultsRef}
         className="journey-page"
@@ -59,7 +59,7 @@ export function JourneyPage() {
                     {cover ? (
                       <img src={cover} alt="" loading="lazy" />
                     ) : (
-                      <span>xocs</span>
+                      <span>blog</span>
                     )}
                   </span>
                 </span>
@@ -94,6 +94,6 @@ export function JourneyPage() {
           onPageChange={setPage}
         />
       </section>
-    </PublicChrome>
+    </PublicPageLayout>
   );
 }

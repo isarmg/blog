@@ -24,7 +24,7 @@ import {
 import { FilePicker } from "../media/FilePicker";
 import { categoryOptions, usePublicCategories } from "../category-options";
 import { shouldConfirmCreation, type CreationRequest } from "../creation-request";
-import { ArticleNewsEditor } from "./ArticleNewsEditor";
+import { ArticleUpdateEditor } from "./ArticleUpdateEditor";
 import { adminPanelCorner } from "../admin-corners";
 
 const emptyArticle: ArticleInput = {
@@ -307,8 +307,8 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
   const accessPasswordIssue = !article.view_status
     && articlePasswordError(article.password, hasExistingPassword);
   const accessPasswordDescription = [
-    hasExistingPassword && "xocs-article-password-help",
-    accessPasswordIssue && "xocs-article-password-error",
+    hasExistingPassword && "article-password-help",
+    accessPasswordIssue && "article-password-error",
   ].filter(Boolean).join(" ") || undefined;
   return (
     <section className="xcss-content-stack">
@@ -364,7 +364,7 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
       ) : (
         <>
           <form className="editor-form" onSubmit={(event) => { event.preventDefault(); void save(); }}>
-            <fieldset className="xocs-fieldset" disabled={saving}>
+            <fieldset className="admin-form-fieldset" disabled={saving}>
               <FormField label={t("标题", "Title")}>
                 <TextField
                   required
@@ -468,7 +468,7 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
                       disabled={uploading}
                       value={contentVideo}
                       aria-invalid={invalidContentVideo || undefined}
-                      aria-describedby={invalidContentVideo ? "xocs-content-video-error" : undefined}
+                      aria-describedby={invalidContentVideo ? "article-content-video-error" : undefined}
                       onChange={event => {
                         setContentVideo(event.target.value);
                         setInvalidContentVideo(false);
@@ -482,7 +482,7 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
                     />
                   </FormField>
                   {invalidContentVideo && (
-                    <p id="xocs-content-video-error" className="xcss-danger" role="alert">
+                    <p id="article-content-video-error" className="xcss-danger" role="alert">
                       {t("请输入 MP4、WebM、YouTube 或哔哩哔哩视频地址。", "Enter an MP4, WebM, YouTube or Bilibili video URL.")}
                     </p>
                   )}
@@ -559,12 +559,12 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
                       />
                     </FormField>
                     {hasExistingPassword && (
-                      <span id="xocs-article-password-help" className="xocs-field-help">
+                      <span id="article-password-help" className="admin-field-help">
                         {t("留空则保留原密码", "Leave empty to keep the current password")}
                       </span>
                     )}
                     {accessPasswordIssue && (
-                      <p id="xocs-article-password-error" role="alert">
+                      <p id="article-password-error" role="alert">
                         {accessPasswordIssue}
                       </p>
                     )}
@@ -576,7 +576,7 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
                         change("tips", event.target.value || null)
                       }
                     />
-                    <span className="xocs-field-help">
+                    <span className="admin-field-help">
                       {t(
                         "显示在文章访问密码输入页。",
                         "Displayed on the article access password screen.",
@@ -586,7 +586,7 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
                 </div>
               )}
             </fieldset>
-            <div ref={saveFeedback} className="xocs-article-save">
+            <div ref={saveFeedback} className="article-save-controls">
               {saveFailure && <ErrorState>{saveFailure}</ErrorState>}
               <div className="xcss-actions">
                 <Button
@@ -611,7 +611,7 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
               </div>
             </div>
           </form>
-          {id && <ArticleNewsEditor key={id} id={id} onUnfinishedChange={onUnfinishedUpdateChange} />}
+          {id && <ArticleUpdateEditor key={id} articleId={id} onUnfinishedChange={onUnfinishedUpdateChange} />}
         </>
       )}
     </section>

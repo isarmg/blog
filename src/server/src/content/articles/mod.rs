@@ -2,7 +2,7 @@
 mod access;
 mod browse;
 mod manage;
-mod news;
+mod updates;
 
 use crate::{AppError, AppState, absent};
 use axum::{
@@ -17,7 +17,7 @@ pub(super) fn public_routes() -> Router<AppState> {
         .route("/api/v1/articles/{id}", get(access::public_article))
         .route("/api/v1/articles/{id}/access", get(access::article_access))
         .route("/api/v1/articles/{id}/unlock", post(access::unlock_article))
-        .route("/api/v1/articles/{id}/news", get(news::article_news))
+        .route("/api/v1/articles/{id}/news", get(updates::list_public))
 }
 
 pub(super) fn admin_routes() -> Router<AppState> {
@@ -34,12 +34,11 @@ pub(super) fn admin_routes() -> Router<AppState> {
         )
         .route(
             "/api/v1/content/articles/{id}/news",
-            get(news::admin_article_news).post(news::admin_create_article_news),
+            get(updates::list_admin).post(updates::create),
         )
         .route(
             "/api/v1/content/articles/{id}/news/{news_id}",
-            axum::routing::put(news::admin_update_article_news)
-                .delete(news::admin_delete_article_news),
+            axum::routing::put(updates::edit).delete(updates::delete),
         )
 }
 

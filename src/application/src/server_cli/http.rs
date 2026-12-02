@@ -15,8 +15,8 @@ use std::time::Duration;
 /// Total time allowed to receive one product JSON body, independent of progress.
 pub const JSON_BODY_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// Apply the same bounded correlation and error policy as xcss's native
-/// transport. Install this outside product input/authentication middleware.
+/// Apply the server transport's request ID and error policy to an Axum router.
+/// Install this outside product input and authentication middleware.
 pub async fn request_context_middleware(request: Request, next: Next) -> Response {
     crate::server_runtime::request_id_boundary(request, next).await
 }

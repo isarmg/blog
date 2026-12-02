@@ -20,7 +20,7 @@ import { useEffect, useMemo, useState } from "react";
 import { languageHref } from "../../shared/language";
 import { ArticleCard } from "../ArticleCard";
 import { ArticleCardCover } from "../ArticleCardCover";
-import { PublicChrome } from "../PublicChrome";
+import { PublicPageLayout } from "../PublicPageLayout";
 import { publicCorner } from "../public-corners";
 import { PublicDialog } from "../../shared/MediaPreview";
 
@@ -41,7 +41,7 @@ function HomeArticleCard({ item }: { item: ArticleSummary }) {
   );
 }
 
-function noticeList(value: string | null | undefined): string[] {
+function parseNoticeLines(value: string | null | undefined): string[] {
   if (!value) return [];
   try {
     const parsed: unknown = JSON.parse(value);
@@ -55,17 +55,24 @@ function noticeList(value: string | null | undefined): string[] {
     .map((item) => item.trim())
     .filter(Boolean);
 }
-const pushPrefixes = ["推送标题：", "推送封面：", "推送链接："];
+const recommendationFieldPrefixes = ["推送标题：", "推送封面：", "推送链接："];
+// Releases share this prefix so previously seen recommendations stay dismissed.
+const recommendationSeenStoragePrefix = "xocs-push:";
 
 function parseNotices(value: string | null | undefined) {
-  const lines = noticeList(value);
-  const [title, cover, link] = pushPrefixes.map((prefix) =>
+  const lines = parseNoticeLines(value);
+  const [title, cover, link] = recommendationFieldPrefixes.map((prefix) =>
     lines.find((line) => line.startsWith(prefix))?.slice(prefix.length),
   );
   const href = safeMediaUrl(link);
   return {
-    announcement: lines.filter((line) => !pushPrefixes.some((prefix) => line.startsWith(prefix))).join(" · "),
-    push: title && link && href ? { title, cover: safeMediaUrl(cover), href, key: `xocs-push:${link}` } : null,
+    announcement: lines.filter((line) => !recommendationFieldPrefixes.some((prefix) => line.startsWith(prefix))).join(" · "),
+    recommendation: title && link && href ? {
+      title,
+      cover: safeMediaUrl(cover),
+      href,
+      seenStorageKey: `${recommendationSeenStoragePrefix}${link}`,
+    } : null,
   };
 }
 
@@ -245,25 +252,25 @@ export function HomePage() {
   const [labels, setLabels] = useState<PublicLabel[]>([]);
   const [messages, setMessages] = useState<{ message: string }[]>([]);
   const [failure, setFailure] = useState("");
-  const [pushOpen, setPushOpen] = useState(false);
-  const { announcement, push } = useMemo(() => parseNotices(site?.notices), [site?.notices]);
+  const [recommendationOpen, setRecommendationOpen] = useState(false);
+  const { announcement, recommendation } = useMemo(() => parseNotices(site?.notices), [site?.notices]);
   useEffect(() => {
-    if (!push) return;
+    if (!recommendation) return;
     try {
-      if (window.localStorage.getItem(push.key) === "seen") return;
+      if (window.localStorage.getItem(recommendation.seenStorageKey) === "seen") return;
     } catch {
       /* Storage may be disabled. */
     }
     const timer = window.setTimeout(() => {
-      setPushOpen(true);
+      setRecommendationOpen(true);
       try {
-        window.localStorage.setItem(push.key, "seen");
+        window.localStorage.setItem(recommendation.seenStorageKey, "seen");
       } catch {
         /* Storage may be disabled. */
       }
     }, 2000);
     return () => window.clearTimeout(timer);
-  }, [push]);
+  }, [recommendation]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -312,7 +319,7 @@ export function HomePage() {
     return () => controller.abort();
   }, []);
   return (
-    <PublicChrome site={site} home>
+    <PublicPageLayout site={site} home>
       {failure && <p role="alert">{failure}</p>}
       <div className="home-layout">
         <HomeAside
@@ -392,38 +399,38 @@ export function HomePage() {
           })}
         </div>
       </div>
-      {pushOpen && push && (
-        <PublicDialog className="push-dialog" cornerRef={publicCorner.dialog} label={t("每日推荐", "Daily recommendation")}
-          onClose={() => setPushOpen(false)}>
+      {recommendationOpen && recommendation && (
+        <PublicDialog className="recommendation-dialog" cornerRef={publicCorner.dialog} label={t("每日推荐", "Daily recommendation")}
+          onClose={() => setRecommendationOpen(false)}>
             <button
-              className="push-close"
+              className="recommendation-close"
               ref={publicCorner.control}
               type="button"
               aria-label={t("关闭每日推荐", "Close daily recommendation")}
-              onClick={() => setPushOpen(false)}
+              onClick={() => setRecommendationOpen(false)}
             >
               ×
             </button>
             <h2>{t("每日推荐", "Daily recommendation")}</h2>
-            <h3>{push.title}</h3>
-            {push.cover && (
+            <h3>{recommendation.title}</h3>
+            {recommendation.cover && (
               <img
                 ref={publicCorner.photo}
-                src={push.cover}
+                src={recommendation.cover}
                 alt={t("推荐封面", "Recommended cover")}
               />
             )}
             <a
-              href={push.href}
+              href={recommendation.href}
               ref={publicCorner.control}
               target="_blank"
               rel="noopener noreferrer"
-              onClick={() => setPushOpen(false)}
+              onClick={() => setRecommendationOpen(false)}
             >
               {t("立即前往 →", "Visit now →")}
             </a>
         </PublicDialog>
       )}
-    </PublicChrome>
+    </PublicPageLayout>
   );
 }

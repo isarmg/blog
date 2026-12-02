@@ -193,11 +193,11 @@ export function SiteSettingsPage() {
       )}
       {site ? (
         <form
-          className="xocs-settings-form"
+          className="site-settings-form"
           onSubmit={(event) => void save(event)}
         >
           <fieldset
-            className="xocs-fieldset"
+            className="admin-form-fieldset"
             disabled={busy}
             aria-label={t("网站设置", "Site settings")}
           >
@@ -227,7 +227,7 @@ export function SiteSettingsPage() {
                       maxLength={200}
                       value={site.author_name}
                       aria-invalid={authorError ? true : undefined}
-                      aria-describedby={authorError ? "xocs-site-author-error" : undefined}
+                      aria-describedby={authorError ? "site-author-error" : undefined}
                       onChange={(event) => {
                         const name = event.target.value;
                         change("author_name", name);
@@ -236,13 +236,13 @@ export function SiteSettingsPage() {
                     />
                   </FormField>
                   {authorError && (
-                    <p id="xocs-site-author-error" className="xcss-danger" role="alert">
+                    <p id="site-author-error" className="xcss-danger" role="alert">
                       {authorError.message}
                     </p>
                   )}
                 </div>
               </div>
-              <p className="xocs-field-help">
+              <p className="admin-field-help">
                 {t(
                   "用于文章和随笔署名；管理员登录名与密码在右上角头像的账号设置中修改。",
                   "Used as the author of articles and notes. Change administrator sign-in credentials through the account settings avatar.",
@@ -257,7 +257,7 @@ export function SiteSettingsPage() {
                   onChange={(event) => change("notices", event.target.value)}
                 />
               </FormField>
-              <p id="site-notices-help" className="xocs-field-help">
+              <p id="site-notices-help" className="admin-field-help">
                 {t(
                   "使用 JSON 字符串数组或每行一条公告。",
                   "Use a JSON string array or one notice per line.",
@@ -265,7 +265,7 @@ export function SiteSettingsPage() {
               </p>
               <details>
                 <summary>{t("推送格式", "Promotion format")}</summary>
-                <p className="xocs-field-help">
+                <p className="admin-field-help">
                   {t(
                     "推送条目使用这些前缀：",
                     "Use these prefixes for promotion entries:",
@@ -290,7 +290,7 @@ export function SiteSettingsPage() {
             </section>
             <section ref={adminPanelCorner} className="xcss-content-panel">
               <h2>{t("随机封面", "Random covers")}</h2>
-              <p className="xocs-field-help">
+              <p className="admin-field-help">
                 {t(
                   "使用 JSON 图片地址数组或每行一个图片地址。",
                   "Use a JSON array of image URLs or one image URL per line.",

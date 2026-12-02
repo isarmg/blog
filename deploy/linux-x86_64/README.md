@@ -54,4 +54,4 @@ curl -fsS --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8081/r
 - 安装器只用于首次部署。实例目录必须是包外的新绝对路径，各段只用英文字母、数字、点、下划线或短横线。父级路径不能经过符号链接，须由 root 管理，并允许服务账号逐级进入。已存在的 `blog.service` 或其 drop-in 目录不会被覆盖。失败后保留部分安装供检查，不要对原目录强行重装。
 - 程序归 root 所有。配置为 `root:isarmg-blog`、权限 `0640`；配置目录权限 `0750`。`state/`、`media/`、`logs/`、`run/` 由服务账号所有，权限 `0700`。生产单元启用 `PrivateTmp` 和 `ProtectHome`，不接受 `/tmp`、`/var/tmp`、`/home`、`/root` 或 `/run/user` 下的实例目录。
 - 安装器只接受默认的 `ROOT/state`、`ROOT/media` 布局。手工部署外置状态或媒体目录时，须在 JSON 中指定真实路径，同时为服务账号和 systemd 单元配置相应的写入权限，见[配置参考](../../docs/configuration.md)。
-- 已安装实例由 `ROOT/maintenance.sh` 校验程序并以服务账号执行离线维护，不需要保留解压目录。停机检查、重置密码和备份步骤见[运行与排障](../../docs/operations.md)，数据库版本限制见[数据与请求约定](../../docs/contracts.md)。
+- 已安装实例由 `ROOT/maintenance.sh` 校验程序并以服务账号执行离线维护，不需要保留解压目录。停机检查、重置密码和备份步骤见[运行与排障](../../docs/operations.md)，数据库版本限制见[数据与请求约定](../../docs/data-and-request-contracts.md)。

@@ -29,7 +29,7 @@ flowchart LR
 
 Rust 单元测试通过条件模块声明连接到 `test/<组件>/unit/`，保持对原模块私有实现的访问；集成测试由 manifest 显式指定 `test/<组件>/integration/` 中的入口。浏览器场景位于 `test/browser/`，不随生产资源发布。测试入口和运行方法见[测试目录](../test/README.md)。
 
-精确的包、入口与依赖关系见[依赖文档](dependencies/README.md)和[Cargo 构建入口](RUST_SOURCE_ARCHITECTURE.md)。
+精确的包、入口与依赖关系见[依赖文档](dependencies/README.md)和[Cargo 构建入口](cargo-workspace.md)。
 
 ## 输入与错误边界
 
@@ -75,7 +75,7 @@ Linux 服务通过发布版依赖访问文件系统、事件循环和系统熵�
 
 `api/client.ts` 负责 HTTP 请求和可显示错误，`api/contracts.ts` 与 `api/admin-contracts.ts` 定义并校验响应数据。站点媒体的可空字段用 `null` 表示未配置。
 
-管理后台复用 `@xcss/web` 发布组件。公开页面使用 Blog 样式。导航、主要面板、文章卡和照片共用尺寸观察器，按元素尺寸生成 G3 曲线的 SVG 路径。样式入口见[界面样式](interface-design.md)。
+管理后台复用 `@xcss/web` 发布组件。公开页面使用 Blog 样式。导航、主要面板、文章卡和照片共用尺寸观察器，按元素尺寸生成 G3 曲线的 SVG 路径。样式入口见[界面样式](web-styles.md)。
 
 
 ## 资源构建
