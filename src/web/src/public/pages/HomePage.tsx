@@ -1,3 +1,4 @@
+import { requestedPage } from "../../shared/page-resource";
 import { safeMediaUrl } from "../../shared/site-media";
 import {
   isArticlePage,
@@ -277,7 +278,7 @@ export function HomePage() {
     const controller = new AbortController();
     const options = { signal: controller.signal };
     function loadArticles(filter: string) {
-      return request(`/api/v1/articles?size=6${filter}`, isArticlePage, options).then((result) => {
+      return request(`/api/v1/articles?size=6${filter}`, requestedPage(isArticlePage, 1, 6), options).then((result) => {
         if (!options.signal.aborted)
           setArticlePages((pages) => ({ ...pages, [filter]: result }));
       });

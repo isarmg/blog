@@ -26,6 +26,27 @@ spec.loader.exec_module(stager)
 
 
 class Staging(unittest.TestCase):
+    def test_publication_rolls_back_archive_if_checksum_already_exists(self):
+        publisher = ROOT / 'src/tools/packaging/publish_package.py'
+        with tempfile.TemporaryDirectory() as temporary:
+            work = Path(temporary)
+            source, output = work / 'staged', work / 'published'
+            source.mkdir()
+            output.mkdir()
+            (source / 'archive.tar.gz').write_bytes(b'archive')
+            (source / 'SHA256SUMS').write_bytes(b'new checksum')
+            (output / 'SHA256SUMS').write_bytes(b'previous checksum')
+            invocation = [sys.executable, '-I', '-B', publisher, source, output, 'archive.tar.gz']
+            result = subprocess.run(invocation, capture_output=True, check=False, timeout=10)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(list(output.iterdir()), [output / 'SHA256SUMS'])
+            self.assertEqual((output / 'SHA256SUMS').read_bytes(), b'previous checksum')
+
+            (output / 'SHA256SUMS').unlink()
+            subprocess.run(invocation, check=True, timeout=10)
+            self.assertEqual((output / 'archive.tar.gz').read_bytes(), b'archive')
+            self.assertEqual((output / 'SHA256SUMS').read_bytes(), b'new checksum')
+
     def test_release_rejects_multiple_output_directories_before_building(self):
         script = ROOT / 'src/operations/package-linux-x86_64.sh'
         with tempfile.TemporaryDirectory() as temporary:

@@ -1,3 +1,4 @@
+import { usePageResource } from "../../shared/page-resource";
 import { formatUtcTime } from "../../shared/utc-time";
 import {
   isArticlePage,
@@ -109,9 +110,10 @@ export function CategoriesPage() {
       : selected > 0
         ? `&sort_id=${selected}${label > 0 ? `&label_id=${label}` : ""}`
         : "";
-  const articleData = useResource(
+  const articleData = usePageResource(
     `/api/v1/articles?page=${page}&size=12${filter}`,
     isArticlePage,
+    page, 12,
     t("文章加载失败", "Unable to load articles"),
   );
   const categories = categoryData.value || [],

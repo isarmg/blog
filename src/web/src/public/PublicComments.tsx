@@ -1,3 +1,4 @@
+import { requestedPage } from "../shared/page-resource";
 import { formatUtcTime } from "../shared/utc-time";
 import { t } from "../shared/i18n";
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
@@ -90,7 +91,7 @@ function CommentReplies({
     setFailure("");
     void request(
       `${path}?page=${page}&size=5`,
-      isPublicCommentPage,
+      requestedPage(isPublicCommentPage, page, 5),
       { signal: controller.signal },
     )
       .then((value) => {
@@ -226,7 +227,7 @@ function CommentThread({
     const filter = kind === "article" ? `&article_id=${articleId}` : "";
     setLoading(true);
     setLoadFailure("");
-    void request(`${path}?page=${page}&size=10${filter}`, isPublicCommentPage, {
+    void request(`${path}?page=${page}&size=10${filter}`, requestedPage(isPublicCommentPage, page, 10), {
       signal: controller.signal,
     })
       .then((value) => {

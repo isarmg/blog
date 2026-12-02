@@ -1,6 +1,7 @@
 //! Media HTTP routes and the write/deletion transaction coordinators.
 use blog_application::admin_core::AuthenticatedIdentity;
 use blog_application::error::HttpStatus;
+mod deletion;
 mod formats;
 mod references;
 mod serve;
@@ -24,14 +25,12 @@ use axum::{
 };
 use blog_application::server_cli::ContractPath;
 use serde::Deserialize;
-use sqlx::Row;
 use std::{sync::Arc, time::Duration};
 use tokio::sync::{Semaphore, TryAcquireError};
 
 use self::{
     formats::{MediaFilename, MediaKind},
-    references::referenced,
-    storage::{UploadedMedia, not_found, reconcile_deletion, recover_failed_deletion},
+    storage::UploadedMedia,
 };
 use crate::{ApiResult, AppError, AppState, DeletionReceipt};
 
@@ -203,95 +202,11 @@ async fn delete_resource(
     state
         .scope
         .commit_tasks
-        .try_spawn(async move {
-            let _operation = owned.media_operations.lock().await;
-            let mut transaction = crate::content::begin_mutation(&owned.pool, &identity).await?;
-            let row = sqlx::query("SELECT path,type,store_type FROM resource WHERE id=?")
-                .bind(id)
-                .fetch_optional(&mut *transaction)
-                .await?
-                .ok_or_else(crate::absent)?;
-            let path: Option<&str> = row.try_get("path")?;
-            let kind: Option<&str> = row.try_get("type")?;
-            let storage: Option<&str> = row.try_get("store_type")?;
-            let filename = path
-                .and_then(|path| path.strip_prefix("/media/").and_then(MediaFilename::parse))
-                .filter(|filename| kind == Some(filename.format().kind().resource_type()))
-                .filter(|_| storage == Some("local"))
-                .ok_or(AppError::Public(
-                    HttpStatus::Conflict,
-                    "仅可删除本站上传的图片或视频",
-                ))?;
-            if path != Some(input.path.as_str()) {
-                return Err(AppError::Public(
-                    HttpStatus::Conflict,
-                    "文件记录已经改变，请刷新后重试",
-                ));
-            }
-            drop(row);
-            if referenced(&mut transaction, &filename).await? {
-                return Err(AppError::Public(
-                    HttpStatus::Conflict,
-                    "媒体仍被站内内容引用，请先移除引用",
-                ));
-            }
-            let media = owned.media.clone();
-            let name = filename.clone();
-            let (directory, moved) = tokio::task::spawn_blocking(move || {
-                use blog_application::fs_safety::{NoClobberPublish, PrivateDirectory};
-                let directory = std::sync::Arc::new(PrivateDirectory::open_existing(media)?);
-                let moved = NoClobberPublish::publish(
-                    &directory,
-                    &name.entry_name().as_relative(),
-                    &name.deletion_name().as_relative(),
-                );
-                Ok::<_, blog_application::fs_safety::Error>((directory, moved))
-            })
-            .await
-            .map_err(|source| AppError::Task {
-                message: "媒体删除失败",
-                source,
-            })??;
-            let deletion = async {
-                match moved {
-                    Ok(()) => {}
-                    // A row whose upload has already disappeared can still be removed.
-                    Err(error) if not_found(&error) => {}
-                    Err(error) => return Err(error.into()),
-                }
-                sqlx::query("DELETE FROM resource WHERE id=?")
-                    .bind(id)
-                    .execute(&mut *transaction)
-                    .await?;
-                Ok::<_, AppError>(())
-            }
-            .await;
-            if let Err(operation) = deletion {
-                if let Err(rollback) = transaction.rollback().await {
-                    return Err(AppError::DeletionRollback {
-                        operation: Box::new(operation),
-                        rollback,
-                    });
-                }
-                return Err(
-                    recover_failed_deletion(&owned.pool, &directory, &filename, operation).await,
-                );
-            }
-            if let Err(error) = transaction.commit().await {
-                return Err(recover_failed_deletion(
-                    &owned.pool,
-                    &directory,
-                    &filename,
-                    error.into(),
-                )
-                .await);
-            }
-            reconcile_deletion(&owned.pool, &directory, &filename).await?;
-            Ok(Json(DeletionReceipt::CONFIRMED))
-        })?
+        .try_spawn(async move { deletion::remove(&owned, &identity, id, &input.path).await })?
         .await
         .map_err(|source| AppError::Task {
             message: "媒体删除失败",
             source,
-        })?
+        })??;
+    Ok(Json(DeletionReceipt::CONFIRMED))
 }

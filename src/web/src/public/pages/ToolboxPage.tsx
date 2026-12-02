@@ -1,3 +1,4 @@
+import { usePageResource } from "../../shared/page-resource";
 import { safeHttpUrl, safeMediaUrl } from "../../shared/site-media";
 import { isLinkPage, type Link } from "../../api/contracts";
 import { t } from "../../shared/i18n";
@@ -7,7 +8,7 @@ import { PublicPageLayout } from "../PublicPageLayout";
 import { useSiteAppearance } from "../../shared/site-appearance";
 import { languageHref } from "../../shared/language";
 import { useBrowseParams, useCorrectedPage } from "../browse";
-import { useResource } from "../../shared/use-resource";
+
 import { publicCorner } from "../public-corners";
 
 const toolboxTabs = [
@@ -32,9 +33,10 @@ export function ToolboxPage() {
   const { params, navigate, page, setPage } = useBrowseParams();
   const tabParam = params.get("tab");
   const { id: tab, kind } = toolboxTabs.find(({ id }) => id === tabParam) ?? toolboxTabs[0];
-  const data = useResource(
+  const data = usePageResource(
     `/api/v1/links/page?kind=${kind}&page=${page}&size=24`,
     isLinkPage,
+    page, 24,
     t("内容加载失败", "Unable to load links"),
   );
   const result = data.value,

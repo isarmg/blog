@@ -1,3 +1,4 @@
+import { usePageResource } from "../../shared/page-resource";
 import { languageHref } from "../../shared/language";
 import { mediaBackground, safeImageUrl, safeMediaUrl } from "../../shared/site-media";
 import { parseUtcDate } from "../../shared/utc-time";
@@ -66,9 +67,10 @@ export function LovePage() {
   const love = journal.value?.[0];
   const [tab, setTab] = useState<Tab>("photos");
   const [notePage, setNotePage] = useState(1);
-  const noteRequest = useResource(
+  const noteRequest = usePageResource(
     tab === "notes" ? `/api/v1/notes/page?page=${notePage}&size=10` : null,
     isNotePage,
+    notePage, 10,
     t("记录加载失败", "Unable to load entries"),
     { detailedErrors: true },
   );

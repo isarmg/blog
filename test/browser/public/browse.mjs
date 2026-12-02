@@ -606,11 +606,43 @@ async function articleListReturn(browser, base) {
   } finally { await page.close(); }
 }
 
+async function rejectsMismatchedPage(browser, base) {
+  const page = await browser.newPage({ locale: 'en' });
+  try {
+    await mockApi(page, { authenticated: false });
+    let attempt = 0;
+    await page.route('**/api/v1/articles?*', route => {
+      const url = new URL(route.request().url());
+      if (url.searchParams.get('page') !== '2') return route.fallback();
+      const items = Array.from({ length: 13 }, (_, index) => ({
+        ...summary, id: index + 1, article_title: `Article ${index + 1}`,
+      }));
+      const result = pageOf(items, url);
+      attempt++;
+      if (attempt === 1) return route.fulfill({ json: { ...result, page: 1 } });
+      if (attempt === 2) return route.fulfill({ json: { ...result, size: 20 } });
+      return route.fulfill({ json: result });
+    });
+    await page.goto(base + '/sort?lang=en&page=2');
+    const retry = page.getByRole('button', { name: 'Try again', exact: true });
+    const article = page.getByRole('link', { name: 'Article 13', exact: true });
+    await expect(retry).toBeVisible();
+    await expect(article).toHaveCount(0);
+    await retry.click();
+    await expect(retry).toBeVisible();
+    await expect(article).toHaveCount(0);
+    await retry.click();
+    await expect(article).toBeVisible();
+    await expect(page).toHaveURL(/page=2$/);
+  } finally { await page.close(); }
+}
+
 export const browse = {
   'toolbox groups': toolboxGroups,
   'toolbox pager': toolboxPager,
   'browse page fallback': browsePageFallback,
   'browse pager recovery': browsePagerRecovery,
+  'rejects mismatched page responses': rejectsMismatchedPage,
   'search status': searchStatus,
   'filter retry focus': filterRetryFocus,
   'stale category filters': staleCategoryFilters,

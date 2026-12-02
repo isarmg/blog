@@ -106,6 +106,4 @@ python3 -I -B "$source_root/src/operations/stage-package.py" "$server_binary" "$
 [[ "$(git -C "$source_root" rev-parse HEAD)" = "$source_revision" && -z "$(git -C "$source_root" status --porcelain=v1 --untracked-files=all)" ]] || { echo 'Private source snapshot changed during build.' >&2; exit 1; }
 [[ "$(git -C "$original_source" rev-parse HEAD)" = "$source_revision" && "$(git -C "$original_source" rev-parse "refs/tags/v$version^{commit}")" = "$source_revision" ]] || { echo 'Release identity changed during build.' >&2; exit 1; }
 [[ -z "$(git -C "$original_source" status --porcelain=v1 --untracked-files=all)" ]] || { echo 'Source changed during build.' >&2; exit 1; }
-# Publish without replacing an existing asset if another producer races us.
-ln "$work/packed/SHA256SUMS" "$output/SHA256SUMS"
-ln "$work/packed/$archive" "$output/$archive"
+python3 -I -B "$source_root/src/tools/packaging/publish_package.py" "$work/packed" "$output" "$archive"

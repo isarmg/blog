@@ -1,3 +1,4 @@
+import { usePageResource } from "../../shared/page-resource";
 import { formatUtcTime } from "../../shared/utc-time";
 import { safeHttpUrl } from "../../shared/site-media";
 import { isArticlePage } from "../../api/contracts";
@@ -7,15 +8,16 @@ import { PublicPageLayout } from "../PublicPageLayout";
 import { languageHref } from "../../shared/language";
 import { FallingPetals } from "../FallingPetals";
 import { useBrowseParams, useCorrectedPage } from "../browse";
-import { useResource } from "../../shared/use-resource";
+
 import { publicCorner } from "../public-corners";
 
 export function JourneyPage() {
   const title = t("游记", "Travels");
   const { navigate, page, setPage } = useBrowseParams();
-  const data = useResource(
+  const data = usePageResource(
     `/api/v1/articles?page=${page}&size=20`,
     isArticlePage,
+    page, 20,
     t("游记加载失败", "Unable to load travels"),
   );
   const result = data.value;

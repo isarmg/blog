@@ -1,3 +1,4 @@
+import { requestedPage } from "../shared/page-resource";
 import { t } from "../shared/i18n";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { publicErrorMessage, request } from "../api/client";
@@ -17,7 +18,7 @@ async function readPhotoPage(page: number, classify: string, signal: AbortSignal
   const filter = classify ? `&classify=${encodeURIComponent(classify)}` : "";
   const result = await request(
     `/api/v1/links/page?kind=lovePhoto&page=${page}&size=12${filter}`,
-    isLinkPage,
+    requestedPage(isLinkPage, page, 12),
     { signal },
   );
   return {

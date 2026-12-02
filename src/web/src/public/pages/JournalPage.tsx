@@ -1,3 +1,4 @@
+import { usePageResource } from "../../shared/page-resource";
 import { isNotePage } from "../../api/contracts";
 import { t } from "../../shared/i18n";
 import { useState } from "react";
@@ -6,16 +7,17 @@ import { BrowseError, BrowsePager, useBrowseFocus } from "../BrowsePager";
 import { NoteCard } from "../NoteCard";
 import { PublicPageLayout } from "../PublicPageLayout";
 import { useBrowseParams, useCorrectedPage } from "../browse";
-import { useResource } from "../../shared/use-resource";
+
 import { publicCorner } from "../public-corners";
 
 export function JournalPage() {
   const title = t("随笔", "Journal");
   const { navigate, page, setPage } = useBrowseParams();
   const [lightbox, setLightbox] = useState<ImagePreview | null>(null);
-  const data = useResource(
+  const data = usePageResource(
     `/api/v1/notes/page?page=${page}`,
     isNotePage,
+    page, 10,
     t("内容加载失败", "Unable to load content"),
     { detailedErrors: true },
   );

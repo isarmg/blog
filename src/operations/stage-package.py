@@ -15,6 +15,7 @@ sys.dont_write_bytecode = True
 SOURCE = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SOURCE / 'src/tools/packaging'))
 import package
+from publish_package import publish
 
 TARGET = 'x86_64-unknown-linux-gnu'
 WEB_LICENSES = ('THIRD_PARTY_LICENSES.md', 'OFL.txt', 'CJK-LICENSE.txt', 'NORMAL-LICENSE.txt')
@@ -199,9 +200,10 @@ def build(binary, metadata, output, *, kind='candidate'):
         if before != current_source_stamp():
             raise ValueError('source changed while staging Blog package material')
         package.write_manifest(stage, native, kind, identity['source_tree_sha256'], identity['source_dirty'])
-        archive = output / f'blog-{version}-linux-x86_64.tar.gz'
+        packed = work / 'packed'
+        packed.mkdir(mode=0o700)
+        archive = packed / f'blog-{version}-linux-x86_64.tar.gz'
         epoch = int(command(['git', 'show', '-s', '--format=%ct', identity['source_revision']]).strip())
-        output.mkdir(mode=0o700)
         with archive.open('xb') as raw, gzip.GzipFile(filename='', fileobj=raw, mode='wb', mtime=epoch) as compressed:
             with tarfile.open(fileobj=compressed, mode='w', format=tarfile.PAX_FORMAT) as tar:
                 for path in [stage, *sorted(stage.rglob('*'))]:
@@ -215,8 +217,10 @@ def build(binary, metadata, output, *, kind='candidate'):
                     else:
                         tar.addfile(entry)
         _, digest = package.digest_regular(archive, package.MAX_BYTES)
-        write(output / 'SHA256SUMS', (digest + '  ' + archive.name + '\n').encode('ascii'))
-    return archive
+        write(packed / 'SHA256SUMS', (digest + '  ' + archive.name + '\n').encode('ascii'))
+        output.mkdir(mode=0o700)
+        publish(packed, output, archive.name)
+    return output / archive.name
 
 
 def main():

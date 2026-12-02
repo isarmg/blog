@@ -1,3 +1,4 @@
+import { requestedPage } from "../shared/page-resource";
 import type { Page } from "../api/contracts";
 import type { ResponseValidator } from "../api/client";
 import { t } from "../shared/i18n";
@@ -127,8 +128,7 @@ export function useAdminPage<T>(
     void client
       .request(
         url,
-        (value): value is Page<T> =>
-          validate(value) && value.page === page && value.size === size,
+        requestedPage(validate, page, size),
         { signal: controller.signal },
       )
       .then((value) => {
