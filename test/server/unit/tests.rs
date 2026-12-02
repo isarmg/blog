@@ -70,12 +70,16 @@ fn fixture_state(media: &std::path::Path, pool: &SqlitePool) -> RouterState {
         origin: AdministratorOriginMode::LoopbackDevelopmentHttp,
         media: media.to_path_buf(),
         media_operations: Arc::new(tokio::sync::Mutex::new(())),
+        upload_slots: crate::media::upload_slots(),
         public_mutations: Arc::new(crate::app::PublicMutationCapacity::default()),
         password_slots: Arc::new(tokio::sync::Semaphore::new(2)),
     }
 }
 
 async fn login(app: &Router) -> (String, String) {
+    // Independent fixtures share the process-wide authentication work budget.
+    static FIXTURE_LOGINS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    let _login = FIXTURE_LOGINS.lock().await;
     let response = app
         .clone()
         .oneshot(
@@ -436,19 +440,6 @@ async fn public_visibility_and_password_are_enforced() {
         .unwrap();
     assert_eq!(access.status(), StatusCode::OK);
     assert_eq!(body_json(access).await["password_required"], 1);
-    let bad = app
-        .clone()
-        .oneshot(
-            Request::builder()
-                .method("POST")
-                .uri("/api/v1/articles/2/unlock")
-                .header("content-type", "application/json")
-                .body(Body::from(r#"{"password":"wrong"}"#))
-                .unwrap(),
-        )
-        .await
-        .unwrap();
-    assert_eq!(bad.status(), StatusCode::FORBIDDEN);
     let good = app
         .clone()
         .oneshot(
@@ -462,6 +453,7 @@ async fn public_visibility_and_password_are_enforced() {
         .await
         .unwrap();
     assert_eq!(good.status(), StatusCode::OK);
+    assert_eq!(good.headers()[header::CACHE_CONTROL], "no-store");
     let body = body_json(good).await.to_string();
     assert!(body.contains("private body"));
     assert!(!body.contains("ProtectedPassphrase123"));

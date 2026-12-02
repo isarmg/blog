@@ -8,28 +8,32 @@ async function checkHeaderScrolling(page, width, english) {
   const articleUrl = page.url();
   const header = page.locator('.public-header');
   const homeLink = header.locator(`nav > a[href="/?lang=${english ? 'en' : 'zh-CN'}"]`);
+  const headerBottom = () => header.evaluate(node => node.getBoundingClientRect().bottom);
+  const show = () => expect.poll(headerBottom).toBeGreaterThan(0);
+  const hide = () => expect.poll(headerBottom).toBeLessThanOrEqual(0);
   await expect(page.locator('.comment-form textarea')).toBeVisible();
-  await expect(header).toBeVisible();
+  await page.locator('#public-content').evaluate(node => { node.style.minHeight = '1800px'; });
+  await show();
   await page.evaluate(() => scrollTo(0, 180));
-  await expect(header).toBeHidden();
+  await hide();
   await page.evaluate(() => scrollBy(0, -60));
-  await expect(header).toBeVisible();
+  await show();
   await page.evaluate(async () => { scrollBy(0, 1); await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))); });
-  await expect(header).toBeVisible();
+  await show();
   await page.evaluate(() => scrollBy(0, 100));
-  await expect(header).toBeHidden();
+  await hide();
   await page.evaluate(() => scrollTo(0, 0));
-  await expect(header).toBeVisible();
+  await show();
   if (width === 390) {
     await page.getByRole('button', { name: english ? 'Open navigation' : '打开导航', exact: true }).click();
     await page.evaluate(() => scrollTo(0, 180));
-    await expect(header).toBeVisible();
+    await show();
     await expect(page.locator('.public-header nav')).toBeVisible();
     await page.getByRole('button', { name: english ? 'Close navigation' : '关闭导航', exact: true }).click();
     await page.evaluate(() => scrollBy(0, 100));
-    await expect(header).toBeHidden();
+    await hide();
     await page.evaluate(() => scrollTo(0, 0));
-    await expect(header).toBeVisible();
+    await show();
   }
   if (width === 390) {
     await page.getByRole('button', { name: english ? 'Open navigation' : '打开导航', exact: true }).click();
@@ -42,21 +46,22 @@ async function checkHeaderScrolling(page, width, english) {
   await expect(page.getByRole('heading', { name: english ? 'Believe in the power of stories' : '相信记录的力量', exact: true })).toBeVisible();
   await page.goto(articleUrl);
   await expect(page.locator('.comment-form textarea')).toBeVisible();
+  await page.locator('#public-content').evaluate(node => { node.style.minHeight = '1800px'; });
   if (width === 390) await page.getByRole('button', { name: english ? 'Open navigation' : '打开导航', exact: true }).click();
   await homeLink.focus();
   await page.keyboard.press('Tab');
   await expect(header.locator(`nav > a[href="/love?lang=${english ? 'en' : 'zh-CN'}"]`)).toBeFocused();
   if (width === 390) await page.getByRole('button', { name: english ? 'Close navigation' : '关闭导航', exact: true }).click();
-  await page.locator('.public-header .brand').focus();
+  await header.locator('.public-header-controls button').first().focus();
   await page.keyboard.press('Tab');
   await expect.poll(() => page.evaluate(() => document.activeElement?.matches('.public-header :focus-visible'))).toBe(true);
   await page.evaluate(() => scrollTo(0, 180));
-  await expect(header).toBeVisible();
+  await show();
   await page.evaluate(() => document.activeElement.blur());
   await page.evaluate(() => scrollBy(0, 100));
-  await expect(header).toBeHidden();
+  await hide();
   await page.evaluate(() => scrollTo(0, 0));
-  await expect(header).toBeVisible();
+  await show();
 }
 
 const server = await preview();
@@ -134,12 +139,10 @@ try {
           }
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
           const header = await page.locator('.public-header').evaluate(element => {
-            const surface = element.querySelector(':scope > [data-xcss-server-corner-decoration]') || element;
-            const style = getComputedStyle(surface);
+            const style = getComputedStyle(element);
             return { background: style.backgroundColor, blur: style.backdropFilter };
           });
-          const alpha = Number(header.background.split(',').at(-1).replace(')', ''));
-          assert.ok(alpha > .4 && alpha < .8, JSON.stringify(header)); assert.match(header.blur, /blur\(16px\)/);
+          assert.deepEqual(header, { background: 'rgba(0, 0, 0, 0)', blur: 'none' });
         }
         if (width === 1920 && english) {
           await page.goto(`${base}/article/1?lang=en`);
@@ -186,7 +189,7 @@ try {
         }
         assert.deepEqual(retiredRequests, []); assert.deepEqual(errors, []);
         await context.close();
-        console.log(`${engine.name()} ${width}px ${language}: header scrolling, anonymous comments, replies, retries and frosted navigation passed`);
+        console.log(`${engine.name()} ${width}px ${language}: header scrolling, anonymous comments, replies, retries and transparent navigation passed`);
       }
     } finally { await browser.close(); }
   }

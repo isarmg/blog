@@ -11,4 +11,16 @@
   .public-site.public-page [data-public-corner="photo"]:focus-visible {
     outline-offset: -4px;
   }
+
+  /* Keep the native border continuous when custom border contours are unavailable. */
+  .public-site.public-page [data-public-corner-border] {
+    clip-path: none;
+  }
+
+  @supports (border-shape: path("M0 0H1V1Z") border-box path("M0 0H1V1Z") border-box) {
+    .public-site.public-page [data-public-corner-border="shaped"] {
+      border-radius: 0;
+      border-shape: var(--public-corner-border-shape);
+    }
+  }
 }

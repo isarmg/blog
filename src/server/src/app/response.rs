@@ -97,28 +97,22 @@ impl AppError {
             | Self::DeletionRecovery { .. } => HttpStatus::Internal,
         }
     }
-
-    pub(crate) fn envelope(&self) -> blog_application::error::ErrorEnvelope {
-        blog_application::error::ErrorEnvelope::with_code(
-            self.status().error_code(),
-            self.to_string(),
-        )
-    }
 }
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
         use std::error::Error as _;
+        let status = self.status();
         if self.source().is_some() {
             tracing::error!(
                 event = "blog.http.operation_failed",
                 component = "http",
-                error_code = self.status().code(),
+                error_code = status.code(),
                 operation = %self,
                 "request operation failed"
             );
         }
-        let envelope = self.envelope();
-        let status = StatusCode::from_u16(self.status().status())
+        let envelope = blog_application::error::ErrorEnvelope::new(status, self.to_string());
+        let status = StatusCode::from_u16(status.status())
             .expect("invariant: HTTP error statuses are valid");
         let mut response = (status, Json(envelope)).into_response();
         response.headers_mut().insert(

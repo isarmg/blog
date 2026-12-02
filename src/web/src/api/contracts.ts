@@ -1,7 +1,5 @@
-import { siteMediaFields, type SiteMedia } from "../shared/site-media";
+import { siteMediaKeys, type SiteMedia } from "../shared/site-media";
 import type { ResponseValidator } from "./client";
-
-const siteMediaKeys = siteMediaFields.map(([key]) => key);
 
 export type ArticleSummary = {
   id: number;

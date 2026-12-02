@@ -97,7 +97,7 @@ try {
       await expect(outline.first()).toHaveAttribute('href','#section-1');
       await outline.first().click();assert.ok(page.url().endsWith('#section-1'));
       await expect(body.locator('table')).toHaveCount(1);
-      await expect(body.locator('del')).toHaveText('old');
+      await expect(body.locator('s, del')).toHaveText('old');
       assert.ok(await body.locator('p').filter({hasText:'A line'}).locator('br').count());
       result.groups.push('headings, outline IDs, navigation, soft breaks, table and strikethrough');
 
@@ -124,13 +124,14 @@ try {
       await dialog.getByRole('button',{name:'Close image',exact:true}).click();await expect(dialog).toHaveCount(0);
       await expect(image).toBeFocused();
       const articleUrl=page.url();
-      const linkedImage=body.getByRole('button',{name:'View image: Linked photo',exact:true});
+      const linkedImage=body.getByRole('link',{name:'Linked photo',exact:true});
+      await expect(linkedImage.locator('img')).not.toHaveAttribute('role','button');
       await linkedImage.click();
-      await expect(dialog).toBeVisible();
-      assert.equal(page.url(),articleUrl,'Opening a linked image must keep the current article');
-      await dialog.getByRole('button',{name:'Close image',exact:true}).click();await expect(dialog).toHaveCount(0);
-      await expect(linkedImage).toBeFocused();
-      result.groups.push('image alt escaping, keyboard and pointer activation, linked-image navigation suppression, lightbox and focus restoration');
+      await expect.poll(()=>new URL(page.url()).pathname).toBe('/sort');
+      assert.equal(new URL(page.url()).searchParams.get('linked_image'),'1');
+      await expect(dialog).toHaveCount(0);
+      await page.goto(articleUrl);
+      result.groups.push('image alt escaping, keyboard lightbox and focus restoration, author-provided image link navigation');
 
       await expect(body.locator('script,svg,math,style,iframe,object,embed')).toHaveCount(0);
       await expect(body.locator('img')).toHaveCount(2);

@@ -1,4 +1,4 @@
-import { safeImageUrl } from "../../shared/MediaPreview";
+import { safeImageUrl } from "../../shared/site-media";
 
 export function ModerationPhoto({ src, label, onOpen }: {
   src: string | null;

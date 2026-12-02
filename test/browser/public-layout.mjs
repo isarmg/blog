@@ -108,7 +108,7 @@ async function widthCheck(page, wideSelector) {
   const result = await page.evaluate(selector => ({ viewport: innerWidth, scroll: document.documentElement.scrollWidth,
     content: selector ? document.querySelector(selector)?.getBoundingClientRect().width : null }), wideSelector);
   assert.ok(result.scroll <= result.viewport, `${page.url()}: ${JSON.stringify(result)}`);
-  if (result.viewport >= 1440 && wideSelector) assert.ok(result.content >= Math.min(result.viewport, wideSelector === '.love-hero-inner' ? 1200 : wideSelector === '.love-content' ? 1600 : 1920) * .87, `${wideSelector} is too narrow: ${JSON.stringify(result)}`);
+  if (result.viewport >= 1440 && wideSelector) assert.ok(result.content >= Math.min(result.viewport, wideSelector === '.love-content' ? 1600 : 1920) * .87, `${wideSelector} is too narrow: ${JSON.stringify(result)}`);
 }
 async function checkPhotoContour(photo) {
   await expect(photo).toHaveCSS('clip-path', /^path\("M.+Z"\)$/i);
@@ -194,6 +194,13 @@ try {
           await page.goto(`${base}${path}?lang=en`);
           await page.locator(readySelector).waitFor({ state: 'visible', timeout: 30000 });
           await widthCheck(page, selector);
+          if (path === '/menory' || path === '/jotting') {
+            const heading = page.locator('main h1');
+            await expect(heading).toHaveText(path === '/menory' ? 'Travels' : 'Journal');
+            await expect(page.locator('.compact-hero')).toHaveCount(0);
+            const gap = await heading.evaluate(node => node.getBoundingClientRect().top - document.querySelector('.public-header').getBoundingClientRect().bottom);
+            assert.ok(gap >= 8 && gap <= 32, `${path} starts close to the header without overlap: ${gap}px`);
+          }
           if (path === '/') {
             await expect(page.locator('.article-card-excerpt')).toHaveCount(0);
             await expect(page.locator('.article-card h3').first()).toHaveText(longArticleTitle);
@@ -202,9 +209,15 @@ try {
           if (path === '/menory') {
             await expect(page.locator('.journey-item')).toHaveCount(15);
             const geometry = await page.locator('.journey-grid').evaluate(grid => ({ columns: getComputedStyle(grid).gridTemplateColumns.split(' ').length, pictures: [...grid.querySelectorAll('.journey-image')].map(node => ({ ratio: node.clientWidth / node.clientHeight, fit: getComputedStyle(node.querySelector('img')).objectFit })), rows: [...grid.querySelectorAll('.journey-item')].map(node => node.getBoundingClientRect().top) }));
-            assert.equal(geometry.columns, width >= 1001 ? 5 : 2);
+            assert.equal(geometry.columns, width > 1200 ? 5 : 1);
             assert.ok(geometry.pictures.every(item => Math.abs(item.ratio - 16 / 10) < .02 && item.fit === 'cover'), 'Journey pictures fill 16:10 frames with uniform scaling');
-            if (width >= 1001) assert.equal(geometry.rows.filter(top => Math.abs(top - geometry.rows[0]) < 2).length, 5);
+            if (width > 1200) assert.equal(geometry.rows.filter(top => Math.abs(top - geometry.rows[0]) < 2).length, 5);
+            await page.evaluate(() => document.fonts.ready);
+            assert.ok(await page.locator('.journey-item time').evaluateAll(dates => dates.every(date => {
+              const text = document.createRange();
+              text.selectNodeContents(date);
+              return text.getClientRects().length === 1;
+            })), 'Every UTC timestamp fits on one line');
             await checkPhotoContour(page.locator('.journey-picture').first());
           }
           if (path === '/travel' || path === '/love') {
@@ -231,11 +244,44 @@ try {
           }
           assert.equal(await page.getByRole('alert').count(), 0, path);
         }
-        await widthCheck(page, '.love-hero-inner');
-        await expect(page.locator('.love-clock [data-unit=days] strong')).toHaveText('7');
-        await expect(page.locator('.love-clock [data-unit=years] strong')).toHaveText('0');
-        await expect(page.locator('.love-wave')).toBeVisible();
-        await checkCircularAvatar(page.locator('.love-avatar').first());
+        const intro = page.locator('.love-intro');
+        const profiles = intro.locator('.love-pair');
+        await expect(profiles).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+        await expect(profiles).toHaveCSS('background-image', 'none');
+        await expect(profiles.locator('> div > strong')).toHaveText(['Lin', 'Yu']);
+        await expect(profiles.locator('.love-avatar')).toHaveCount(2);
+        await expect(page.locator('.love-page').getByRole('heading', { level: 1 })).toHaveCount(1);
+        await checkCircularAvatar(profiles.locator('.love-avatar').first());
+        await checkCircularAvatar(profiles.locator('.love-avatar').last());
+        const clock = intro.locator('.love-clock');
+        await expect(clock.locator('[data-unit=days] strong')).toHaveText('7');
+        await expect(clock.locator('[data-unit=years] strong')).toHaveText('0');
+        const alignment = await intro.evaluate(section => {
+          const [left, right] = [...section.querySelectorAll('.love-avatar')].map(avatar => avatar.getBoundingClientRect());
+          const clockBox = section.querySelector('.love-clock').getBoundingClientRect();
+          const timerBox = section.querySelector('.love-timer').getBoundingClientRect();
+          const header = document.querySelector('.public-header').getBoundingClientRect();
+          return {
+            profiles: (left.left + right.right) / 2,
+            clock: (clockBox.left + clockBox.right) / 2,
+            page: document.documentElement.clientWidth / 2,
+            separation: right.left - left.right,
+            topGap: left.top - header.bottom,
+            bottomGap: innerHeight - timerBox.bottom,
+            fits: timerBox.bottom - left.top + header.bottom + 60 <= innerHeight,
+            introBottom: section.getBoundingClientRect().bottom,
+          };
+        });
+        assert.ok(Math.abs(alignment.profiles - alignment.page) <= 1 && Math.abs(alignment.clock - alignment.page) <= 1,
+          'The profiles and clock share the page centerline');
+        assert.ok(alignment.separation >= 8 && alignment.separation <= 200, 'The profiles read as one pair');
+        assert.ok(alignment.topGap >= 29, 'Profiles clear the fixed header');
+        if (alignment.fits) {
+          assert.ok(Math.abs(alignment.topGap - alignment.bottomGap) <= 1,
+            'The profiles and timer are centered vertically below the header');
+        } else {
+          assert.ok(alignment.introBottom >= innerHeight, 'The intro can expand beyond a short viewport');
+        }
         await expect(page.locator('.love-tab-icon')).toHaveCount(3);
         await expect(page.getByRole('link', { name: 'A letter for you', exact: true })).toHaveAttribute('href', '/letter?lang=en');
         await expect(page.locator('.love-countdown')).toContainText('Today is the day');

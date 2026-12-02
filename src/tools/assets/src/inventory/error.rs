@@ -1,6 +1,6 @@
 use std::{io, path::PathBuf};
 
-/// Failures while accepting source files and their provenance receipts.
+/// Failures while reading and hashing source files.
 #[derive(Debug, thiserror::Error)]
 pub enum InventoryError {
     #[error("invalid relative source path {path}")]
@@ -33,28 +33,8 @@ pub enum InventoryError {
         #[source]
         source: io::Error,
     },
-    #[error("parse source receipt {path}")]
-    Receipt {
-        path: PathBuf,
-        #[source]
-        source: serde_json::Error,
-    },
-    #[error("source receipt is missing {0}")]
-    MissingEvidence(&'static str),
-    #[error("maintained source requires ownership and a local modification record")]
-    Ownership,
-    #[error("original source evidence differs from its recorded digest: {0}")]
-    OriginalEvidenceChanged(String),
-    #[error("historical source package identity changed")]
-    OriginalIdentityChanged,
-    #[error("original license and copyright notices must be preserved")]
-    LicenseChanged,
-    #[error("embedded Web builder requires ORIGIN.json")]
-    MissingBuilderOrigin,
-    #[error("builder is outside its repository layout")]
-    BuilderLayout,
-    #[error("Web builder must be the repository-maintained blog-assets implementation")]
-    BuilderIdentity,
+    #[error("source receipt is missing Web package-lock.json")]
+    MissingWebLock,
     #[error(
         "builder executable is stale or differs from vendored source ({0}); rebuild src/tools/assets with --locked"
     )]

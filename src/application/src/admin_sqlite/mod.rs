@@ -364,17 +364,17 @@ impl AdministratorStore for SqliteAdministratorStore {
         session_id: &Identifier,
         now_micros: u64,
         event: SecurityAuditEvent,
-    ) -> Result<(), Error> {
+    ) -> Result<bool, Error> {
         require_action(&event, SecurityAction::SessionRevoked)?;
         let mut transaction = self.pool.begin().await?;
         let changed = sqlx::query("UPDATE _common_admin_sessions SET revoked_at_micros=? WHERE session_id=? AND revoked_at_micros IS NULL")
             .bind(to_i64(now_micros)?).bind(session_id.as_str()).execute(&mut *transaction).await?;
         if changed.rows_affected() != 1 {
-            return Err(Error::SessionNotActive);
+            return Ok(false);
         }
         insert_audit(&mut transaction, &event).await?;
         transaction.commit().await?;
-        Ok(())
+        Ok(true)
     }
 }
 
@@ -544,8 +544,6 @@ pub enum Error {
     AdministratorNotFound(String),
     #[error("administrator is inactive or its session revision changed")]
     AdministratorNotEligible,
-    #[error("session is absent, revoked, or expired")]
-    SessionNotActive,
     #[error("stored administrator/session data violates the current contract")]
     InvalidStoredRecord,
     #[error("failed to open the authentication database identity")]

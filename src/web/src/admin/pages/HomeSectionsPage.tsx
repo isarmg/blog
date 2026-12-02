@@ -1,19 +1,19 @@
 import { isHomeSections, type HomeSection } from "../../api/contracts";
 import { DisplayError, publicErrorMessage } from "../../api/client";
-import { t } from "@xcss/web/admin-ui/i18n";
+import { t } from "../../shared/i18n";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { useAdminApplication } from "@xcss/web/admin-shell";
+import { useAdminApplication } from "../shell";
 import {
   Button,
   ErrorState,
-  FormField,
   LoadingState,
   PageHeader,
   Select,
   Table,
   TextField,
-} from "@xcss/web/admin-ui";
+} from "../ui";
 import { categoryOptions, usePublicCategories } from "../category-options";
+import { exceedsCharacterLimit, normalizeText } from "../../shared/text-input";
 
 type Kind = HomeSection["kind"];
 
@@ -26,6 +26,7 @@ export function HomeSectionsPage() {
   const savePending = useRef<AbortController | null>(null);
   const saveButtonId = useId();
   const movedButton = useRef<HTMLButtonElement | null>(null);
+  const nextDraftId = useRef(-1);
   const [version, setVersion] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
@@ -77,15 +78,30 @@ export function HomeSectionsPage() {
       return next;
     });
   }
+  function addSection() {
+    const draft: HomeSection = {
+      id: nextDraftId.current--,
+      title: t("新栏目", "New section"),
+      kind: "category",
+      sort_id: categories?.[0]?.id ?? null,
+      priority: 0,
+      enabled: true,
+    };
+    setRows((current) => current && current.length < 12 ? [...current, draft] : current);
+  }
   async function save() {
     if (!rows || savePending.current) return;
+    if (!rows.some((item) => item.enabled)) {
+      setFailure(t("请至少保留一个启用的栏目。", "Keep at least one home section enabled."));
+      return;
+    }
     const controller = new AbortController();
     savePending.current = controller;
     setFailure("");
     setSaving(true);
     try {
       const payload = rows.map((item, index) => ({
-        title: item.title.trim(),
+        title: normalizeText(item.title),
         kind: item.kind,
         sort_id: item.kind === "category" ? item.sort_id : null,
         priority: index * 10,
@@ -93,13 +109,14 @@ export function HomeSectionsPage() {
       }));
       if (
         payload.some(
-          (item) => !item.title || (item.kind === "category" && !item.sort_id),
+          (item) => !item.title || exceedsCharacterLimit(item.title, 32) ||
+            (item.kind === "category" && !item.sort_id),
         )
       )
         throw new DisplayError(
           t(
-            "请填写栏目标题并选择分类",
-            "Enter a section title and select a category",
+            "栏目标题须为 1–32 个字符，指定分类的栏目须选择分类。",
+            "Use 1–32 characters in each section title and choose a category for each category section.",
           ),
         );
       const updated = await client.request(
@@ -125,7 +142,7 @@ export function HomeSectionsPage() {
     }
   }
   return (
-    <section className="xcss-content-stack home-sections-editor">
+    <section className="blog-content-stack home-sections-editor">
       <PageHeader>
         <div>
           <h1>{t("首页栏目", "Home sections")}</h1>
@@ -136,16 +153,16 @@ export function HomeSectionsPage() {
             )}
           </p>
         </div>
-        <Button
-          id={saveButtonId}
-          disabled={!rows}
-          aria-disabled={saving}
-          tabIndex={saving ? -1 : undefined}
-          onClick={() => void save()}
-        >
-          {saving ? t("保存中…", "Saving…") : t("保存栏目", "Save sections")}
-        </Button>
       </PageHeader>
+      <Button
+        id={saveButtonId}
+        disabled={!rows}
+        aria-disabled={saving}
+        tabIndex={saving ? -1 : undefined}
+        onClick={() => void save()}
+      >
+        {saving ? t("保存中…", "Saving…") : t("保存栏目", "Save sections")}
+      </Button>
       {readFailure && (
         <ErrorState onRetry={() => setVersion((value) => value + 1)}>
           {readFailure}
@@ -170,22 +187,10 @@ export function HomeSectionsPage() {
       )}
       {rows ? (
         <fieldset className="admin-form-fieldset" disabled={saving}>
-          <div className="xcss-actions">
+          <div className="blog-actions">
             <Button
               disabled={rows.length >= 12}
-              onClick={() =>
-                setRows((current) => [
-                  ...(current || []),
-                  {
-                    id: -Date.now(),
-                    title: t("新栏目", "New section"),
-                    kind: "category",
-                    sort_id: categories?.[0]?.id ?? null,
-                    priority: current?.length || 0,
-                    enabled: true,
-                  },
-                ])
-              }
+              onClick={addSection}
             >
               {t("新增分类栏目", "Add category section")}
             </Button>
@@ -193,32 +198,24 @@ export function HomeSectionsPage() {
           <Table aria-label={t("首页栏目列表", "Home section list")}>
             <thead>
               <tr>
-                <th>{t("顺序", "Order")}</th>
+                <th className="home-section-compact-cell">{t("顺序", "Order")}</th>
                 <th>{t("标题", "Title")}</th>
                 <th>{t("内容来源", "Content source")}</th>
                 <th>{t("分类", "Category")}</th>
-                <th>{t("显示", "Show")}</th>
+                <th className="home-section-compact-cell">{t("显示", "Show")}</th>
                 <th>{t("操作", "Actions")}</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((item, index) => (
                 <tr key={item.id}>
-                  <td>{index + 1}</td>
+                  <td className="home-section-compact-cell">{index + 1}</td>
                   <td>
-                    <FormField
-                      label={t("栏目 {0} 标题", "Section {0} title", [
-                        index + 1,
-                      ])}
-                    >
-                      <TextField
-                        maxLength={32}
-                        value={item.title}
-                        onChange={(event) =>
-                          change(index, { title: event.target.value })
-                        }
-                      />
-                    </FormField>
+                    <TextField
+                      aria-label={t("栏目 {0} 标题", "Section {0} title", [index + 1])}
+                      value={item.title}
+                      onChange={(event) => change(index, { title: event.target.value })}
+                    />
                   </td>
                   <td>
                     <Select
@@ -256,9 +253,9 @@ export function HomeSectionsPage() {
                         aria-label={t("栏目 {0} 分类", "Section {0} category", [
                           index + 1,
                         ])}
-                        value={item.sort_id || 0}
+                        value={item.sort_id ?? ""}
                         onChange={(event) =>
-                          change(index, { sort_id: Number(event.target.value) })
+                          change(index, { sort_id: event.target.value ? Number(event.target.value) : null })
                         }
                       >
                         {categoryOptions(categories)}
@@ -267,7 +264,7 @@ export function HomeSectionsPage() {
                       "—"
                     )}
                   </td>
-                  <td>
+                  <td className="home-section-compact-cell">
                     <label>
                       <input
                         type="checkbox"
@@ -280,8 +277,9 @@ export function HomeSectionsPage() {
                     </label>
                   </td>
                   <td>
-                    <div className="xcss-actions">
+                    <div className="blog-actions">
                       <Button
+                        className="home-section-move"
                         aria-label={t("上移栏目 {0}", "Move section {0} up", [
                           index + 1,
                         ])}
@@ -292,6 +290,7 @@ export function HomeSectionsPage() {
                         ↑
                       </Button>
                       <Button
+                        className="home-section-move"
                         aria-label={t("下移栏目 {0}", "Move section {0} down", [
                           index + 1,
                         ])}
@@ -302,7 +301,7 @@ export function HomeSectionsPage() {
                         ↓
                       </Button>
                       <Button
-                        className="xcss-danger"
+                        className="blog-danger"
                         onClick={() =>
                           setRows(
                             (current) =>

@@ -47,7 +47,7 @@ try {
     }
   });
   const homeHeading = process.env.BLOG_SMOKE_URL ? '相信记录的力量' : '测试站点';
-  for (const [route, heading] of [['/', homeHeading], ['/search', '搜索文章'], ['/sort', '文章分类'], ['/jotting', 'blog'], ['/menory', 'blog'], ['/favorite', '百宝箱'], ['/favorite?tab=friends', '百宝箱'], ['/favorite?tab=music', '百宝箱'], ['/travel', '时光相册'], ['/love', '这是我们一起走过的'], ['/message', '弹幕']]) {
+  for (const [route, heading] of [['/', homeHeading], ['/search', '搜索文章'], ['/sort', '文章分类'], ['/jotting', '随笔'], ['/menory', '游记'], ['/favorite', '百宝箱'], ['/favorite?tab=friends', '百宝箱'], ['/favorite?tab=music', '百宝箱'], ['/travel', '时光相册'], ['/love', '这是我们一起走过的'], ['/message', '弹幕']]) {
     const wallRead = !process.env.BLOG_SMOKE_URL && (route === '/' || route === '/message')
       ? page.waitForResponse(response => new URL(response.url()).pathname === '/api/v1/tree-hole')
       : null;
@@ -166,7 +166,8 @@ try {
       if (label === '评论管理') {
         const wish = page.getByRole('row').filter({hasText:'Smoke love wish'});
         await expect(wish.getByRole('cell').nth(1)).toHaveText('匿名访客');
-        await expect(wish.getByRole('link', {name:'祝福板',exact:true})).toHaveAttribute('href','/love');
+        await expect(wish.getByRole('cell').first()).toHaveText('祝福板');
+        await expect(wish.getByRole('link', {name:'祝福板',exact:true})).toHaveCount(0);
         const comment = page.getByRole('row').filter({hasText:'匿名评论端到端测试'});
         await expect(comment.getByRole('cell').nth(1)).toHaveText('匿名访客');
         const removed = page.waitForResponse(response => /\/api\/v1\/content\/comments\/\d+$/.test(response.url()) && response.request().method() === 'DELETE');

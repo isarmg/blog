@@ -1,9 +1,9 @@
 import type { Page } from "../api/contracts";
 import type { ResponseValidator } from "../api/client";
-import { t } from "@xcss/web/admin-ui/i18n";
+import { t } from "../shared/i18n";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useAdminApplication } from "@xcss/web/admin-shell";
-import { Button } from "@xcss/web/admin-ui";
+import { useAdminApplication } from "./shell";
+import { Button } from "./ui";
 
 type Pagination = {
   page: number;

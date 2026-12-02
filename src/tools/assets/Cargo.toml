@@ -11,14 +11,13 @@ autotests = false
 [dependencies]
 anyhow = { workspace = true }
 memchr = { workspace = true }
-regex = { workspace = true }
-rustix = { workspace = true, features = ["event", "fs", "pipe", "process"] }
+rustix = { workspace = true, features = ["fs", "process"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 sha2 = { workspace = true }
 tempfile = { workspace = true }
 thiserror = { workspace = true }
-tokio = { workspace = true, features = ["macros", "rt", "signal", "sync"] }
+tokio = { workspace = true, features = ["macros", "rt", "signal"] }
 
 [build-dependencies]
 sha2 = { workspace = true }

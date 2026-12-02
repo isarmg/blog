@@ -100,3 +100,22 @@ fn receipt_cannot_hide_unknown_fields_or_cross_project_paths() {
         assert!(path(Path::new("/tmp/test"), invalid).is_err());
     }
 }
+
+#[test]
+fn checks_receipt_version_components_and_suffix() {
+    for version in ["3.1.6", "3.1.6-rc.1", "3.1.6+build-123", "0.0.0"] {
+        assert!(valid_version(version), "{version}");
+    }
+    for version in [
+        "3.1",
+        "3.1.6.0",
+        "3..6",
+        "3.1.6-",
+        "3.1.6+",
+        "3.1.6+build_123",
+        "３.1.6",
+        "3.1.6\n",
+    ] {
+        assert!(!valid_version(version), "{version:?}");
+    }
+}

@@ -5,9 +5,9 @@ import {
   type AdminLink,
 } from "../../api/admin-contracts";
 import { publicErrorMessage } from "../../api/client";
-import { t } from "@xcss/web/admin-ui/i18n";
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
-import { useAdminApplication } from "@xcss/web/admin-shell";
+import { t } from "../../shared/i18n";
+import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useAdminApplication } from "../shell";
 import {
   Button,
   EmptyState,
@@ -18,7 +18,7 @@ import {
   Select,
   Table,
   TextField,
-} from "@xcss/web/admin-ui";
+} from "../ui";
 import { AdminPager, useAdminPage } from "../pagination";
 import { useRowMutation } from "../row-mutation";
 
@@ -32,13 +32,12 @@ const emptyLink = {
   status: true,
 };
 const emptyEditor = { id: null as number | null, form: emptyLink };
-
 export function LinksPage() {
-  const [saving, setSaving] = useState(false);
   const editorHeading = useRef<HTMLHeadingElement>(null);
   const focusEditor = useRef(false);
   const { client, notify } = useAdminApplication();
-  const mutate = useRowMutation(client);
+  const { mutate, pendingIds, isPending, hasPending } = useRowMutation(client);
+  const saving = pendingIds.has(null);
   const [{ id: editing, form }, setEditor] = useState(emptyEditor);
   const [failure, setFailure] = useState("");
   const [kind, setKind] = useState("");
@@ -53,7 +52,6 @@ export function LinksPage() {
     t("资源列表加载失败", "Unable to load resources"),
     { filters: filters.toString() },
   );
-  useEffect(() => setSaving(false), [client]);
   useLayoutEffect(() => {
     if (!focusEditor.current) return;
     focusEditor.current = false;
@@ -68,6 +66,7 @@ export function LinksPage() {
     setCurrentPage(page);
   }
   function edit(item: AdminLink) {
+    if (isPending(null) || isPending(item.id)) return;
     focusEditor.current = true;
     setEditor({
       id: item.id,
@@ -90,14 +89,14 @@ export function LinksPage() {
   }
   function save(event: FormEvent) {
     event.preventDefault();
-    if (saving) return;
-    return mutate(editing, async (signal) => {
-      setSaving(true);
+    if (hasPending()) return;
+    return mutate(null, async (signal) => {
       setFailure("");
       try {
         await client.request(
           editing ? `/api/v1/content/links/${editing}` : "/api/v1/content/links",
-          isAdminLink,
+          (value): value is AdminLink =>
+            isAdminLink(value) && (editing === null || value.id === editing),
           {
             method: editing ? "PUT" : "POST",
             signal,
@@ -117,29 +116,35 @@ export function LinksPage() {
       } catch (reason) {
         if (!signal.aborted)
           setFailure(publicErrorMessage(reason, t("保存资源失败", "Unable to save resource")));
-      } finally {
-        if (!signal.aborted) setSaving(false);
       }
     });
   }
-  function remove(id: number) {
+  function refreshFrom(button: HTMLButtonElement) {
+    if (button === document.activeElement) editorHeading.current?.focus();
+    refresh();
+  }
+  function remove(id: number, button: HTMLButtonElement) {
+    if (isPending(null) || isPending(id) || !window.confirm(t("确定删除这条资源？", "Delete this resource?"))) return;
     return mutate(id, async (signal) => {
-      if (!window.confirm(t("确定删除这条资源？", "Delete this resource?"))) return;
+      setFailure("");
       try {
         await client.request(`/api/v1/content/links/${id}`, isDeleted, { method: "DELETE", signal });
         if (signal.aborted) return;
         setEditor((current) => current.id === id ? emptyEditor : current);
-        refresh();
+        refreshFrom(button);
         notify(t("资源已删除", "Resource deleted"));
       } catch {
         if (!signal.aborted) setFailure(t("删除资源失败", "Unable to delete resource"));
       }
     });
   }
-  function approve(id: number) {
+  function approve(id: number, button: HTMLButtonElement) {
+    if (isPending(null)) return;
     return mutate(id, async (signal) => {
+      setFailure("");
       try {
-        const approved = await client.request(`/api/v1/content/links/${id}/status`, isAdminLink, {
+        const approved = await client.request(`/api/v1/content/links/${id}/status`, (value): value is AdminLink =>
+          isAdminLink(value) && value.id === id && value.status === 1, {
           method: "PUT",
           signal,
           body: JSON.stringify({ active: true }),
@@ -148,7 +153,7 @@ export function LinksPage() {
         setEditor((current) => current.id === id
           ? { ...current, form: { ...current.form, status: approved.status === 1 } }
           : current);
-        refresh();
+        refreshFrom(button);
         notify(t("友链已审核通过", "Friend link approved"));
       } catch (reason) {
         if (!signal.aborted) setFailure(publicErrorMessage(reason, t("审核失败", "Review failed")));
@@ -156,7 +161,7 @@ export function LinksPage() {
     });
   }
   return (
-    <section className="xcss-content-stack">
+    <section className="blog-content-stack admin-links-page">
       <PageHeader>
         <div>
           <h1>{t("内容资源", "Content resources")}</h1>
@@ -210,76 +215,78 @@ export function LinksPage() {
               ? t("编辑资源", "Edit resource")
               : t("新增资源", "Add resource")}
           </h2>
-          <div className="form-grid">
-            <FormField label={t("类型", "Type")}>
-              <Select
-                value={form.link_type}
-                onChange={(event) => change("link_type", event.target.value)}
-              >
-                <option value="favorites">{t("收藏", "Favorites")}</option>
-                <option value="friendUrl">{t("友链", "Friend links")}</option>
-                <option value="lovePhoto">{t("照片", "Photos")}</option>
-                <option value="funny">
-                  {t("音乐与趣味", "Music and fun")}
-                </option>
-              </Select>
-            </FormField>
-            <FormField label={t("分类", "Category")}>
+          <fieldset className="admin-form-fieldset" disabled={editing !== null && pendingIds.has(editing)}>
+            <div className="form-grid">
+              <FormField label={t("类型", "Type")}>
+                <Select
+                  value={form.link_type}
+                  onChange={(event) => change("link_type", event.target.value)}
+                >
+                  <option value="favorites">{t("收藏", "Favorites")}</option>
+                  <option value="friendUrl">{t("友链", "Friend links")}</option>
+                  <option value="lovePhoto">{t("照片", "Photos")}</option>
+                  <option value="funny">
+                    {t("音乐与趣味", "Music and fun")}
+                  </option>
+                </Select>
+              </FormField>
+              <FormField label={t("分类", "Category")}>
+                <TextField
+                  maxLength={32}
+                  value={form.classify}
+                  onChange={(event) => change("classify", event.target.value)}
+                />
+              </FormField>
+            </div>
+            <FormField label={t("标题", "Title")}>
               <TextField
-                maxLength={32}
-                value={form.classify}
-                onChange={(event) => change("classify", event.target.value)}
+                required
+                maxLength={64}
+                value={form.title}
+                onChange={(event) => change("title", event.target.value)}
               />
             </FormField>
-          </div>
-          <FormField label={t("标题", "Title")}>
-            <TextField
-              required
-              maxLength={64}
-              value={form.title}
-              onChange={(event) => change("title", event.target.value)}
-            />
-          </FormField>
-          <FormField label={t("图片地址", "Image URL")}>
-            <TextField
-              value={form.cover}
-              onChange={(event) => change("cover", event.target.value)}
-            />
-          </FormField>
-          <FormField label={t("目标地址", "Target URL")}>
-            <TextField
-              value={form.url}
-              onChange={(event) => change("url", event.target.value)}
-            />
-          </FormField>
-          <FormField label={t("简介", "Introduction")}>
-            <TextField
-              value={form.introduction}
-              onChange={(event) => change("introduction", event.target.value)}
-            />
-          </FormField>
-          <label>
-            <input
-              type="checkbox"
-              checked={form.status}
-              onChange={(event) => change("status", event.target.checked)}
-            />
-            {t(" 公开显示", " Show publicly")}
-          </label>
-          <div className="xcss-actions">
-            <Button type="submit" disabled={saving}>
-              {saving
-                ? t("保存中…", "Saving…")
-                : editing
-                  ? t("保存修改", "Save changes")
-                  : t("新增资源", "Add resource")}
-            </Button>
-            {editing && (
-              <Button onClick={() => setEditor(emptyEditor)}>
-                {t("取消编辑", "Cancel editing")}
+            <FormField label={t("图片地址", "Image URL")}>
+              <TextField
+                value={form.cover}
+                onChange={(event) => change("cover", event.target.value)}
+              />
+            </FormField>
+            <FormField label={t("目标地址", "Target URL")}>
+              <TextField
+                value={form.url}
+                onChange={(event) => change("url", event.target.value)}
+              />
+            </FormField>
+            <FormField label={t("简介", "Introduction")}>
+              <TextField
+                value={form.introduction}
+                onChange={(event) => change("introduction", event.target.value)}
+              />
+            </FormField>
+            <label>
+              <input
+                type="checkbox"
+                checked={form.status}
+                onChange={(event) => change("status", event.target.checked)}
+              />
+              {t(" 公开显示", " Show publicly")}
+            </label>
+            <div className="blog-actions">
+              <Button type="submit" disabled={pendingIds.size > 0}>
+                {saving
+                  ? t("保存中…", "Saving…")
+                  : editing
+                    ? t("保存修改", "Save changes")
+                    : t("新增资源", "Add resource")}
               </Button>
-            )}
-          </div>
+              {editing && (
+                <Button onClick={() => setEditor(emptyEditor)}>
+                  {t("取消编辑", "Cancel editing")}
+                </Button>
+              )}
+            </div>
+          </fieldset>
         </form>
         {data?.items.length ? (
           <Table aria-label={t("内容资源列表", "Content resource list")}>
@@ -302,18 +309,24 @@ export function LinksPage() {
                       : t("待审核/隐藏", "Pending review / hidden")}
                   </td>
                   <td>
-                    <div className="xcss-actions">
-                      <Button onClick={() => edit(item)}>
+                    <div className="blog-actions">
+                      <Button disabled={pendingIds.has(item.id)} onClick={() => edit(item)}>
                         {t("编辑", "Edit")}
                       </Button>
                       {item.link_type === "friendUrl" && !item.status && (
-                        <Button onClick={() => void approve(item.id)}>
+                        <Button
+                          aria-disabled={pendingIds.has(item.id)}
+                          tabIndex={pendingIds.has(item.id) ? -1 : undefined}
+                          onClick={(event) => void approve(item.id, event.currentTarget)}
+                        >
                           {t("审核通过", "Approve")}
                         </Button>
                       )}
                       <Button
-                        className="xcss-danger"
-                        onClick={() => void remove(item.id)}
+                        className="blog-danger"
+                        aria-disabled={pendingIds.has(item.id)}
+                        tabIndex={pendingIds.has(item.id) ? -1 : undefined}
+                        onClick={(event) => void remove(item.id, event.currentTarget)}
                       >
                         {t("删除", "Delete")}
                       </Button>

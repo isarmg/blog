@@ -1,10 +1,10 @@
 import { imageTypes, uploadMedia, videoTypes } from "../media/upload-media";
-import { safeMediaUrl, siteMediaFields, type SiteMediaKey } from "../../shared/site-media";
+import { safeMediaUrl, type SiteMediaKey } from "../../shared/site-media";
 import { isSite, type AdminSite } from "../../api/admin-contracts";
 import { publicErrorMessage } from "../../api/client";
-import { t } from "@xcss/web/admin-ui/i18n";
+import { t } from "../../shared/i18n";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
-import { useAdminApplication } from "@xcss/web/admin-shell";
+import { useAdminApplication } from "../shell";
 import {
   Button,
   ErrorState,
@@ -12,12 +12,31 @@ import {
   LoadingState,
   PageHeader,
   TextField,
-} from "@xcss/web/admin-ui";
+} from "../ui";
 import { FilePicker } from "../media/FilePicker";
-import { isTextLengthValid } from "../text-length";
-import { adminPanelCorner, adminPhotoCorner } from "../admin-corners";
+import { isTrimmedTextWithinLimit } from "../../shared/text-input";
 
-type SiteMediaFieldKey = SiteMediaKey | "background_image" | "avatar";
+const editableMediaFields = [
+  ["background_image", "背景图片", "Background image"],
+  ["avatar", "站长头像", "Site owner avatar"],
+  ["love_letter_background", "恋爱信笺背景", "Love letter background"],
+  ["love_moments_cover", "恋爱回忆封面", "Love moments cover"],
+  ["love_photos_cover", "恋爱相册封面", "Love photos cover"],
+  ["love_wishes_cover", "恋爱祝福封面", "Love wishes cover"],
+  ["toolbox_background", "百宝箱背景图片", "Toolbox background image"],
+  ["toolbox_video", "百宝箱背景视频", "Toolbox background video"],
+] as const satisfies readonly (readonly [SiteMediaKey | "background_image" | "avatar", string, string])[];
+
+const previousMediaFields = [
+  ["logo", "网站标识", "Site logo"],
+  ["journey_background", "游记背景", "Journey background"],
+  ["journal_background", "随笔背景", "Journal background"],
+  ["guestbook_background", "留言板背景", "Message board background"],
+  ["random_cover", "随机封面", "Random covers"],
+] as const satisfies readonly (readonly [SiteMediaKey | "random_cover", string, string])[];
+
+type SiteMediaFieldKey = (typeof editableMediaFields)[number][0];
+type PreviousMediaFieldKey = (typeof previousMediaFields)[number][0];
 
 const SiteMediaField = memo(function SiteMediaField({ field, label, value, onChange, onUpload }: {
   field: SiteMediaFieldKey;
@@ -52,7 +71,7 @@ const SiteMediaField = memo(function SiteMediaField({ field, label, value, onCha
       </Button>
       {preview && (video
         ? <video className="site-media-preview" src={preview} controls preload="none" aria-label={description} />
-        : <img ref={adminPhotoCorner} className="site-media-preview" src={preview} alt={description} loading="lazy" />)}
+        : <img className="site-media-preview" src={preview} alt={description} loading="lazy" />)}
     </div>
   );
 });
@@ -60,6 +79,7 @@ const SiteMediaField = memo(function SiteMediaField({ field, label, value, onCha
 export function SiteSettingsPage() {
   const { client, notify } = useAdminApplication();
   const [site, setSite] = useState<AdminSite | null>(null);
+  const [clearedMedia, setClearedMedia] = useState<ReadonlySet<PreviousMediaFieldKey>>(() => new Set());
   const [failure, setFailure] = useState("");
   const [authorError, setAuthorError] = useState<{ message: string } | null>(null);
   const authorInput = useRef<HTMLInputElement>(null);
@@ -95,7 +115,10 @@ export function SiteSettingsPage() {
     void client
       .request("/api/v1/content/site", isSite, { signal: controller.signal })
       .then((value) => {
-        if (!controller.signal.aborted) setSite(value);
+        if (!controller.signal.aborted) {
+          setSite(value);
+          setClearedMedia(new Set());
+        }
       })
       .catch(() => {
         if (!controller.signal.aborted)
@@ -106,7 +129,7 @@ export function SiteSettingsPage() {
   async function save(event: FormEvent) {
     event.preventDefault();
     if (!site || savePending.current || uploadPending.current) return;
-    if (!isTextLengthValid(site.author_name, 100)) {
+    if (!isTrimmedTextWithinLimit(site.author_name, 100)) {
       setFailure("");
       setAuthorError({ message: t(
         "站长显示名须为 1–100 个字符",
@@ -119,13 +142,23 @@ export function SiteSettingsPage() {
     setSaving(true);
     setFailure("");
     try {
+      const media = { ...site.media };
+      for (const key of clearedMedia) {
+        if (key !== "random_cover") media[key] = null;
+      }
+      const settings = {
+        ...site,
+        media,
+        random_cover: clearedMedia.has("random_cover") ? null : site.random_cover,
+      };
       const updated = await client.request("/api/v1/content/site", isSite, {
         method: "PUT",
-        body: JSON.stringify(site),
+        body: JSON.stringify(settings),
         signal: controller.signal,
       });
       if (controller.signal.aborted) return;
       setSite(updated);
+      setClearedMedia(new Set());
       notify(t("站点设置已保存", "Site settings saved"));
     } catch (reason) {
       if (!controller.signal.aborted) setFailure(publicErrorMessage(reason, t("保存失败", "Unable to save")));
@@ -170,15 +203,12 @@ export function SiteSettingsPage() {
     uploadPending.current = null;
     setUploading(false);
   }
-  function mediaField(key: SiteMediaFieldKey, zh: string, en: string) {
-    if (!site) return null;
-    const value = key === "background_image" || key === "avatar" ? site[key] : site.media[key];
-    return <SiteMediaField key={key} field={key} label={t(zh, en)} value={value}
-      onChange={changeMedia} onUpload={upload} />;
-  }
   const busy = saving || uploading;
+  const configuredPreviousMedia = site ? previousMediaFields.filter(([key]) =>
+    key === "random_cover" ? site.random_cover : site.media[key]
+  ) : [];
   return (
-    <section className="xcss-content-stack">
+    <section className="blog-content-stack">
       <PageHeader>
         <div>
           <h1>{t("网站设置", "Site settings")}</h1>
@@ -201,7 +231,7 @@ export function SiteSettingsPage() {
             disabled={busy}
             aria-label={t("网站设置", "Site settings")}
           >
-            <section ref={adminPanelCorner} className="xcss-content-panel">
+            <section className="blog-content-panel">
               <h2>{t("基本信息", "Basic information")}</h2>
               <div className="form-grid">
                 <FormField label={t("网站名称", "Site name")}>
@@ -231,12 +261,12 @@ export function SiteSettingsPage() {
                       onChange={(event) => {
                         const name = event.target.value;
                         change("author_name", name);
-                        if (authorError && isTextLengthValid(name, 100)) setAuthorError(null);
+                        if (authorError && isTrimmedTextWithinLimit(name, 100)) setAuthorError(null);
                       }}
                     />
                   </FormField>
                   {authorError && (
-                    <p id="site-author-error" className="xcss-danger" role="alert">
+                    <p id="site-author-error" className="blog-danger" role="alert">
                       {authorError.message}
                     </p>
                   )}
@@ -250,7 +280,7 @@ export function SiteSettingsPage() {
               </p>
               <FormField label={t("公告", "Notices")}>
                 <textarea
-                  className="xcss-input"
+                  className="blog-input"
                   aria-label={t("公告", "Notices")}
                   aria-describedby="site-notices-help"
                   value={site.notices || ""}
@@ -265,55 +295,58 @@ export function SiteSettingsPage() {
               </p>
               <details>
                 <summary>{t("推送格式", "Promotion format")}</summary>
-                <p className="admin-field-help">
-                  {t(
-                    "推送条目使用这些前缀：",
-                    "Use these prefixes for promotion entries:",
-                  )}{" "}
+                <p>
                   <code>推送标题：</code> <code>推送封面：</code>{" "}
                   <code>推送链接：</code>
                 </p>
               </details>
             </section>
-            <section ref={adminPanelCorner} className="xcss-content-panel">
-              <h2>{t("外观", "Appearance")}</h2>
-              <div className="form-grid site-media-grid">
-                {mediaField("background_image", "背景图片", "Background image")}
-                {mediaField("avatar", "站长头像", "Site owner avatar")}
-              </div>
-            </section>
-            <section ref={adminPanelCorner} className="xcss-content-panel">
-              <h2>{t("页面媒体", "Page media")}</h2>
-              <div className="form-grid site-media-grid">
-                {siteMediaFields.map(([key, zh, en]) => mediaField(key, zh, en))}
-              </div>
-            </section>
-            <section ref={adminPanelCorner} className="xcss-content-panel">
-              <h2>{t("随机封面", "Random covers")}</h2>
+            <section className="blog-content-panel">
+              <h2>{t("外观媒体", "Appearance media")}</h2>
               <p className="admin-field-help">
                 {t(
-                  "使用 JSON 图片地址数组或每行一个图片地址。",
-                  "Use a JSON array of image URLs or one image URL per line.",
+                  "填写图片或视频地址，或直接上传文件。留空时使用主题配色或文字。双方头像在恋爱笔记中设置。图片最大 10 MiB，MP4 / WebM 视频最大 50 MiB。",
+                  "Enter an image or video URL, or upload a file. Leave empty to use theme colors or text. Set the couple's avatars in Love journal. Images may be up to 10 MiB and MP4 / WebM videos up to 50 MiB.",
                 )}
               </p>
-              <FormField label={t("随机封面", "Random covers")}>
-                <textarea
-                  className="xcss-input"
-                  aria-label={t("随机封面", "Random covers")}
-                  value={site.random_cover || ""}
-                  onChange={(event) =>
-                    change("random_cover", event.target.value)
-                  }
-                />
-              </FormField>
+              <div className="form-grid site-media-grid">
+                {editableMediaFields.map(([key, zh, en]) => (
+                  <SiteMediaField
+                    key={key}
+                    field={key}
+                    label={t(zh, en)}
+                    value={key === "background_image" || key === "avatar" ? site[key] : site.media[key]}
+                    onChange={changeMedia}
+                    onUpload={upload}
+                  />
+                ))}
+              </div>
+              <p role="status" aria-live="polite">
+                {uploading && t("正在上传媒体…", "Uploading media…")}
+              </p>
+              {configuredPreviousMedia.length > 0 && (
+                <details>
+                  <summary>{t("旧版外观配置", "Previous appearance settings")}</summary>
+                  <p>{t("选中要在保存时清除的旧配置。", "Select the old settings to clear when you save.")}</p>
+                  <div className="blog-actions">
+                    {configuredPreviousMedia.map(([key, zh, en]) => (
+                      <Button key={key} aria-pressed={clearedMedia.has(key)} onClick={() => setClearedMedia(current => {
+                        const next = new Set(current);
+                        if (!next.delete(key)) next.add(key);
+                        return next;
+                      })}>
+                        {t("清除：{0}", "Clear {0}", [t(zh, en)])}
+                      </Button>
+                    ))}
+                  </div>
+                </details>
+              )}
             </section>
           </fieldset>
-          <div className="xcss-actions">
-            {uploading && (
-              <Button type="button" onClick={cancelUpload}>
-                {t("取消上传", "Cancel upload")}
-              </Button>
-            )}
+          <Button type="button" disabled={!uploading} onClick={cancelUpload}>
+            {t("取消上传", "Cancel upload")}
+          </Button>
+          <div className="blog-actions">
             <Button
               type="submit"
               aria-disabled={busy}

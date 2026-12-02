@@ -160,6 +160,31 @@ fn rejects_relative_public_symlink_and_hardlinked_state() -> Result<(), Box<dyn 
 }
 
 #[test]
+fn runtime_state_rejects_symlinked_ancestors() -> Result<(), Box<dyn std::error::Error>> {
+    let root = private_tempdir()?;
+    let physical = root.path().join("physical");
+    let alias = root.path().join("alias");
+    fs::create_dir(&physical)?;
+    let state = PrivateStateDirectory::create(physical.join("state"))?;
+    symlink(&physical, &alias)?;
+    assert!(matches!(
+        PrivateStateDirectory::open(alias.join("state")),
+        Err(Error::NotDirectory { .. })
+    ));
+    assert!(PrivateStateDirectory::create(alias.join("new-state")).is_err());
+    assert!(!physical.join("new-state").exists());
+
+    let renamed = root.path().join("renamed");
+    fs::rename(&physical, &renamed)?;
+    symlink(&renamed, &physical)?;
+    assert!(matches!(
+        state.verify_identity(),
+        Err(Error::NotDirectory { .. })
+    ));
+    Ok(())
+}
+
+#[test]
 fn detects_replacement_and_coordinates_locks() -> Result<(), Box<dyn std::error::Error>> {
     let parent = private_tempdir()?;
     let state = PrivateStateDirectory::create(parent.path().join("state"))?;

@@ -5,21 +5,21 @@ import {
   type EditorLabel,
 } from "../../api/contracts";
 import { publicErrorMessage } from "../../api/client";
-import { t } from "@xcss/web/admin-ui/i18n";
+import { t } from "../../shared/i18n";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { useAdminApplication } from "@xcss/web/admin-shell";
+import { useAdminApplication } from "../shell";
 import {
   Button,
   EmptyState,
   ErrorState,
-  FormField,
   LoadingState,
   PageHeader,
   Select,
   Table,
   TextField,
-} from "@xcss/web/admin-ui";
+} from "../ui";
 import { categoryOptions, usePublicCategories } from "../category-options";
+import { useTaxonomyNameValidation } from "../taxonomy-name";
 
 const labelsPath = "/api/v1/content/labels";
 
@@ -27,6 +27,9 @@ export function LabelsPage() {
   const { client, notify } = useAdminApplication();
   const [labels, setLabels] = useState<EditorLabel[] | null>(null);
   const [name, setName] = useState("");
+  const tagNameLabel = t("标签名称", "Tag name");
+  const { error: nameError, validate: validateName, reset: resetName, props: nameField } =
+    useTaxonomyNameValidation(name, tagNameLabel, 32);
   const [description, setDescription] = useState("");
   const [sortId, setSortId] = useState(0);
   const [editing, setEditing] = useState<number | null>(null);
@@ -83,7 +86,8 @@ export function LabelsPage() {
     setSortId(item.sort_id);
     setName(item.label_name);
     setDescription(item.label_description || "");
-  }, []);
+    resetName();
+  }, [resetName]);
   const reset = useCallback(() => {
     editOpener.current = null;
     editingId.current = null;
@@ -91,7 +95,8 @@ export function LabelsPage() {
     setSortId(0);
     setName("");
     setDescription("");
-  }, []);
+    resetName();
+  }, [resetName]);
   function cancelEditing() {
     editOpener.current?.focus();
     reset();
@@ -104,10 +109,11 @@ export function LabelsPage() {
       !canSave
     )
       return;
+    setFailure("");
+    if (!validateName()) return;
     const controller = new AbortController();
     savePending.current = controller;
     setSaving(true);
-    setFailure("");
     try {
       await client.request(
         editing ? `${labelsPath}/${editing}` : labelsPath,
@@ -195,12 +201,12 @@ export function LabelsPage() {
         </span>
       </td>
       <td>
-        <div className="xcss-actions">
+        <div className="blog-actions">
           <Button onClick={(event) => edit(item, event.currentTarget)}>
             {t("编辑", "Edit")}
           </Button>
           <Button
-            className="xcss-danger"
+            className="blog-danger"
             disabled={deleting !== null}
             onClick={() => void remove(item.id)}
           >
@@ -210,8 +216,10 @@ export function LabelsPage() {
       </td>
     </tr>
   )), [labels, categoryNames, deleting, edit, remove]);
+  const tagDescriptionLabel = t("标签描述", "Tag description");
+
   return (
-    <section className="xcss-content-stack">
+    <section className="blog-content-stack">
       <PageHeader>
         <div>
           <h1>{t("标签管理", "Tags")}</h1>
@@ -226,6 +234,7 @@ export function LabelsPage() {
         </ErrorState>
       )}
       {categoryFailure && <ErrorState onRetry={retryCategories}>{categoryFailure}</ErrorState>}
+      {nameError && <div id="taxonomy-name-error"><ErrorState>{nameError}</ErrorState></div>}
       {!categories && !categoryFailure && (
         <LoadingState>{t("正在加载分类…", "Loading categories…")}</LoadingState>
       )}
@@ -235,36 +244,43 @@ export function LabelsPage() {
             "请先创建分类，再添加标签。",
             "Create a category before adding tags.",
           )}{" "}
-          <a href="/admin#categories">{t("分类管理", "Categories")}</a>
+          <a href="#categories">{t("分类管理", "Categories")}</a>
         </p>
       )}
       <fieldset className="admin-form-fieldset" disabled={saving}>
-        <form className="inline-form" onSubmit={(event) => void save(event)}>
-          <FormField label={t("分类", "Category")}>
-            <Select
-              required
-              disabled={!categories}
-              value={sortId}
-              onChange={(event) => setSortId(Number(event.target.value))}
-            >
-              {categoryOptions(categories)}
-            </Select>
-          </FormField>
-          <FormField label={t("标签名称", "Tag name")}>
-            <TextField
-              value={name}
-              required
-              maxLength={32}
-              onChange={(event) => setName(event.target.value)}
-            />
-          </FormField>
-          <FormField label={t("标签描述", "Tag description")}>
-            <TextField
-              value={description}
-              maxLength={200}
-              onChange={(event) => setDescription(event.target.value)}
-            />
-          </FormField>
+        <form
+          className="admin-padded-inline-form admin-tags-form"
+          onFocus={({ currentTarget, target }) => {
+            if (currentTarget.scrollWidth > currentTarget.clientWidth) {
+              target.scrollIntoView({ block: "nearest", inline: "nearest" });
+            }
+          }}
+          onSubmit={(event) => void save(event)}
+        >
+          <Select
+            aria-label={t("分类", "Category")}
+            required
+            disabled={!categories}
+            value={sortId || ""}
+            onChange={(event) => setSortId(Number(event.target.value))}
+          >
+            {categoryOptions(categories)}
+          </Select>
+          <TextField
+            aria-label={tagNameLabel}
+            placeholder={tagNameLabel}
+            value={name}
+            required
+            {...nameField}
+            onChange={(event) => setName(event.target.value)}
+          />
+          <TextField
+            aria-label={tagDescriptionLabel}
+            placeholder={tagDescriptionLabel}
+            value={description}
+            maxLength={200}
+            onChange={(event) => setDescription(event.target.value)}
+          />
           <Button
             type="submit"
             disabled={

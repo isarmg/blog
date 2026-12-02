@@ -1,4 +1,4 @@
-import { t } from "@xcss/web/admin-ui/i18n";
+import { t } from "../../shared/i18n";
 import { languageHref } from "../../shared/language";
 import { PublicPageLayout } from "../PublicPageLayout";
 import { publicCorner } from "../public-corners";

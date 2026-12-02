@@ -6,7 +6,7 @@ import { authored, mockApi, schemaPrefixes, session, summary, waitForApplication
 
 const routes = [
   ['/', 'Believe in the power of stories'], ['/search', 'Search articles'], ['/sort', 'Article categories'],
-  ['/jotting', 'blog'], ['/menory', 'blog'], ['/favorite', 'Toolbox'],
+  ['/jotting', 'Journal'], ['/menory', 'Travels'], ['/favorite', 'Toolbox'],
   ['/favorite?tab=friends', 'Toolbox'], ['/favorite?tab=music', 'Toolbox'], ['/travel', 'Photo album'], ['/love', 'Our journey together'],
   ['/message', 'Message wall'], ['/letter', 'Letter'],
   ['/article/1', summary.article_title],
@@ -29,7 +29,7 @@ async function checkAdminNavigationFocus(page) {
   await page.keyboard.press('Enter');
   const categories = page.getByRole('region', { name: 'Categories', exact: true });
   await expect(categories).toBeFocused();
-  await expect(categories.getByRole('heading', { name: 'Categories', exact: true })).toBeInViewport();
+  await expect(categories).toBeInViewport();
   await page.keyboard.press('Tab');
   await expect(categories.getByRole('textbox', { name: 'Category name', exact: true })).toBeFocused();
   await navigation.getByRole('button', { name: 'Tags', exact: true }).click();
@@ -61,7 +61,7 @@ async function checkTaxonomyTables(page) {
         const range = document.createRange();
         range.selectNodeContents(cell.firstElementChild ?? cell);
         const lines = Array.from(range.getClientRects());
-        const viewport = cell.closest('.xcss-table-scroll').getBoundingClientRect();
+        const viewport = cell.closest('.blog-table-scroll').getBoundingClientRect();
         return { lines: lines.length, textRight: Math.max(...lines.map(line => line.right)), viewportRight: viewport.right };
       });
       assert.ok(bounds.lines > 1, `${tableName} wraps an unbroken name`);
@@ -126,9 +126,11 @@ async function checkOpenSelectAfterResize(page) {
 async function assertEnglish(page) {
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   const body = await page.locator('body').innerText();
+  const languageToggle = page.getByRole('button', { name: 'Switch to Chinese', exact: true });
+  const hasChineseToggleLabel = await languageToggle.filter({ hasText: /^中文$/ }).count() === 1;
   const attributes = await page.locator('[aria-label],[title],[placeholder],[alt]').evaluateAll(nodes => nodes.flatMap(node => ['aria-label','title','placeholder','alt'].map(name => node.getAttribute(name) || '')).join('\n'));
   const strip = text => [...authored, ...schemaPrefixes].reduce((result, value) => result.replaceAll(value, ''), text);
-  assert.doesNotMatch(strip(body), /\p{Script=Han}/u, body);
+  assert.doesNotMatch(strip(hasChineseToggleLabel ? body.replace(/^中文$/m, '') : body), /\p{Script=Han}/u, body);
   assert.doesNotMatch(strip(attributes), /\p{Script=Han}/u, attributes);
   const layout = await page.evaluate(() => ({ width: innerWidth, scrollWidth: document.documentElement.scrollWidth,
     overflowing: [...document.querySelectorAll('body *')].filter(element => element.getBoundingClientRect().right > innerWidth + 1).slice(0, 8).map(element => ({ tag: element.tagName, class: element.className, right: element.getBoundingClientRect().right })) }));
@@ -158,8 +160,8 @@ try {
         // Hash navigation can reuse the old document's network-idle state.
         // Wait for the actual successful list result, not just its page region.
         if (adminEmptyStates[adminPage]) {
-          await expect(page.locator('.xcss-admin-shell .xcss-empty')).toHaveText(adminEmptyStates[adminPage]);
-          await expect(page.locator('.xcss-admin-shell .xcss-loading')).toHaveCount(0);
+          await expect(page.locator('.blog-admin-shell .blog-empty')).toHaveText(adminEmptyStates[adminPage]);
+          await expect(page.locator('.blog-admin-shell .blog-loading')).toHaveCount(0);
         } else if (['labels', 'home', 'new', 'edit/1'].includes(adminPage)) {
           const home = adminPage === 'home';
           if (home) await page.getByRole('button', { name: 'Add category section', exact: true }).click();
@@ -186,7 +188,7 @@ try {
             await page.keyboard.press('Enter');
             await expect(page.getByRole('textbox', { name: 'Section 1 title', exact: true })).toHaveValue('New section');
           }
-          await expect(page.locator('.xcss-admin-shell .xcss-loading')).toHaveCount(0);
+          await expect(page.locator('.blog-admin-shell .blog-loading')).toHaveCount(0);
         }
         assert.equal(await page.getByRole('alert').count(), 0, `${path}: ${await page.getByRole('alert').allTextContents()}`);
         await assertEnglish(page);
@@ -208,17 +210,19 @@ try {
       await page.goto(base + '/admin?lang=en#home');
       await page.getByLabel('Section 1 title', { exact: true }).fill('');
       await page.getByRole('button', { name: 'Save sections', exact: true }).click();
-      await expect(page.getByRole('alert')).toContainText('Enter a section title');
+      await expect(page.getByRole('alert')).toContainText('Use 1–32 characters in each section title');
       await page.goto(base + '/?lang=en');
       await page.getByRole('button', { name: 'Switch to Chinese', exact: true }).focus();
       await page.keyboard.press('Tab');
       const theme = page.getByRole('button', { name: /^Switch to (dark|light) mode$/ });
       await expect(theme).toBeFocused();
-      await expect(theme).toHaveCSS('outline-color', 'rgb(22, 102, 95)');
+      await expect(theme).toHaveCSS('outline-style', 'solid');
+      await expect(theme).toHaveCSS('outline-color', await theme.evaluate(button => getComputedStyle(button).color));
       await page.keyboard.press('Enter');
       await expect(page.locator('.public-page')).toHaveClass(/theme-dark/);
       await expect(theme).toBeFocused();
-      await expect(theme).toHaveCSS('outline-color', 'rgb(145, 221, 204)');
+      await expect(theme).toHaveCSS('outline-style', 'solid');
+      await expect(theme).toHaveCSS('outline-color', await theme.evaluate(button => getComputedStyle(button).color));
       await expect(page.getByRole('button', { name: 'Switch to light mode', exact: true })).toHaveAttribute('aria-pressed', 'true');
       await assertEnglish(page);
       await page.reload();

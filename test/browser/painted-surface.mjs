@@ -1,9 +1,8 @@
 import { expect } from './dependencies.mjs';
 
 export async function expectRoundedSurface(locator) {
-  await expect.poll(() => locator.evaluate(element =>
-    parseFloat(getComputedStyle(element).borderTopLeftRadius),
-  )).toBeGreaterThan(0);
+  await expect(locator).toHaveCSS('clip-path', /^path\((?:evenodd, )?"M.+Z"\)$/i);
+  await expect(locator).toHaveCSS('border-top-left-radius', '0px');
 }
 
 export function paintedSurfaceColor(locator) {

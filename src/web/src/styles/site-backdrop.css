@@ -1,0 +1,60 @@
+/* Keep the neutral surface until both the photo and its frost can be painted. */
+.blog-site {
+  min-height: 100vh;
+  isolation: isolate;
+  --site-frost-opacity: 40%;
+  --site-background-color: #e8f1f5;
+  --site-frost-color: rgb(245 251 251 / var(--site-frost-opacity));
+  background-color: var(--site-background-color);
+}
+
+.blog-site:has(.public-page.theme-dark) {
+  --site-background-color: #182630;
+  --site-frost-color: rgb(17 25 32 / var(--site-frost-opacity));
+}
+
+.blog-site-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.blog-site[data-site-background] > .blog-site-backdrop { visibility: visible; }
+
+.blog-site-backdrop > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.blog-site-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--site-frost-color);
+  backdrop-filter: blur(8px);
+}
+
+@media (forced-colors: none) {
+  .blog-site .public-site.public-page,
+  .blog-site .public-site.public-page :is(.message-page, .favorite-page, .letter-page) {
+    background: transparent;
+  }
+}
+
+.public-site :is(.article-cover-photo, .toolbox-video) {
+  display: block;
+  width: 100%;
+  max-height: 540px;
+  object-fit: contain;
+  margin-block: 1.5rem;
+  border-radius: var(--public-radius-card);
+}
+
+@media (forced-colors: active) {
+  .blog-site { background-color: Canvas; }
+  .blog-site-backdrop { display: none; }
+}

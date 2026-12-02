@@ -4,7 +4,6 @@ import {
   isCategories,
   isHomeSections,
   isPublicLabels,
-  isSiteInfo,
   isSiteStats,
   isWallPosts,
   type HomeSection,
@@ -15,9 +14,10 @@ import {
   type SiteInfo,
 } from "../../api/contracts";
 import { request } from "../../api/client";
-import { t } from "@xcss/web/admin-ui/i18n";
+import { useSiteAppearance } from "../../shared/site-appearance";
+import { t } from "../../shared/i18n";
 import { useEffect, useMemo, useState } from "react";
-import { languageHref } from "../../shared/language";
+import { explicitLinkLocale, languageHref } from "../../shared/language";
 import { ArticleCard } from "../ArticleCard";
 import { ArticleCardCover } from "../ArticleCardCover";
 import { PublicPageLayout } from "../PublicPageLayout";
@@ -93,10 +93,8 @@ function HomeAside({
   articleTotal: number;
   viewTotal: number;
 }) {
-  const searchLanguage = new URLSearchParams(window.location.search).get(
-    "lang",
-  );
-  const siteName = site?.web_name || "blog";
+  const searchLanguage = explicitLinkLocale();
+  const siteName = site?.web_name?.trim() || "blog";
   const avatar = safeMediaUrl(site?.avatar);
   const recommendations = recommendedArticles.map((item) => ({
     item,
@@ -117,18 +115,21 @@ function HomeAside({
         </div>
         <h2>{siteName}</h2>
         <div className="aside-stats">
-          <span>
-            {t("📖 文章", "📖 Articles")}
+          <div className="aside-stat">
+            <span aria-hidden="true">📖</span>
+            <span>{t("文章", "Articles")}</span>
             <strong>{articleTotal}</strong>
-          </span>
-          <span>
-            {t("📒 分类", "📒 Categories")}
+          </div>
+          <div className="aside-stat">
+            <span aria-hidden="true">📒</span>
+            <span>{t("分类", "Categories")}</span>
             <strong>{categories.length}</strong>
-          </span>
-          <span>
-            {t("🔥 访问量", "🔥 Views")}
+          </div>
+          <div className="aside-stat">
+            <span aria-hidden="true">🔥</span>
+            <span>{t("访问量", "Views")}</span>
             <strong>{viewTotal}</strong>
-          </span>
+          </div>
         </div>
       </section>
       <form className="aside-search" ref={publicCorner.panel} action="/search" method="get">
@@ -244,7 +245,7 @@ function articleFilter(section: HomeSection) {
 }
 
 export function HomePage() {
-  const [site, setSite] = useState<SiteInfo | null>(null);
+  const { site, failed: siteFailed } = useSiteAppearance();
   const [stats, setStats] = useState<{ article_count: number; view_count: number } | null>(null);
   const [sections, setSections] = useState<HomeSection[]>([]);
   const [articlePages, setArticlePages] = useState<Partial<Record<string, Page<ArticleSummary>>>>({});
@@ -304,12 +305,6 @@ export function HomePage() {
       }
     }
 
-    void request("/api/v1/site", isSiteInfo, options)
-      .then(setSite)
-      .catch(() => {
-        if (!options.signal.aborted)
-          setFailure(t("网站信息加载失败", "Unable to load site information"));
-      });
     // Sidebar sections fall back to their initial values when optional data is unavailable.
     void request("/api/v1/site/stats", isSiteStats, options).then(setStats).catch(() => {});
     void request("/api/v1/categories", isCategories, options).then(setCategories).catch(() => {});
@@ -319,8 +314,8 @@ export function HomePage() {
     return () => controller.abort();
   }, []);
   return (
-    <PublicPageLayout site={site} home>
-      {failure && <p role="alert">{failure}</p>}
+    <PublicPageLayout home>
+      {(siteFailed || failure) && <p role="alert">{failure || t("网站信息加载失败", "Unable to load site information")}</p>}
       <div className="home-layout">
         <HomeAside
           site={site}

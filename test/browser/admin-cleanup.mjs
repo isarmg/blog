@@ -4,8 +4,7 @@ import path from 'node:path';
 import { chromium, firefox, expect } from './dependencies.mjs';
 import { AxeBuilder } from './dependencies.mjs';
 import { preview } from '../tools/assets/test-preview.mjs';
-import { mockApi, session } from './browser-fixtures.mjs';
-import { expectRoundedSurface } from './painted-surface.mjs';
+import { article, mockApi, pageOf, session } from './browser-fixtures.mjs';
 
 const output = process.env.BLOG_UI_ARTIFACT_DIR;
 if (output) await mkdir(output, { recursive: true });
@@ -14,9 +13,10 @@ const base = server.url.origin;
 const image = { name: '旅行图片.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64') };
 
 async function checkFilePickerAppearance(button) {
-  await expectRoundedSurface(button);
+  await expect(button).toHaveCSS('clip-path', 'none');
+  await expect(button).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   const box = await button.boundingBox();
-  assert.ok(box && Math.abs(box.height - 44) <= .1, 'File chooser keeps its 44px height');
+  assert.ok(box && Math.abs(box.height - 36) <= .1, 'File chooser keeps the compact administration row height');
 }
 
 async function choose(page, button, keyboard = false) {
@@ -48,7 +48,7 @@ try {
             uploads.push(request);
             pending.push(() => route.fulfill({ json: { id: uploads.length, path: `/media/${String(uploads.length).repeat(64)}.png`, mime_type: image.mimeType, size: image.buffer.length } }));
           });
-          const fieldLabel = english ? 'Upload image (PNG, JPEG, GIF, WebP)' : '上传图片（PNG、JPEG、GIF、WebP）';
+          const fieldLabel = english ? 'Image (PNG/JPEG/GIF/WebP)' : '上传图片（PNG、JPEG、GIF、WebP）';
           const triggerName = label => (english ? 'Choose file: ' : '选择文件：') + label;
           await page.goto(`${base}/admin?lang=${language}#dashboard`);
           await expect(page.getByRole('region', { name: english ? 'Overview' : '总览', exact: true })).toBeVisible();
@@ -57,12 +57,56 @@ try {
           await expect(navigation.getByRole('button')).toHaveCount(13);
           await navigation.getByRole('button', { name: english ? 'Comments' : '评论管理', exact: true }).click();
           await expect(navigation.locator('[aria-current="page"]')).toHaveText(english ? 'Comments' : '评论管理');
-          await expect(page.locator('.xcss-secondary-navigation')).toHaveCount(0);
+          await expect(page.locator('.blog-secondary-navigation')).toHaveCount(0);
           await expect(page.getByRole('button', { name: english ? 'Users' : '用户管理', exact: true })).toHaveCount(0);
           await page.getByRole('button', { name: english ? 'Account settings' : '账号设置', exact: true }).click();
-          await expect(page.locator('.xcss-account-page')).toHaveAccessibleName(english ? 'Account settings' : '账号设置');
-          await expect(page.locator('.xcss-account-page')).toBeVisible();
+          await expect(page.locator('.blog-account-page')).toHaveAccessibleName(english ? 'Account settings' : '账号设置');
+          await expect(page.locator('.blog-account-page')).toBeVisible();
           await expect(page.getByLabel(english ? 'Current password' : '当前密码', { exact: true })).toBeVisible();
+
+          const retryName = english ? 'Try again' : '重试';
+          const baseRow = { id: 1, user_id: null, username: null, create_time: null };
+          for (const { routeName, name, row } of [
+            { routeName: 'comments', name: english ? 'Comments' : '评论管理',
+              row: { ...baseRow, source: 1, comment_type: 'article', comment_content: 'Moderation fixture' } },
+            { routeName: 'tree-hole', name: english ? 'Message board' : '留言板管理',
+              row: { ...baseRow, avatar: null, image_path: null, message: 'Moderation fixture' } },
+          ]) {
+            const listing = `**/api/v1/content/${routeName}?*`;
+            const deletion = `**/api/v1/content/${routeName}/1`;
+            let unavailable = true, deleted = false;
+            const listRows = route => unavailable
+              ? route.fulfill({ status: 503, json: { code: 'unavailable' } })
+              : route.fulfill({ json: pageOf(deleted ? [] : [row], new URL(route.request().url())) });
+            const deleteRow = route => {
+              assert.equal(route.request().method(), 'DELETE');
+              deleted = true;
+              return route.fulfill({ json: { deleted: true } });
+            };
+            await page.route(listing, listRows);
+            await page.route(deletion, deleteRow);
+            await page.goto(`${base}/admin?lang=${language}#${routeName}`);
+            const retry = page.getByRole('alert').getByRole('button', { name: retryName, exact: true });
+            const heading = page.getByRole('heading', { name, exact: true });
+            await expect(retry).toBeVisible();
+            unavailable = false;
+            await retry.press('Enter');
+            await expect(heading).toBeFocused();
+            await expect(page.getByText('Moderation fixture', { exact: true })).toBeVisible();
+            page.once('dialog', dialog => dialog.accept());
+            await page.getByRole('button', { name: english ? 'Delete' : '删除', exact: true }).press('Enter');
+            await expect(heading).toBeFocused();
+            await expect(page.getByText('Moderation fixture', { exact: true })).toHaveCount(0);
+            await page.unroute(listing, listRows);
+            await page.unroute(deletion, deleteRow);
+          }
+
+          const noCategories = route => route.fulfill({ json: [] });
+          await page.route('**/api/v1/categories', noCategories);
+          await page.goto(`${base}/admin?lang=${language}#labels`);
+          await page.getByRole('link', { name: english ? 'Categories' : '分类管理', exact: true }).click();
+          await expect(page).toHaveURL(`${base}/admin?lang=${language}#categories`);
+          await page.unroute('**/api/v1/categories', noCategories);
 
           await page.goto(`${base}/admin?lang=${language}#resources`);
           const file = page.getByLabel(fieldLabel, { exact: true });
@@ -87,6 +131,15 @@ try {
           await expect(button).toHaveAccessibleDescription(image.name);
           assert.equal(uploads.length, 1, 'The same file is selectable again after the native input is cleared');
           assert.deepEqual((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations, []);
+
+          const wrongArticle = route => route.fulfill({ json: { ...article, id: 2 } });
+          await page.route('**/api/v1/content/articles/1', wrongArticle);
+          await page.goto(`${base}/admin?lang=${language}#edit/1`);
+          await expect(page.getByText(english ? 'Unable to load article' : '文章加载失败', { exact: true })).toBeVisible();
+          await expect(page.locator('textarea.editor-textarea')).toHaveCount(0);
+          await page.unroute('**/api/v1/content/articles/1', wrongArticle);
+          await page.getByRole('alert').getByRole('button', { name: retryName, exact: true }).click();
+          await expect(page.locator('textarea.editor-textarea')).toHaveValue(article.article_content);
 
           await page.goto(`${base}/admin?lang=${language}#new`);
           const coverLabel = english ? 'Upload cover image' : '上传封面图片', contentLabel = english ? 'Insert content image' : '插入正文图片';
@@ -113,11 +166,11 @@ try {
               .locator(`a[href^="${removed}"]`)).toHaveCount(0);
           }
           await page.goto(`${base}/jotting?lang=${language}`);
-          await expect(page.getByRole('heading', { name: 'blog', exact: true }).first()).toBeVisible();
+          await expect(page.getByRole('heading', { name: english ? 'Journal' : '随笔', exact: true })).toBeVisible();
           assert.deepEqual(removedCalls, []);
           assert.deepEqual(errors, []);
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-          console.log(`${engine.name()} ${width}px ${language}: removed menus/pages, avatar account, three native file pickers and rounded controls passed`);
+          console.log(`${engine.name()} ${width}px ${language}: moderation retry, locale links, article identity, account, file pickers and removed pages passed`);
         } finally { await context.close(); }
       }
     } finally { await browser.close(); }

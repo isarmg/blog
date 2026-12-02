@@ -1,14 +1,14 @@
-import { mediaBackground, safeHttpUrl } from "../../shared/site-media";
+import { safeHttpUrl } from "../../shared/site-media";
 import { isWallPost, isWallPosts, type WallPost } from "../../api/contracts";
 import { publicErrorMessage, request } from "../../api/client";
-import { t } from "@xcss/web/admin-ui/i18n";
+import { t } from "../../shared/i18n";
 import { useId, useRef, useState, type FormEvent } from "react";
-import { PublicPageLayout, useSiteInfo } from "../PublicPageLayout";
+import { PublicPageLayout } from "../PublicPageLayout";
 import { PublicComments } from "../PublicComments";
 import { appendUnseenById } from "../append-unseen";
 import { BrowseError } from "../BrowsePager";
-import { useBrowseData } from "../browse";
-import { exceedsCharacterLimit, normalizeText } from "../text-input";
+import { useResource } from "../../shared/use-resource";
+import { exceedsCharacterLimit, normalizeText } from "../../shared/text-input";
 import { publicCorner } from "../public-corners";
 
 const messageCharacterLimit = 60;
@@ -91,8 +91,7 @@ function MessageComposer({ wallError, retryWall, onPublished }: {
 }
 
 export function GuestbookPage() {
-  const site = useSiteInfo();
-  const wall = useBrowseData("/api/v1/tree-hole", isWallPosts, t("留言加载失败", "Unable to load messages"));
+  const wall = useResource("/api/v1/tree-hole", isWallPosts, t("留言加载失败", "Unable to load messages"));
   const [published, setPublished] = useState<WallPost[]>([]);
   const items = appendUnseenById(published, wall.value ?? []);
 
@@ -103,11 +102,10 @@ export function GuestbookPage() {
     ]);
   }
 
-  const background = mediaBackground(site?.media.guestbook_background);
   return (
-    <PublicPageLayout site={site} plainHeader title={t("留言板", "Message board")}>
+    <PublicPageLayout plainHeader title={t("留言板", "Message board")}>
       <div className="message-page">
-        <section className="message-hero" data-public-cover={background ? "" : undefined} style={background}>
+        <section className="message-hero">
           <div
             className="message-barrage"
             aria-label={t("留言弹幕", "Message wall")}

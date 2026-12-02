@@ -6,12 +6,12 @@ import {
 } from "../../shared/markdown";
 import { imageTypes, uploadMedia, videoTypes } from "../media/upload-media";
 import { articlePasswordError } from "./article-password";
-import { isArticle, isEditorLabels } from "../../api/contracts";
+import { isArticle, isEditorLabels, isId, type Article } from "../../api/contracts";
 import { publicErrorMessage } from "../../api/client";
 import type { ArticleInput } from "../../api/admin-contracts";
-import { t } from "@xcss/web/admin-ui/i18n";
+import { t } from "../../shared/i18n";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useAdminApplication } from "@xcss/web/admin-shell";
+import { useAdminApplication } from "../shell";
 import {
   Button,
   ErrorState,
@@ -20,12 +20,13 @@ import {
   PageHeader,
   Select,
   TextField,
-} from "@xcss/web/admin-ui";
+} from "../ui";
 import { FilePicker } from "../media/FilePicker";
 import { categoryOptions, usePublicCategories } from "../category-options";
 import { shouldConfirmCreation, type CreationRequest } from "../creation-request";
+import { useResource } from "../../shared/use-resource";
+import { exceedsCharacterLimit, normalizeText } from "../../shared/text-input";
 import { ArticleUpdateEditor } from "./ArticleUpdateEditor";
-import { adminPanelCorner } from "../admin-corners";
 
 const emptyArticle: ArticleInput = {
   article_title: "",
@@ -44,9 +45,6 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
   const { client, notify } = useAdminApplication();
   const [article, setArticle] = useState<ArticleInput>(emptyArticle);
   const [hasExistingPassword, setHasExistingPassword] = useState(false);
-  const [labels, setLabels] = useState<
-    { id: number; sort_id: number; label_name: string }[]
-  >([]);
   const [saving, setSaving] = useState(false);
   const [previewDraft, setPreviewDraft] = useState<string | null>(null);
   const preview = previewDraft !== null;
@@ -104,8 +102,6 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
   const [loadFailure, setLoadFailure] = useState(""),
     [loadAttempt, setLoadAttempt] = useState(0);
   const articleReady = loadedId === id;
-  const [labelFailure, setLabelFailure] = useState(""),
-    [labelAttempt, setLabelAttempt] = useState(0);
   const [targetId, setTargetId] = useState(id);
   const unfinishedUpdate = useRef(false);
   const onUnfinishedUpdateChange = useCallback((unfinished: boolean) => {
@@ -113,22 +109,12 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
   }, []);
   const [pendingCreation, setPendingCreation] = useState<CreationRequest | null>(null);
   const { categories, categoryFailure, retryCategories } = usePublicCategories();
-  useEffect(() => {
-    const controller = new AbortController();
-    setLabelFailure("");
-    void client
-      .request("/api/v1/content/labels", isEditorLabels, {
-        signal: controller.signal,
-      })
-      .then((value) => {
-        if (!controller.signal.aborted) setLabels(value);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted)
-          setLabelFailure(t("标签加载失败", "Unable to load tags"));
-      });
-    return () => controller.abort();
-  }, [client, labelAttempt]);
+  const { value: labels, error: labelFailure, retry: reloadLabels } = useResource(
+    "/api/v1/content/labels",
+    isEditorLabels,
+    t("标签加载失败", "Unable to load tags"),
+    { read: client.request },
+  );
   useEffect(() => {
     const controller = new AbortController();
     setLoadFailure("");
@@ -142,9 +128,10 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
     }
     setLoadedId(null);
     void client
-      .request(`/api/v1/content/articles/${id}`, isArticle, {
-        signal: controller.signal,
-      })
+      .request(`/api/v1/content/articles/${id}`,
+        (value): value is Article => isArticle(value) && value.id === id,
+        { signal: controller.signal },
+      )
       .then((value) => {
         if (controller.signal.aborted) return;
         setHasExistingPassword(value.password_required === 1);
@@ -246,8 +233,16 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
     const field = contentField.current;
     if (!articleReady || !field || uploadRequest.current || saveRequest.current || (pendingCreation && !retry)) return;
     setSaveFailure("");
-    if (!retry && (!article.article_title.trim() || [...article.article_title].length > 120)) {
+    if (!retry && (!normalizeText(article.article_title) || exceedsCharacterLimit(article.article_title, 120))) {
       setFailure(t("标题须为 1–120 个字符。", "Enter a title. Use no more than 120 characters."));
+      return;
+    }
+    if (!retry && (!isId(article.sort_id) || !isId(article.label_id))) {
+      setFailure(t("请选择文章的分类和标签。", "Select a category and tag for the article."));
+      return;
+    }
+    if (!retry && (!normalizeText(field.value) || new TextEncoder().encode(field.value).length > 2_000_000)) {
+      setFailure(t("正文须为 1–200 万个 UTF-8 字节。", "Enter article content up to 2,000,000 UTF-8 bytes."));
       return;
     }
     const passwordIssue = article.view_status
@@ -269,7 +264,7 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
         targetId
           ? `/api/v1/content/articles/${targetId}`
           : "/api/v1/content/articles",
-        isArticle,
+        (value): value is Article => isArticle(value) && (targetId === undefined || value.id === targetId),
         {
           method: targetId ? "PUT" : "POST",
           headers: creation ? { "Idempotency-Key": creation.key } : undefined,
@@ -311,7 +306,7 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
     accessPasswordIssue && "article-password-error",
   ].filter(Boolean).join(" ") || undefined;
   return (
-    <section className="xcss-content-stack">
+    <section className="blog-content-stack admin-article-editor">
       <PageHeader>
         <div>
           <h1>
@@ -331,7 +326,7 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
         </ErrorState>
       )}
       {labelFailure && (
-        <ErrorState onRetry={() => setLabelAttempt((value) => value + 1)}>
+        <ErrorState onRetry={reloadLabels}>
           {labelFailure}
         </ErrorState>
       )}
@@ -378,7 +373,7 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
                 <FormField label={t("分类", "Category")}>
                   <Select
                     required
-                    value={article.sort_id}
+                    value={article.sort_id || ""}
                     onChange={(event) => {
                       change("sort_id", Number(event.target.value));
                       change("label_id", 0);
@@ -390,14 +385,14 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
                 <FormField label={t("标签", "Tags")}>
                   <Select
                     required
-                    value={article.label_id}
+                    value={article.label_id || ""}
                     onChange={(event) =>
                       change("label_id", Number(event.target.value))
                     }
                   >
-                    <option value={0}>{t("选择标签", "Select a tag")}</option>
+                    <option value="">{t("选择标签", "Select a tag")}</option>
                     {labels
-                      .filter((item) => item.sort_id === article.sort_id)
+                      ?.filter((item) => item.sort_id === article.sort_id)
                       .map((item) => (
                         <option key={item.id} value={item.id}>
                           {item.label_name}
@@ -425,7 +420,7 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
               </div>
               <FormField label={t("Markdown 正文", "Markdown content")}>
                 <textarea
-                  className="xcss-input editor-textarea"
+                  className="blog-input editor-textarea"
                   aria-label={t("Markdown 正文", "Markdown content")}
                   ref={contentField}
                   required
@@ -434,7 +429,7 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
                 />
               </FormField>
               <div ref={previewGroup} className="editor-preview-group">
-                <div className="xcss-actions">
+                <div className="blog-actions editor-preview-actions">
                   <Button
                     type="button"
                     aria-expanded={preview}
@@ -456,45 +451,53 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
                   />
                 </div>
                 {preview && (
-                  <section ref={adminPanelCorner} id={previewId} aria-label={t("正文预览", "Content preview")} className="xcss-content-panel editor-markdown-preview">
+                  <section id={previewId} aria-label={t("正文预览", "Content preview")} className="blog-content-panel editor-markdown-preview">
                     <div className="article-markdown" dangerouslySetInnerHTML={{ __html: previewHtml }} />
                   </section>
                 )}
               </div>
-              <div ref={contentVideoGroup} className="form-grid editor-video-group">
-                <div>
-                  <FormField label={t("正文视频地址", "Content video URL")}>
-                    <TextField
-                      disabled={uploading}
-                      value={contentVideo}
-                      aria-invalid={invalidContentVideo || undefined}
-                      aria-describedby={invalidContentVideo ? "article-content-video-error" : undefined}
-                      onChange={event => {
-                        setContentVideo(event.target.value);
-                        setInvalidContentVideo(false);
-                      }}
-                      onKeyDown={event => {
-                        if (event.key === "Enter") {
-                          event.preventDefault();
-                          insertVideo(contentVideo);
-                        }
-                      }}
-                    />
-                  </FormField>
-                  {invalidContentVideo && (
-                    <p id="article-content-video-error" className="xcss-danger" role="alert">
-                      {t("请输入 MP4、WebM、YouTube 或哔哩哔哩视频地址。", "Enter an MP4, WebM, YouTube or Bilibili video URL.")}
-                    </p>
-                  )}
+              <div ref={contentVideoGroup} className="editor-video-group">
+                <div className="form-grid">
+                  <div className="editor-video-url">
+                    <FormField label={t("正文视频地址", "Content video URL")}>
+                      <TextField
+                        disabled={uploading}
+                        value={contentVideo}
+                        aria-invalid={invalidContentVideo || undefined}
+                        aria-describedby={invalidContentVideo ? "article-content-video-error" : undefined}
+                        onChange={event => {
+                          setContentVideo(event.target.value);
+                          setInvalidContentVideo(false);
+                        }}
+                        onKeyDown={event => {
+                          if (event.key === "Enter") {
+                            event.preventDefault();
+                            insertVideo(contentVideo);
+                          }
+                        }}
+                      />
+                    </FormField>
+                    <Button type="button" disabled={uploading || !contentVideo.trim()} onClick={() => insertVideo(contentVideo)}>
+                      {t("插入视频", "Insert video")}
+                    </Button>
+                    {invalidContentVideo && (
+                      <p id="article-content-video-error" className="blog-danger" role="alert">
+                        {t("请输入 MP4、WebM、YouTube 或哔哩哔哩视频地址。", "Enter an MP4, WebM, YouTube or Bilibili video URL.")}
+                      </p>
+                    )}
+                  </div>
+                  <FilePicker label={t("上传正文视频", "Upload content video")} accept={videoTypes}
+                    disabled={uploading} onSelect={(file) => void upload(file, "body")}
+                  />
                 </div>
-                <Button type="button" disabled={uploading || !contentVideo.trim()} onClick={() => insertVideo(contentVideo)}>
-                  {t("插入视频", "Insert video")}
-                </Button>
-                <FilePicker label={t("上传正文视频", "Upload content video")} accept={videoTypes}
-                  disabled={uploading} onSelect={(file) => void upload(file, "body")}
-                />
+                <p className="admin-field-help">
+                  {t(
+                    "视频插入正文光标处；位于代码或复杂格式内时，放在完整格式之后。支持 MP4 / WebM 地址及 B 站、YouTube 链接，上传最大 50 MB。",
+                    "Insert videos at the text cursor, or after the complete block when inside code or formatted content. Use MP4 / WebM URLs or Bilibili / YouTube links. Uploads: up to 50 MB.",
+                  )}
+                </p>
               </div>
-              <div className="form-grid">
+              <div className="form-grid editor-article-video">
                 <FormField label={t("视频地址", "Video URL")}>
                   <TextField
                     value={article.video_url || ""}
@@ -506,6 +509,9 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
                 <FilePicker label={t("上传文章视频", "Upload article video")} accept={videoTypes}
                   disabled={uploading} onSelect={(file) => void upload(file, "attachment")}
                 />
+                <p className="admin-field-help">
+                  {t("显示在正文上方；留空则不显示。", "Displayed above the content. Leave empty to hide.")}
+                </p>
               </div>
               <div className="check-row">
                 <label>
@@ -588,7 +594,7 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
             </fieldset>
             <div ref={saveFeedback} className="article-save-controls">
               {saveFailure && <ErrorState>{saveFailure}</ErrorState>}
-              <div className="xcss-actions">
+              <div className="blog-actions">
                 <Button
                   disabled={saving}
                   onClick={() => {

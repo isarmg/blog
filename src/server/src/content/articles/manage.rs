@@ -2,11 +2,19 @@
 use super::{ArticleAudience, ArticleDetail, access::hash_article_password, load_article};
 use crate::content::{begin_mutation, finish_delete, input::IdempotencyKey};
 use crate::{ApiResult, AppError, AppState, DeletionReceipt, absent, invalid};
-use axum::{Json, extract::State, http::HeaderMap};
+use axum::{
+    Json,
+    extract::{Request, State},
+    http::HeaderMap,
+    middleware::Next,
+    response::{IntoResponse, Response},
+};
 use blog_application::{
     admin_core::AuthenticatedIdentity, error::HttpStatus, server_cli::ContractPath as Path,
 };
 use serde::{Deserialize, Serialize};
+use std::sync::Arc;
+use tokio::sync::{Semaphore, TryAcquireError};
 
 pub(super) async fn admin_article(
     State(state): State<AppState>,
@@ -37,12 +45,41 @@ struct ArticleDraft {
 #[serde(try_from = "ArticleDraft")]
 pub(super) struct ArticleInput(ArticleDraft);
 
+const MAX_CONTENT_BYTES: usize = 2_000_000;
+const METADATA_BUDGET_BYTES: usize = 2 * 1024 * 1024;
+// A JSON escape can use six wire bytes for one byte of UTF-8 content.
+// Retain the previous JSON allowance for the surrounding request fields.
+pub(super) const ARTICLE_BODY_LIMIT: usize = 6 * MAX_CONTENT_BYTES + METADATA_BUDGET_BYTES;
+
+pub(super) async fn admit_article_write(
+    State(slots): State<Arc<Semaphore>>,
+    request: Request,
+    next: Next,
+) -> Response {
+    let _permit = match slots.try_acquire() {
+        Ok(permit) => permit,
+        Err(TryAcquireError::NoPermits) => {
+            return AppError::Public(
+                HttpStatus::ServiceUnavailable,
+                "文章保存暂时繁忙，请稍后重试",
+            )
+            .into_response();
+        }
+        Err(TryAcquireError::Closed) => {
+            unreachable!("invariant: article write admission is never closed")
+        }
+    };
+    next.run(request).await
+}
+
 #[derive(Debug, thiserror::Error)]
 enum ArticleInputError {
     #[error("文章标题无效")]
     Title,
     #[error("文章内容无效")]
     Content,
+    #[error("文章附加信息过长")]
+    Metadata,
     #[error("请选择分类和标签")]
     Taxonomy,
     #[error("公开文章不可设置访问密码")]
@@ -56,8 +93,20 @@ impl TryFrom<ArticleDraft> for ArticleInput {
         if input.article_title.trim().is_empty() || input.article_title.chars().count() > 120 {
             return Err(ArticleInputError::Title);
         }
-        if input.article_content.trim().is_empty() || input.article_content.len() > 2_000_000 {
+        if input.article_content.trim().is_empty()
+            || input.article_content.len() > MAX_CONTENT_BYTES
+        {
             return Err(ArticleInputError::Content);
+        }
+        // Keep the decoded row below SQLite's connection limit even when
+        // the expanded wire budget is used for fields other than content.
+        let metadata_bytes: usize = [&input.article_cover, &input.video_url, &input.tips]
+            .into_iter()
+            .flatten()
+            .map(String::len)
+            .sum();
+        if metadata_bytes > METADATA_BUDGET_BYTES {
+            return Err(ArticleInputError::Metadata);
         }
         if input.sort_id < 1 || input.label_id < 1 {
             return Err(ArticleInputError::Taxonomy);

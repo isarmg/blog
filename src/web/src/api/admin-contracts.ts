@@ -64,12 +64,6 @@ export type AdminLink = Link & {
 export type AdminLoveJournalEntry = LoveJournalEntry & {
   status: number | null;
 };
-type UploadedImage = {
-  id: number;
-  path: string;
-  mime_type: "image/png" | "image/jpeg" | "image/gif" | "image/webp";
-  size: number;
-};
 export type AdminSite = SiteInfo & { author_name: string };
 export type AdminLetter = PublicLetter & { is_public: boolean };
 
@@ -99,18 +93,6 @@ export const isStatistics = (value: unknown): value is Statistics =>
   );
 export const isDeleted = (value: unknown): value is { deleted: true } =>
   isRecord(value) && value.deleted === true;
-export const isUploadedImage = (value: unknown): value is UploadedImage =>
-  isRecord(value) &&
-  isId(value.id) &&
-  typeof value.path === "string" &&
-  /^\/media\/[a-f0-9]{64}\.(?:png|jpg|gif|webp)$/.test(value.path) &&
-  typeof value.mime_type === "string" &&
-  ["image/png", "image/jpeg", "image/gif", "image/webp"].includes(
-    value.mime_type,
-  ) &&
-  isCount(value.size) &&
-  value.size > 0 &&
-  value.size <= 10 * 1024 * 1024;
 export const isCommentPage = pageOf(isComment),
   isMediaFilePage = pageOf(isMediaFile),
   isLinksPage = pageOf(isAdminLink),

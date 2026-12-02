@@ -63,80 +63,7 @@ pub fn files(root: &Path) -> Result<Files> {
         .collect()
 }
 
-/// Validate immutable historical evidence while allowing the maintained source
-/// to evolve. Current implementation bytes are recorded separately by snapshot.
-pub fn maintained_source(repository: &Path, directory: &Path) -> Result<Value> {
-    let origin = receipt(&directory.join("ORIGIN.json"))?;
-    validate_maintained_source(repository, directory, origin)
-}
-
-fn validate_maintained_source(repository: &Path, directory: &Path, origin: Value) -> Result<Value> {
-    if !(origin["format"] == 1
-        && origin["ownership"] == "repository-maintained"
-        && origin["changes"]
-            .as_array()
-            .is_some_and(|changes| !changes.is_empty()))
-    {
-        return Err(InventoryError::Ownership);
-    }
-    let upstream = &origin["upstream"];
-    let upstream_receipt = read_evidence(repository, upstream, "receipt")
-        .and_then(|(path, bytes)| parse_receipt(&path, &bytes))?;
-    drop(read_evidence(repository, upstream, "archive")?);
-    if !(upstream_receipt["package"] == upstream["package"]
-        && upstream_receipt["version"] == upstream["version"]
-        && upstream_receipt["files"]
-            .as_object()
-            .is_some_and(|files| !files.is_empty()))
-    {
-        return Err(InventoryError::OriginalIdentityChanged);
-    }
-    if let Some(license_digest) = upstream_receipt["files"]["LICENSE"].as_str()
-        && sha(&read(&directory.join("LICENSE"))?) != license_digest
-    {
-        return Err(InventoryError::LicenseChanged);
-    }
-    Ok(origin)
-}
-
-fn read_evidence(repository: &Path, upstream: &Value, kind: &str) -> Result<(PathBuf, Vec<u8>)> {
-    let name = upstream[kind]
-        .as_str()
-        .ok_or(InventoryError::MissingEvidence("original source evidence"))?;
-    relative(Path::new(name))?;
-    let path = repository.join(name);
-    let bytes = read(&path)?;
-    if upstream[format!("{kind}_sha256")].as_str() != Some(sha(&bytes).as_str()) {
-        return Err(InventoryError::OriginalEvidenceChanged(name.into()));
-    }
-    Ok((path, bytes))
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum OriginRequirement {
-    Required,
-    Optional,
-}
-
-pub fn builder_source(directory: &Path, requirement: OriginRequirement) -> Result<Option<Value>> {
-    let Some(source) = optional_receipt(&directory.join("ORIGIN.json"))? else {
-        return match requirement {
-            OriginRequirement::Required => Err(InventoryError::MissingBuilderOrigin),
-            OriginRequirement::Optional => Ok(None),
-        };
-    };
-    let repository = directory
-        .ancestors()
-        .nth(Path::new(layout::BUILDER).components().count())
-        .ok_or(InventoryError::BuilderLayout)?;
-    let source = validate_maintained_source(repository, directory, source)?;
-    if source["package"] != env!("CARGO_PKG_NAME") {
-        return Err(InventoryError::BuilderIdentity);
-    }
-    Ok(Some(source))
-}
-
-/// Hash authored Web inputs and the sources and evidence of the native builder.
+/// Hash local Web inputs, the native builder and verification inputs.
 pub fn snapshot(root: &Path) -> Result<Value> {
     let web = root.join(layout::WEB);
     let web_paths =
@@ -151,17 +78,9 @@ pub fn snapshot(root: &Path) -> Result<Value> {
         }
     })?;
     if !web_inputs.contains_key("package-lock.json") {
-        return Err(InventoryError::MissingEvidence("Web package-lock.json"));
+        return Err(InventoryError::MissingWebLock);
     }
     let builder = root.join(layout::BUILDER);
-    let builder_source = builder_source(
-        &builder,
-        if root.join("blog-assets.json").is_file() {
-            OriginRequirement::Required
-        } else {
-            OriginRequirement::Optional
-        },
-    )?;
     let verification_inputs = source_inputs::verification_inputs(root).map_err(|source| {
         InventoryError::SnapshotSource {
             path: root.to_owned(),
@@ -194,30 +113,8 @@ pub fn snapshot(root: &Path) -> Result<Value> {
     Ok(json!({
         "web_inputs": web_inputs,
         "builder_inputs": builder_inputs,
-        "builder_source": builder_source,
         "verification_inputs": verification_inputs
     }))
-}
-
-fn receipt(path: &Path) -> Result<Value> {
-    parse_receipt(path, &read(path)?)
-}
-
-fn parse_receipt(path: &Path, bytes: &[u8]) -> Result<Value> {
-    serde_json::from_slice(bytes).map_err(|source| InventoryError::Receipt {
-        path: path.to_owned(),
-        source,
-    })
-}
-
-fn optional_receipt(path: &Path) -> Result<Option<Value>> {
-    match read(path) {
-        Ok(bytes) => parse_receipt(path, &bytes).map(Some),
-        Err(InventoryError::Read { source, .. }) if source.kind() == io::ErrorKind::NotFound => {
-            Ok(None)
-        }
-        Err(error) => Err(error),
-    }
 }
 
 fn optional_hash(path: &Path) -> Result<Option<String>> {

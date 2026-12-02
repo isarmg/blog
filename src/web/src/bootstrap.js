@@ -4,13 +4,14 @@ import { loadPublicPage } from './public/routes.ts';
 
 void startApplication(async () => {
   const { pathname } = window.location;
-  const [{ mountApplication }, Page] = await Promise.all([
+  const [{ mountApplication }, Application] = await Promise.all([
     import('./main.tsx'),
-    pathname.startsWith('/admin')
+    pathname === '/admin'
       ? import('./admin/AdminApp.tsx').then(module => module.default)
-      : loadPublicPage(pathname),
+      : Promise.all([import('./public/PublicNavigation.tsx'), loadPublicPage(pathname)])
+        .then(([{ createPublicApplication }, Page]) => createPublicApplication(Page)),
   ]);
   if (document.documentElement.dataset.blogStartup === 'pending') {
-    mountApplication(Page);
+    mountApplication(Application);
   }
 });

@@ -1,8 +1,8 @@
 import { isDeleted, isAdminLoveJournalEntry, type AdminLoveJournalEntry } from "../../api/admin-contracts";
 import { publicErrorMessage } from "../../api/client";
-import { t } from "@xcss/web/admin-ui/i18n";
+import { t } from "../../shared/i18n";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
-import { useAdminApplication } from "@xcss/web/admin-shell";
+import { useAdminApplication } from "../shell";
 import {
   Button,
   ErrorState,
@@ -10,12 +10,11 @@ import {
   LoadingState,
   PageHeader,
   TextField,
-} from "@xcss/web/admin-ui";
+} from "../ui";
 import { useRowMutation } from "../row-mutation";
 
 const loveJournalPath = "/api/v1/content/family";
 const emptyFamily = {
-  bg_cover: "",
   man_cover: "",
   woman_cover: "",
   man_name: "",
@@ -27,11 +26,12 @@ const emptyFamily = {
   status: true,
 };
 function loveJournalForm(item?: AdminLoveJournalEntry) {
-  if (!item) return { id: null, form: emptyFamily };
+  if (!item) return { id: null, backgroundCover: null, clearBackground: false, form: emptyFamily };
   return {
     id: item.id,
+    backgroundCover: item.bg_cover,
+    clearBackground: false,
     form: {
-      bg_cover: item.bg_cover || "",
       man_cover: item.man_cover || "",
       woman_cover: item.woman_cover || "",
       man_name: item.man_name || "",
@@ -46,7 +46,7 @@ function loveJournalForm(item?: AdminLoveJournalEntry) {
 }
 export function LoveJournalPage() {
   const { client, notify } = useAdminApplication();
-  const mutate = useRowMutation(client);
+  const { mutate } = useRowMutation(client);
   const [editor, setEditor] = useState<ReturnType<typeof loveJournalForm> | null>(null);
   const form = editor?.form;
   const editing = editor?.id;
@@ -102,11 +102,12 @@ export function LoveJournalPage() {
   }
   function save(event: FormEvent) {
     event.preventDefault();
-    if (!form) return;
+    if (!editor) return;
+    const { form, backgroundCover, clearBackground } = editor;
     return write(async (signal) => {
       const payload = {
         ...form,
-        bg_cover: form.bg_cover || null,
+        bg_cover: clearBackground ? null : backgroundCover,
         man_cover: form.man_cover || null,
         woman_cover: form.woman_cover || null,
         countdown_title: form.countdown_title || null,
@@ -149,7 +150,7 @@ export function LoveJournalPage() {
     });
   }
   return (
-    <section className="xcss-content-stack">
+    <section className="blog-content-stack">
       <PageHeader>
         <div>
           <h1>{t("恋爱笔记", "Love journal")}</h1>
@@ -226,12 +227,16 @@ export function LoveJournalPage() {
                 }
               />
             </FormField>
-            <FormField label={t("背景图片", "Background image")}>
-              <TextField
-                value={form.bg_cover}
-                onChange={(event) => change("bg_cover", event.target.value)}
-              />
-            </FormField>
+            {editor.backgroundCover && (
+              <div className="blog-actions">
+                <Button aria-pressed={editor.clearBackground} onClick={() => setEditor(current => current && ({
+                  ...current,
+                  clearBackground: !current.clearBackground,
+                }))}>
+                  {t("保存时清除旧版背景图", "Clear old background image on save")}
+                </Button>
+              </div>
+            )}
             <div className="form-grid">
               <FormField label={t("男生头像", "His avatar")}>
                 <TextField
@@ -250,7 +255,7 @@ export function LoveJournalPage() {
             </div>
             <FormField label={t("简介", "Introduction")}>
               <textarea
-                className="xcss-input"
+                className="blog-input"
                 aria-label={t("简介", "Introduction")}
                 maxLength={1024}
                 value={form.family_info}
@@ -268,12 +273,12 @@ export function LoveJournalPage() {
           </fieldset>
           <div ref={saveFeedback} className="relationship-save-feedback">
             {failure && <ErrorState>{failure}</ErrorState>}
-            <div className="xcss-actions">
+            <div className="blog-actions">
               <Button type="submit" aria-disabled={saving} tabIndex={saving ? -1 : undefined}>
                 {saving ? t("保存中…", "Saving…") : t("保存", "Save")}
               </Button>
               {editing && (
-                <Button className="xcss-danger" disabled={saving} onClick={() => void remove()}>
+                <Button className="blog-danger" disabled={saving} onClick={() => void remove()}>
                   {t("删除家的资料", "Delete home details")}
                 </Button>
               )}

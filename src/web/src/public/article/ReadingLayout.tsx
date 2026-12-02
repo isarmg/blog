@@ -1,4 +1,4 @@
-import { t } from "@xcss/web/admin-ui/i18n";
+import { t } from "../../shared/i18n";
 import { useEffect, useMemo, useState, type ReactNode, type RefObject } from "react";
 import { publicCorner } from "../public-corners";
 

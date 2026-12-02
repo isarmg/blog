@@ -29,8 +29,7 @@ async function settingsValidation(page) {
   for (const value of ['x'.repeat(101), '   ']) {
     await author.fill(value);
     await page.getByRole('button', { name: 'Save settings', exact: true }).click();
-    await expect(page.getByRole('alert')).toContainText(value.trim().length
-      ? 'Use no more than 100 characters' : 'Site owner display name must contain 1–100 characters');
+    await expect(page.getByRole('alert')).toContainText('The site owner display name must contain 1–100 characters');
     await expect(author).toBeFocused();
     await expect(author).toHaveValue(value);
     assert.equal(siteWrites.length, 0);
@@ -235,12 +234,13 @@ async function commentInteractions(page) {
   await expect(page.getByRole('button', { name: 'All replies shown', exact: true })).toBeFocused();
   const input = page.getByRole('textbox', { name: 'Write your thoughts', exact: true });
   await input.fill('x'.repeat(1025));
-  await page.getByRole('button', { name: 'Post anonymous comment', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('Comment content must contain 1–1024 characters');
+  const post = page.getByRole('button', { name: 'Post anonymous comment', exact: true });
+  await expect(post).toBeDisabled();
+  await expect(input).toHaveAccessibleDescription('Comments can be at most 1024 characters.');
   assert.equal(posts.length, 0);
   await input.fill('😀'.repeat(600));
   await expect(input).toHaveValue('😀'.repeat(600));
-  await page.getByRole('button', { name: 'Post anonymous comment', exact: true }).click();
+  await post.click();
   await expect(input).toHaveValue('');
   assert.equal(posts[0].content, '😀'.repeat(600));
 }

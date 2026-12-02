@@ -4,9 +4,9 @@ import {
   type MediaFile,
 } from "../../api/admin-contracts";
 import { publicErrorMessage } from "../../api/client";
-import { t } from "@xcss/web/admin-ui/i18n";
+import { t } from "../../shared/i18n";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { useAdminApplication } from "@xcss/web/admin-shell";
+import { useAdminApplication } from "../shell";
 import {
   Button,
   EmptyState,
@@ -14,7 +14,7 @@ import {
   LoadingState,
   PageHeader,
   Table,
-} from "@xcss/web/admin-ui";
+} from "../ui";
 import { FilePicker } from "../media/FilePicker";
 import { imageTypes, uploadMedia } from "../media/upload-media";
 import { AdminPager, useAdminPage } from "../pagination";
@@ -133,7 +133,7 @@ export function MediaFilesPage() {
     }
   }
   return (
-    <section className="xcss-content-stack">
+    <section className="blog-content-stack">
       <PageHeader>
         <div>
           <h1>{t("文件管理", "Files")}</h1>
@@ -155,11 +155,11 @@ export function MediaFilesPage() {
         className="admin-form-fieldset"
         disabled={operation !== null}
       >
-        <form className="inline-form" onSubmit={(event) => void upload(event)}>
+        <form className="inline-form admin-padded-inline-form" onSubmit={(event) => void upload(event)}>
           <FilePicker
             label={t(
               "上传图片（PNG、JPEG、GIF、WebP）",
-              "Upload image (PNG, JPEG, GIF, WebP)",
+              "Image (PNG/JPEG/GIF/WebP)",
             )}
             filename={file?.name}
             accept={imageTypes}
@@ -211,7 +211,7 @@ export function MediaFilesPage() {
                 </td>
                 <td>
                   <Button
-                    className="xcss-danger"
+                    className="blog-danger"
                     disabled={!item.path || operation !== null}
                     title={
                       !item.path

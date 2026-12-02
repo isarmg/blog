@@ -2,9 +2,9 @@ import { isDeleted, isNotesPage } from "../../api/admin-contracts";
 import { formatUtcTime } from "../../shared/utc-time";
 import { isNote, type Note } from "../../api/contracts";
 import { publicErrorMessage } from "../../api/client";
-import { t } from "@xcss/web/admin-ui/i18n";
+import { t } from "../../shared/i18n";
 import { useEffect, useRef, useState } from "react";
-import { useAdminApplication } from "@xcss/web/admin-shell";
+import { useAdminApplication } from "../shell";
 import {
   Button,
   EmptyState,
@@ -13,21 +13,21 @@ import {
   LoadingState,
   PageHeader,
   Table,
-} from "@xcss/web/admin-ui";
+} from "../ui";
 import { FilePicker } from "../media/FilePicker";
 import { ModerationPhoto } from "../media/ModerationPhoto";
 import { ImageLightbox } from "../../shared/MediaPreview";
 import { imageTypes, uploadMedia } from "../media/upload-media";
 import { AdminPager, useAdminPage } from "../pagination";
 import { shouldConfirmCreation, type CreationRequest } from "../creation-request";
-import { isTextLengthValid } from "../text-length";
+import { isTrimmedTextWithinLimit, normalizeText } from "../../shared/text-input";
 
 type NoteInput = Pick<Note, "content" | "image_path"> & { is_public: boolean };
 
 function isNoteWriteResult(value: unknown, input: NoteInput, id?: number): value is Note {
   return isNote(value) &&
     (id === undefined || value.id === id) &&
-    value.content === input.content.trim() &&
+    value.content === normalizeText(input.content) &&
     value.image_path === input.image_path &&
     value.is_public === Number(input.is_public);
 }
@@ -136,7 +136,7 @@ export function NotesPage() {
   }
   async function save(retry?: CreationRequest) {
     if (savePending.current || uploadPending.current || (pendingCreation && !retry)) return;
-    if (!retry && !isTextLengthValid(draft, 1024)) {
+    if (!retry && !isTrimmedTextWithinLimit(draft, 1024)) {
       setFailure("");
       setInvalidDraft(true);
       draftInput.current?.focus();
@@ -269,7 +269,7 @@ export function NotesPage() {
     }
   }
   return (
-    <section className="xcss-content-stack">
+    <section className="blog-content-stack">
       <PageHeader>
         <div>
           <h1>{t("随笔管理", "Notes")}</h1>
@@ -302,7 +302,7 @@ export function NotesPage() {
           <FormField label={t("随笔正文", "Note content")}>
             <textarea
               ref={draftInput}
-              className="xcss-input"
+              className="blog-input"
               aria-label={t("随笔正文", "Note content")}
               aria-invalid={invalidDraft || undefined}
               aria-describedby={invalidDraft ? "note-content-error" : undefined}
@@ -312,12 +312,12 @@ export function NotesPage() {
               onChange={(event) => {
                 const content = event.target.value;
                 setDraft(content);
-                if (invalidDraft && isTextLengthValid(content, 1024)) setInvalidDraft(false);
+                if (invalidDraft && isTrimmedTextWithinLimit(content, 1024)) setInvalidDraft(false);
               }}
             />
           </FormField>
           {invalidDraft && (
-            <p id="note-content-error" className="xcss-error" role="alert">
+            <p id="note-content-error" className="blog-error" role="alert">
               {t("随笔正文须为 1–1024 个字符", "Note content must contain 1–1024 characters")}
             </p>
           )}
@@ -329,7 +329,7 @@ export function NotesPage() {
             onSelect={(file) => void uploadImage(file)}
           />
           {imagePath && (
-            <div>
+            <div className="blog-actions">
               <ModerationPhoto
                 src={imagePath}
                 label={t("查看随笔图片", "View note image")}
@@ -354,7 +354,7 @@ export function NotesPage() {
             />
             {t(" 公开可见", " Publicly visible")}
           </label>
-          <div className="xcss-actions">
+          <div className="blog-actions">
             <Button type="submit" disabled={busy || pendingCreation !== null}>
               {uploading
                 ? t("图片上传中…", "Uploading image…")
@@ -419,7 +419,7 @@ export function NotesPage() {
                 </td>
                 <td>{formatUtcTime(item.create_time) || "—"}</td>
                 <td>
-                  <div className="xcss-actions">
+                  <div className="blog-actions">
                     <Button disabled={busy || pendingCreation !== null} onClick={() => edit(item)}>
                       {t("编辑", "Edit")}
                     </Button>
@@ -432,7 +432,7 @@ export function NotesPage() {
                         : t("公开", "Publish")}
                     </Button>
                     <Button
-                      className="xcss-danger"
+                      className="blog-danger"
                       disabled={busy}
                       onClick={() => void remove(item.id)}
                     >

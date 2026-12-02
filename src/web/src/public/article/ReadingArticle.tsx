@@ -2,7 +2,7 @@ import { renderMarkdown, videoMarkup } from "../../shared/markdown";
 import { safeMediaUrl } from "../../shared/site-media";
 import { formatUtcTime } from "../../shared/utc-time";
 import type { Article } from "../../api/contracts";
-import { t } from "@xcss/web/admin-ui/i18n";
+import { t } from "../../shared/i18n";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
 import { languageHref } from "../../shared/language";
 import { PublicComments } from "../PublicComments";
@@ -20,16 +20,13 @@ function articleListHref() {
   return languageHref("/sort");
 }
 
-function ArticleVideo({ url, poster }: { url: string; poster: string | null }) {
-  const html = videoMarkup(url, poster);
-  return html ? <div className="article-featured-media" dangerouslySetInnerHTML={{ __html: html }} /> : null;
-}
-
 export function ReadingArticle({ article, focusAfterUnlock = false }: { article: Article; focusAfterUnlock?: boolean }) {
   const readingRef = useRef<HTMLElement | null>(null);
   const markdown = useRef<HTMLDivElement>(null);
   const [copyrightOpen, setCopyrightOpen] = useState(false);
   const [lightbox, setLightbox] = useState<ImagePreview | null>(null);
+  const cover = safeMediaUrl(article.article_cover);
+  const video = videoMarkup(article.video_url, article.article_cover);
   const clearCopyStatus = useRef<(() => void) | null>(null);
   useEffect(() => () => clearCopyStatus.current?.(), []);
   useLayoutEffect(() => {
@@ -150,7 +147,9 @@ export function ReadingArticle({ article, focusAfterUnlock = false }: { article:
           aria-label={focusAfterUnlock ? article.article_title : undefined}
         >
           <a href={articleListHref()}>{t("← 返回文章", "← Back to articles")}</a>
-          {article.video_url && <ArticleVideo url={article.video_url} poster={article.article_cover} /> }
+          {video
+            ? <div className="article-featured-media" dangerouslySetInnerHTML={{ __html: video }} />
+            : cover && <img className="article-cover-photo" src={cover} ref={publicCorner.photo} alt="" />}
           {article.password_required === 0 && (
             <ArticleUpdates articleId={article.id} />
           )}

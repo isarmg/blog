@@ -1,0 +1,284 @@
+/* The compact workspace uses transparent layout groups and explicit surfaces. */
+.admin-content-page :is(.blog-content-stack, .blog-content-panel, .admin-form-fieldset, form.editor-form) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  min-inline-size: 0;
+  gap: 0;
+}
+
+.admin-content-page :is(.blog-content-stack, .blog-content-panel, .admin-form-fieldset, form.editor-form) > * {
+  min-inline-size: 0;
+  margin-block: 0;
+}
+
+.admin-content-page .blog-page-header {
+  display: grid;
+  align-items: start;
+  justify-items: start;
+  padding: 0;
+  gap: 0;
+}
+
+/* Navigation already names these pages. Keep the heading for screen readers
+   and reveal it when a keyboard action moves focus to it. */
+.admin-content-page .blog-content-stack:not(.admin-article-editor) > .blog-page-header h1:not(:focus) {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.admin-content-page :is(.blog-page-header :is(h1, p), .dashboard-panels h2, :is(form.editor-form, .admin-form-fieldset) > :is(h2, h3),
+  .site-settings-form :is(h2, [role="status"], details > :is(summary, p)), .admin-field-help, .blog-form-field > :is(span:not(.blog-select), label), .file-picker-filename, .check-row label) {
+  box-sizing: border-box;
+  min-block-size: var(--admin-row-height);
+  margin-block: 0;
+  padding-block: max(0px, calc((var(--admin-row-height) - 1lh) / 2));
+  padding-inline: var(--admin-row-inset);
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+
+.admin-content-page .dashboard-panels h2 {
+  padding-inline: calc(var(--admin-row-inset) - 1px);
+}
+.admin-content-page .blog-form-field {
+  min-inline-size: 0;
+  margin: 0;
+  gap: 0;
+}
+
+.admin-content-page :is(.blog-actions, .check-row, .admin-file-picker) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0;
+  margin-block: 0;
+  justify-content: flex-start;
+}
+.admin-content-page :is(.check-row label, .admin-form-fieldset > label:has(> input[type="checkbox"])) {
+  display: flex;
+  align-items: center;
+  gap: .5em;
+}
+.admin-content-page .admin-form-fieldset > label:has(> input[type="checkbox"]) {
+  justify-self: start;
+  min-block-size: var(--admin-row-height);
+  max-inline-size: 100%;
+  padding-inline: var(--admin-row-inset);
+  overflow-wrap: anywhere;
+}
+.admin-content-page .inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0 var(--admin-panel-gap);
+}
+.admin-content-page .form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-inline-size: 0;
+  gap: 0 var(--admin-panel-gap);
+}
+.admin-content-page .form-grid > * { min-inline-size: 0; }
+
+.admin-content-page :is(.blog-content-panel, .blog-table-scroll, form.editor-form, .admin-padded-inline-form, .home-sections-editor > .admin-form-fieldset) {
+  --blog-server-corner-extent: var(--blog-server-corner-panel);
+  box-sizing: border-box;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--blog-block-border);
+  background: var(--blog-bg-panel);
+  overflow-wrap: anywhere;
+}
+
+.admin-content-page :is(form.editor-form, .admin-padded-inline-form, .site-settings-form .blog-content-panel, .home-sections-editor > .admin-form-fieldset, .editor-markdown-preview) {
+  padding: var(--admin-panel-gap);
+}
+
+.admin-content-page .admin-tags-form {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(10rem, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: max-content;
+  align-items: center;
+  column-gap: var(--admin-panel-gap);
+  overflow-x: auto;
+}
+
+.admin-content-page :is(.blog-content-stack, .admin-form-fieldset, .site-settings-form) >
+:is(form.editor-form, .admin-padded-inline-form, .blog-content-panel, .blog-table-scroll, .blog-error, .blog-empty, .blog-loading) +
+:is(form.editor-form, .admin-padded-inline-form, .blog-content-panel, .blog-table-scroll, .blog-error, .blog-empty, .blog-loading) {
+  margin-block-start: var(--admin-panel-gap);
+}
+
+.admin-content-page :is(.admin-padded-inline-form, form.editor-form) + :is(.editor-form, .pager) {
+  margin-block-start: var(--admin-panel-gap);
+}
+.admin-content-page .blog-content-stack > .admin-form-fieldset:has(> .admin-padded-inline-form) +
+:is(.blog-table-scroll, .blog-empty, .blog-loading, .blog-error) {
+  margin-block-start: var(--admin-panel-gap);
+}
+
+.admin-content-page .blog-content-stack > .dashboard-panels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--admin-panel-gap);
+  margin-block-start: var(--admin-panel-gap);
+}
+.admin-content-page .dashboard-panels nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
+}
+.admin-content-page .dashboard-panels nav .blog-button {
+  padding-inline: calc(var(--admin-row-inset) - 1px);
+  min-inline-size: 0;
+  font: inherit;
+  text-decoration: underline;
+  color: var(--blog-text-link);
+}
+
+.admin-content-page .blog-table-scroll { overflow: auto; }
+.admin-content-page .home-sections-editor > .blog-button { justify-self: start; }
+.admin-content-page .home-sections-editor fieldset > .blog-table-scroll {
+  --blog-server-corner-extent: 0px;
+  margin-block-start: 0;
+  border: 0;
+  background: transparent;
+}
+
+.admin-content-page .blog-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  text-align: start;
+}
+
+.admin-content-page .blog-table tr > :is(th, td) {
+  box-sizing: border-box;
+  block-size: var(--admin-row-height);
+  padding: 0 var(--admin-row-inset);
+  border-block-end: 1px solid var(--blog-block-border);
+  font: inherit;
+  text-align: inherit;
+  vertical-align: middle;
+}
+
+.admin-content-page .blog-table tr > :is(th, td):first-child {
+  padding-inline-start: var(--admin-panel-gap);
+}
+.admin-content-page .blog-table tr > :is(th, td):last-child {
+  padding-inline-end: var(--admin-panel-gap);
+}
+
+.admin-content-page .blog-table th { color: var(--blog-block-muted); }
+.admin-content-page .blog-table tbody tr:last-child > :is(th, td),
+.admin-content-page .blog-table:not(:has(> tbody > tr)) > thead > tr:last-child > :is(th, td) {
+  border-block-end: 0;
+}
+
+.admin-content-page .blog-table tbody .blog-button {
+  min-inline-size: 0;
+  min-block-size: calc(var(--admin-row-height) - 2px);
+  block-size: calc(var(--admin-row-height) - 2px);
+  padding-block: 0;
+  padding-inline: var(--admin-row-inset);
+  font: inherit;
+  white-space: nowrap;
+}
+.admin-content-page .home-sections-editor .blog-table .home-section-compact-cell {
+  text-align: center;
+}
+.admin-content-page .home-section-compact-cell label {
+  display: inline-flex;
+  align-items: center;
+  gap: .5em;
+}
+.admin-content-page .home-sections-editor .blog-table .home-section-move {
+  min-inline-size: var(--admin-row-height);
+  justify-content: center;
+}
+
+/* Keep focus visible against the scrollport edge on compact rows. */
+.admin-workspace .admin-content-page .blog-table-scroll :is(.blog-button, .blog-input):focus-visible {
+  outline-offset: -1px;
+}
+
+.admin-content-page .blog-statistics-table { display: block; }
+.admin-content-page .blog-statistics-table thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.admin-workspace .admin-content-page .blog-table.blog-statistics-table tbody {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+}
+.admin-workspace .admin-content-page .blog-table.blog-statistics-table tbody tr {
+  display: flex;
+  min-inline-size: 0;
+  align-items: center;
+  gap: 0;
+  min-block-size: var(--admin-row-height);
+}
+.admin-workspace .admin-content-page .blog-table.blog-statistics-table tbody tr > :is(th, td) {
+  display: flex;
+  align-items: center;
+  padding-inline: var(--admin-row-inset);
+  min-inline-size: 0;
+  border: 0;
+  white-space: normal;
+}
+
+.admin-workspace .admin-content-page textarea.blog-input {
+  min-block-size: calc(var(--admin-input-height) * 2.5);
+  resize: vertical;
+}
+.admin-workspace .admin-content-page textarea.editor-textarea { min-block-size: calc(var(--admin-input-height) * 7); }
+
+.admin-content-page :is(.site-media-preview, .moderation-photo img) {
+  --blog-server-corner-extent: var(--blog-server-corner-panel);
+}
+
+.admin-content-page .site-settings-form .blog-content-panel + .blog-content-panel { margin-block-start: var(--admin-panel-gap); }
+.admin-content-page .site-media-grid { align-items: start; row-gap: var(--admin-panel-gap); }
+@media (min-width: 64rem) {
+  .admin-content-page .site-media-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.admin-content-page .site-media-field { display: grid; min-inline-size: 0; gap: 0; }
+.admin-content-page .site-media-field > .blog-button { justify-self: start; }
+.admin-content-page .site-media-preview {
+  display: block;
+  inline-size: 100%;
+  max-inline-size: 100%;
+  aspect-ratio: 3 / 2;
+  max-block-size: 18rem;
+  margin-block-start: 0;
+  object-fit: contain;
+  background: var(--blog-bg-page);
+  border-radius: var(--blog-server-corner-panel);
+}
+
+@media (max-width: 48rem) {
+  .admin-content-page .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .admin-content-page .blog-content-stack > .dashboard-panels { grid-template-columns: minmax(0, 1fr); }
+  .admin-content-page .admin-padded-inline-form { row-gap: calc(var(--admin-panel-gap) / 3); }
+  .admin-workspace .admin-content-page .blog-table.blog-statistics-table tbody { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 22.5rem) {
+  .admin-content-page .admin-file-picker { column-gap: .2em; }
+  .admin-workspace .admin-content-page .admin-file-picker > .file-picker-filename { padding-inline: 0; }
+}
+@media (forced-colors: active) {
+  .admin-content-page :is(.blog-table-scroll, .blog-content-panel, form.editor-form, .admin-padded-inline-form, .home-sections-editor > .admin-form-fieldset) {
+    border-color: CanvasText;
+  }
+}

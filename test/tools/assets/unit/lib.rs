@@ -360,16 +360,32 @@ fn distribution_protection_matches_path_components() {
 }
 
 #[test]
-fn distribution_checks_authored_paths_against_the_physical_product_root() -> Result<()> {
+fn distribution_protects_source_and_instance_paths_under_the_physical_product_root() -> Result<()> {
     let fixture = tempfile::tempdir()?;
     let root = fixture.path().join("product");
     fs::create_dir(&root)?;
     fs::create_dir(fixture.path().join("alias"))?;
-    for directory in ["src", "docs", "test", "compliance", "vendor"] {
+    let protected = [
+        "src",
+        "docs",
+        "test",
+        "compliance",
+        "vendor",
+        ".cargo",
+        ".git",
+        ".github",
+        "deploy",
+        "config",
+        "state",
+        "media",
+        "logs",
+        "run",
+    ];
+    for directory in protected {
         fs::create_dir(root.join(directory))?;
     }
     let aliased_root = fixture.path().join("alias/../product");
-    for directory in ["src", "docs", "test", "compliance", "vendor"] {
+    for directory in protected {
         let options = Options {
             root: aliased_root.clone(),
             offline: true,
@@ -379,7 +395,7 @@ fn distribution_checks_authored_paths_against_the_physical_product_root() -> Res
         assert!(
             matches!(
                 distribution(&options),
-                Err(DistributionError::AuthoredDirectory)
+                Err(DistributionError::ProtectedDirectory)
             ),
             "an aliased root must still protect {directory}"
         );
@@ -395,7 +411,7 @@ fn distribution_checks_authored_paths_against_the_physical_product_root() -> Res
     options.dist = Some(root.join("src/web/pkg/nested"));
     assert!(matches!(
         distribution(&options),
-        Err(DistributionError::AuthoredDirectory)
+        Err(DistributionError::ProtectedDirectory)
     ));
     assert!(!root.join("src/web").exists());
 
@@ -404,8 +420,14 @@ fn distribution_checks_authored_paths_against_the_physical_product_root() -> Res
     options.dist = Some(root.join("generated/../src/web/pkg"));
     assert!(matches!(
         distribution(&options),
-        Err(DistributionError::AuthoredDirectory)
+        Err(DistributionError::ProtectedDirectory)
     ));
+    options.dist = Some(root.join("generated/../state/new-parent/output"));
+    assert!(matches!(
+        distribution(&options),
+        Err(DistributionError::ProtectedDirectory)
+    ));
+    assert!(!root.join("state/new-parent").exists());
 
     let link = root.join("linked");
     std::os::unix::fs::symlink(root.join("generated"), &link)?;

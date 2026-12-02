@@ -385,17 +385,42 @@ async function verifyHomeSections(page) {
   failure = null;
 }
 
-async function verifyNavigationCorners(page) {
+async function verifyPublicNavigation(page) {
   await page.setViewportSize({ width: 320, height: 480 });
   const header = page.locator('.public-header');
-  const surface = header.locator('.public-header-surface');
   await expect(header).toHaveCSS('height', '44px');
-  await expect(surface).toHaveCSS('clip-path', /^path\(evenodd, "M.+Z"\)$/i);
-  await expect(surface).toHaveCSS('backdrop-filter', 'blur(18px)');
+  await expect(header).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(header).toHaveCSS('backdrop-filter', 'none');
+  await expect(header.locator('.public-header-surface, .brand, img, svg')).toHaveCount(0);
   await expect(page.locator('.aside-profile')).toHaveCSS('clip-path', /^path\(evenodd, "M.+Z"\)$/i);
+  const searchPanel = page.locator('.aside-search');
+  await expect(searchPanel).toHaveAttribute('data-public-corner-border', 'shaped');
+  await expect(searchPanel).toHaveCSS('clip-path', 'none');
+  await expect(searchPanel).toHaveCSS('border-top-style', 'solid');
+  await expect(searchPanel).toHaveCSS('border-top-width', '1px');
+  if (await page.evaluate(() => CSS.supports('border-shape', 'path("M0 0H1V1Z") border-box path("M0 0H1V1Z") border-box'))) {
+    await expect(searchPanel).toHaveCSS('border-shape', /^path\(.+path\(/);
+    await expect(searchPanel).toHaveCSS('border-top-left-radius', '0px');
+  } else {
+    await expect.poll(() => searchPanel.evaluate(node =>
+      Number.parseFloat(getComputedStyle(node).borderTopLeftRadius))).toBeGreaterThan(0);
+  }
 
   const toggle = page.getByRole('button', { name: /^(Open|Close) navigation$/ });
   await expect(toggle).toHaveCSS('height', '44px');
+  await expect(toggle).toHaveCSS('font-size', '14px');
+  await expect(toggle).toHaveText(/\p{L}/u);
+  await expect(header.getByRole('button', { name: 'Switch to Chinese', exact: true })).toHaveText(/\p{L}/u);
+  await expect(header.getByRole('button', { name: /^Switch to (light|dark) mode$/ })).toHaveText(/\p{L}/u);
+  const controlsAreRightAligned = () => header.evaluate(bar => {
+    const bounds = bar.getBoundingClientRect();
+    const visible = [...bar.querySelectorAll('a, button')]
+      .map(element => element.getBoundingClientRect()).filter(box => box.width && box.height);
+    const edge = Math.max(...visible.map(box => box.right));
+    return visible.length > 0 && edge <= bounds.right + 1 && bounds.right - edge <= 32
+      && Math.min(...visible.map(box => box.left)) - bounds.left > bounds.right - edge;
+  });
+  await expect.poll(controlsAreRightAligned).toBe(true);
   const menu = page.getByRole('navigation', { name: 'Main navigation' });
   const home = menu.getByRole('link', { name: 'Home', exact: true });
   const love = menu.getByRole('link', { name: 'Home and love', exact: true });
@@ -409,6 +434,15 @@ async function verifyNavigationCorners(page) {
   await page.keyboard.press('Enter');
   await expect(home).toBeFocused();
   await expect(home).toHaveCSS('outline-style', 'solid');
+  await expect(home).toHaveCSS('outline-offset', '-3px');
+  await expect(menu.getByRole('link').last()).toBeInViewport({ ratio: 0.99 });
+  const headerTextStyles = await header.locator('nav a, button').evaluateAll(elements =>
+    elements.filter(element => element.getClientRects().length > 0).map(element => {
+      const style = getComputedStyle(element);
+      return [style.fontFamily.split(',')[0], style.fontSize, style.lineHeight].join(' ');
+    })
+  );
+  assert.deepEqual([...new Set(headerTextStyles)], ['"Sarmg Maple" 14px 21px']);
   await page.keyboard.press('Tab');
   await expect(love).toBeFocused();
   await page.keyboard.press('Escape');
@@ -421,19 +455,20 @@ async function verifyNavigationCorners(page) {
     const height = element.getBoundingClientRect().height;
     return height >= 36 && height <= 38;
   }), { message: 'Desktop navigation is between 36 and 38 CSS px tall' }).toBe(true);
-  await expect(surface).toHaveCSS('clip-path', /^path\(evenodd, "M.+Z"\)$/i);
-  const desktopClip = await surface.evaluate(element => element.style.getPropertyValue('--public-corner-clip'));
-  const [, right, join] = desktopClip.match(/M([\d.]+) 0L([\d.]+) 0(?:\.0+)?L/);
-  assertG3TopRight(desktopClip, Number(right), Number(right) - Number(join));
-  await expect(surface).toHaveCSS('background-color', 'rgba(245, 251, 251, 0.56)');
-  await expect(surface).toHaveCSS('backdrop-filter', 'blur(18px)');
+  await expect(header).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(header).toHaveCSS('backdrop-filter', 'none');
+  await expect.poll(controlsAreRightAligned).toBe(true);
+  await expect.poll(() => menu.evaluate(node => {
+    const links = [...node.querySelectorAll('a')].map(link => link.getBoundingClientRect());
+    const controls = node.closest('header').querySelector('.public-header-controls').getBoundingClientRect();
+    return controls.left - links.at(-1).right;
+  })).toBeLessThan(36);
   await expect(home).toBeFocused();
   // This runner's Firefox does not emulate the OS forced-color palette.
   if (page.context().browser().browserType().name() === 'chromium') {
     await page.emulateMedia({ forcedColors: 'active' });
     try {
       assert.ok(await page.evaluate(() => matchMedia('(forced-colors: active)').matches));
-      await expect(surface).toHaveCSS('clip-path', 'none');
       await expect(home).toHaveCSS('outline-style', 'solid');
       const card = page.locator('.article-card').first();
       await expect(card).toHaveCSS('clip-path', 'none');
@@ -492,15 +527,25 @@ async function verifyNavigationCorners(page) {
 
   await toggle.click();
   const frame = page.locator('.public-nav-frame');
-  await expect(frame).toHaveCSS('clip-path', /^path\(evenodd, "M.+Z"\)$/i);
-  await expect(frame).toHaveCSS('backdrop-filter', 'blur(16px)');
+  await expect(frame).toHaveCSS('clip-path', 'none');
+  await expect(frame).toHaveCSS('backdrop-filter', 'none');
+  await expect(frame).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   const frameBox = await frame.boundingBox();
   const barBox = await header.boundingBox();
   assert.ok(frameBox.x >= barBox.x && frameBox.x + frameBox.width <= barBox.x + barBox.width);
+  assert.ok(barBox.x + barBox.width - (frameBox.x + frameBox.width) <= 32);
+  await expect.poll(() => menu.evaluate(node => {
+    const textEdges = [...node.querySelectorAll('a')].map(link => {
+      const text = document.createRange();
+      text.selectNodeContents(link);
+      return text.getBoundingClientRect().right;
+    });
+    return Math.max(...textEdges) - Math.min(...textEdges);
+  })).toBeLessThan(2);
   await expect(frame).toBeInViewport({ ratio: 1 });
-  await menu.evaluate(element => { element.scrollTop = element.scrollHeight; });
-  assert.ok(await menu.evaluate(element => element.scrollTop > 0));
-  await expect(menu.getByRole('link', { name: 'Messages', exact: true })).toBeInViewport({ ratio: 1 });
+  const messages = menu.getByRole('link', { name: 'Messages', exact: true });
+  await messages.scrollIntoViewIfNeeded();
+  await expect(messages).toBeInViewport({ ratio: 1 });
   assert.deepEqual(await frame.boundingBox(), frameBox, 'The menu frame keeps its position while the links scroll');
   await menu.getByRole('link', { name: 'Toolbox', exact: true }).click();
   await expect(page).toHaveURL(/\/favorite\?lang=en$/);
@@ -657,8 +702,8 @@ try {
       await verifyReturnToTop(page, homeHeading);
       await page.setViewportSize({ width: 800, height: 150 });
       await expect(homeHeading).not.toBeInViewport();
-      await verifyReturnToTop(page, page.locator('.public-header .brand'));
-      await verifyNavigationCorners(page);
+      await verifyReturnToTop(page, page.getByRole('button', { name: 'Open navigation', exact: true }));
+      await verifyPublicNavigation(page);
       assert.ok(loadedModule('ToolboxPage'));
       assert.ok(!loadedModule('AdminApp'));
 

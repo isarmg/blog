@@ -1,4 +1,4 @@
-import { t } from "@xcss/web/admin-ui/i18n";
+import { t } from "../../shared/i18n";
 
 // The administrator password primitive and article API count UTF-8 bytes.
 export function articlePasswordError(

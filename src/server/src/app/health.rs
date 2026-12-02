@@ -23,10 +23,13 @@ pub(super) async fn health(State(pool): State<SqlitePool>) -> Response {
     });
     match sqlx::query("SELECT 1").execute(&pool).await {
         Ok(_) => (
-            [(
-                header::CONTENT_TYPE,
-                HeaderValue::from_static("application/json"),
-            )],
+            [
+                (
+                    header::CONTENT_TYPE,
+                    HeaderValue::from_static("application/json"),
+                ),
+                (header::CACHE_CONTROL, HeaderValue::from_static("no-store")),
+            ],
             HEALTH_BODY.clone(),
         )
             .into_response(),
@@ -40,7 +43,15 @@ pub(super) async fn readiness(State(pool): State<SqlitePool>) -> Response {
     } else {
         (StatusCode::SERVICE_UNAVAILABLE, r#"{"ready":false}"#)
     };
-    (status, [(header::CONTENT_TYPE, "application/json")], body).into_response()
+    (
+        status,
+        [
+            (header::CONTENT_TYPE, "application/json"),
+            (header::CACHE_CONTROL, "no-store"),
+        ],
+        body,
+    )
+        .into_response()
 }
 
 #[derive(Debug)]

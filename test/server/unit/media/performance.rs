@@ -32,7 +32,7 @@ fn upload_parser_scheduling_latency() {
             let (ready, complete, filename) = runtime.block_on(async move {
                 let start = Instant::now();
                 let ready = tokio::spawn(async move { start.elapsed() });
-                let parse = move || MediaUpload::parse(MediaKind::Video, &HeaderMap::new(), body);
+                let parse = move || MediaUpload::parse(MediaKind::Video, None, body);
                 let upload = if offload {
                     tokio::task::spawn_blocking(parse).await.unwrap().unwrap()
                 } else {

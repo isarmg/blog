@@ -1,6 +1,6 @@
-import { publicErrorMessage, request, type ResponseValidator } from "../api/client";
 import type { Page } from "../api/contracts";
 import { useCallback, useEffect, useState } from "react";
+import { publicVisitKey, readPublicVisit } from "./history";
 
 // Browsing state belongs to the URL so reloads and Back/Forward restore it.
 export function useBrowseParams() {
@@ -18,8 +18,10 @@ export function useBrowseParams() {
     }
     if (url.href !== window.location.href) {
       const target = url.pathname + url.search + url.hash;
-      if (replace) window.history.replaceState(null, "", target);
-      else window.history.pushState(null, "", target);
+      const visit = readPublicVisit();
+      const state = visit === undefined ? null : { [publicVisitKey]: visit };
+      if (replace) window.history.replaceState(state, "", target);
+      else window.history.pushState(state, "", target);
     }
     setSearch(url.search);
   }, []);
@@ -39,56 +41,21 @@ function pageParam(page: number) {
   return page === 1 ? null : String(page);
 }
 
+export function hasMoreOnNextPage({ items, page, size, total }: Page<unknown>) {
+  // A short page ends an appended list even if its count is stale.
+  return items.length === size && page * size < total;
+}
+
+export function lastPageOf({ total, size }: Page<unknown>) {
+  return Math.max(1, Math.ceil(total / size));
+}
+
 export function useCorrectedPage(data: Page<unknown> | null, page: number,
   navigate: ReturnType<typeof useBrowseParams>["navigate"],
 ) {
   useEffect(() => {
     if (!data || data.page !== page) return;
-    const last = Math.max(1, Math.ceil(data.total / data.size));
+    const last = lastPageOf(data);
     if (page > last) navigate({ page: pageParam(last) }, true);
   }, [data, page, navigate]);
-}
-
-export function useBrowseData<T>(
-  url: string | null,
-  validate: ResponseValidator<T>,
-  message: string,
-  detailedErrors = false,
-) {
-  const [attempt, setAttempt] = useState(0);
-  const [loaded, setLoaded] = useState<{
-    url: string;
-    attempt: number;
-    value: T | null;
-    error: string;
-  } | null>(null);
-  useEffect(() => {
-    if (!url) return;
-    const controller = new AbortController();
-    void request(url, validate, { signal: controller.signal })
-      .then((value) => {
-        if (!controller.signal.aborted)
-          setLoaded({ url, attempt, value, error: "" });
-      })
-      .catch((reason) => {
-        if (!controller.signal.aborted)
-          setLoaded({
-            url,
-            attempt,
-            value: null,
-            error: detailedErrors
-              ? publicErrorMessage(reason, message)
-              : message,
-          });
-      });
-    return () => controller.abort();
-  }, [url, validate, message, attempt, detailedErrors]);
-  const current =
-    loaded?.url === url && loaded.attempt === attempt ? loaded : null;
-  return {
-    value: current?.value ?? null,
-    error: current?.error || "",
-    busy: !!url && !current,
-    retry: () => setAttempt((value) => value + 1),
-  };
 }

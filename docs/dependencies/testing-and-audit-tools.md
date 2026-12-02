@@ -20,6 +20,7 @@
 ```sh
 cd src/web
 npm ci
+npm run build
 npx playwright install --with-deps --only-shell chromium firefox
 npm run test:unit
 npm run test:browser
@@ -66,7 +67,7 @@ import { AxeBuilder } from './dependencies.mjs';
 
 async function checkAccessibility(page) {
   const { violations } = await new AxeBuilder({ page })
-    .include('.xcss-admin-shell')
+    .include('.blog-admin-shell')
     .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
     .analyze();
   assert.deepEqual(violations, []);

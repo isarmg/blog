@@ -1,7 +1,8 @@
-import { t } from "@xcss/web/admin-ui/i18n";
+import { t } from "../shared/i18n";
 import { memo } from "react";
 import type { Note } from "../api/contracts";
-import { safeImageUrl, type ImagePreview } from "../shared/MediaPreview";
+import type { ImagePreview } from "../shared/MediaPreview";
+import { safeImageUrl } from "../shared/site-media";
 import { formatUtcTime } from "../shared/utc-time";
 import { publicCorner } from "./public-corners";
 
@@ -23,7 +24,7 @@ export const NoteCard = memo(function NoteCard({ item, className, imageAlt, onPr
         <button
           type="button"
           className="wall-photo-button"
-          onClick={() => onPreview({ src: image })}
+          onClick={() => onPreview({ src: image, alt: imageAlt })}
           aria-label={t("放大图片", "Enlarge image")}
         >
           <img ref={publicCorner.photo} src={image} alt={imageAlt} loading="lazy" />

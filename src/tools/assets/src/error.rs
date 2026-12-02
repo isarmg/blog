@@ -56,11 +56,13 @@ pub enum DistributionError {
     #[error(transparent)]
     Source(#[from] crate::inventory::InventoryError),
     #[error(
-        "distribution must be a generated directory separate from authored source and source ancestors"
+        "distribution must be a generated directory separate from the repository, source and local instance data"
     )]
-    AuthoredDirectory,
+    ProtectedDirectory,
     #[error("distribution needs a parent directory and directory name")]
     MissingName,
+    #[error("distribution path cannot traverse parents that do not exist")]
+    UnresolvedParent,
     #[error("canonicalize distribution product root {path:?}")]
     CanonicalizeRoot {
         path: PathBuf,

@@ -1,7 +1,5 @@
-import { t } from "@xcss/web/admin-ui/i18n";
+import { t } from "./i18n";
 import { useCallback, useLayoutEffect, useRef, type ReactNode, type RefCallback } from "react";
-
-export { safeImageUrl } from "./site-media";
 
 export type ImagePreview = { src: string; alt?: string };
 

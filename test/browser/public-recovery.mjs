@@ -10,6 +10,14 @@ const absent = route => route.fulfill({ status: 404, json: { code: 'not_found', 
 const rounded = /^[1-9]\d*(?:\.\d+)?(?:px|%)$/;
 const curvedSurface = /^path\(evenodd, "M.+Z"\)$/i;
 
+async function expectCurvedBorderedSurface(surface) {
+  await expect(surface).toHaveAttribute('data-public-corner-border', 'shaped');
+  const supportsContour = await surface.evaluate(() => CSS.supports(
+    'border-shape', 'path("M0 0H1V1Z") border-box path("M0 0H1V1Z") border-box'));
+  if (supportsContour) await expect(surface).toHaveCSS('border-shape', /path\("M.+Z"\)/i);
+  else await expect(surface).toHaveCSS('border-top-left-radius', rounded);
+}
+
 async function homeCoverLayout(browser) {
   const page = await browser.newPage({ locale: 'en', viewport: { width: 320, height: 900 } });
   const items = [summary, { ...summary, id: 2, article_cover: fixtureImage }];
@@ -232,6 +240,8 @@ async function readingDetailsLayout(browser) {
     username: 'IndependentCoastalFieldRecordingArchivesCoordinator',
     sort_name: 'InternationalFieldRecordingObservatory',
     label_name: 'CoastalMarineResearchDocumentation',
+    article_cover: fixtureImage,
+    video_url: '/__test-media/unsupported-video.mov',
   };
   const update = 'https://example.test/' + 'FjordObservatoryFieldRecording'.repeat(4);
   try {
@@ -246,6 +256,8 @@ async function readingDetailsLayout(browser) {
     await expect(page.locator('.article-end-info blockquote')).toContainText(details.username);
     await expect(page.locator('.article-end-info > a')).toContainText(details.label_name);
     await expect(page.locator('.article-updates li p')).toHaveText(update);
+    await expect(page.locator('.article-cover-photo')).toHaveAttribute('src', `${base}${fixtureImage}`);
+    await expect(page.locator('.article-featured-media')).toHaveCount(0);
     await page.evaluate(() => document.fonts.ready);
     const regions = [
       ['.hero-article-info', 'h1, .hero-article-meta'],
@@ -546,6 +558,7 @@ async function commentReplyRecovery(browser) {
   await page.route('**/api/v1/message-comments/1/replies?*', route => {
     const response = pageOf(replies, new URL(route.request().url()));
     replyReads.push(response.page);
+    if (posted && response.page === 2) response.total += 20;
     return failReplyPage && response.page === 2 ? unavailable(route) : route.fulfill({ json: response });
   });
   await page.route('**/api/v1/message-comments/20/replies?*', route => {
@@ -628,6 +641,7 @@ async function commentReplyRecovery(browser) {
     await floor.getByRole('button', { name: 'Show 2 more replies', exact: true }).click();
     await expect(rows).toHaveCount(7);
     await expect(rows.last()).toContainText('Newest reply');
+    await expect(floor.locator('.comment-more')).toHaveCount(0);
   } finally {
     releaseSubmission();
     releaseRefresh();
@@ -1105,7 +1119,7 @@ async function loveTabLayout(browser) {
       await expect(page.locator('html')).toHaveCSS('font-size', '32px');
       await expect(tabs.locator('strong')).toHaveText(['Moments', 'Photos', 'Wishes']);
       await expect(tabs.locator('img.love-tab-icon')).toHaveCount(configuredSite === withCovers ? 3 : 0);
-      await expect(cards.last()).toHaveCSS('clip-path', curvedSurface);
+      await expectCurvedBorderedSurface(cards.last());
       await expect.poll(() => cards.evaluateAll(nodes => nodes.every(card => {
         const bounds = card.getBoundingClientRect();
         return [...card.querySelectorAll('strong, small')].every(node => {
@@ -1415,6 +1429,7 @@ async function loveNotesRecovery(browser) {
     await page.keyboard.press('Enter');
     const preview = page.getByRole('dialog', { name: 'View image', exact: true });
     await expect(preview.getByRole('img')).toHaveAttribute('src', `${base}${fixtureImage}`);
+    await expect(preview.getByRole('img')).toHaveAccessibleName('Note image');
     await page.keyboard.press('Escape');
     await expect(preview).toHaveCount(0);
     await expect(image).toBeFocused();
@@ -2160,19 +2175,19 @@ async function renderedLanguage(browser) {
     await page.goto(`${base}/?lang=zh-CN`);
     const articles = page.locator('.public-header nav > a').filter({ hasText: '记录' });
     await expect(articles).toHaveAttribute('href', '/sort?lang=zh-CN');
-    await expect(page.locator('.public-header .brand')).toHaveAttribute('href', '/?lang=zh-CN');
+    await expect(page.getByRole('navigation', { name: '主导航' }).getByRole('link', { name: '首页', exact: true })).toHaveAttribute('href', '/?lang=zh-CN');
     await expect(page.locator('.home-content .article-card').first()).toHaveAttribute('href', '/article/1?lang=zh-CN');
     assert.ok((await page.locator('.public-header nav > a').evaluateAll(nodes => nodes.map(node => new URL(node.href).searchParams.get('lang')))).every(locale => locale === 'zh-CN'));
-    // Exercise the rendered href through native new-tab navigation without
-    // depending on the host's modifier-click shortcut or headless tab settings.
-    await articles.evaluate(node => { node.target = '_blank'; });
-    const [opened] = await Promise.all([context.waitForEvent('page'), articles.click()]);
-    await opened.bringToFront();
-    await opened.waitForURL(`${base}/sort?lang=zh-CN`, { waitUntil: 'domcontentloaded', timeout: 30_000 });
-    await expect(opened).toHaveURL(`${base}/sort?lang=zh-CN`);
-    await expect(opened.locator('html')).toHaveAttribute('lang', 'zh-CN');
-    await expect(opened.getByRole('heading', { name: '文章分类', exact: true })).toBeVisible();
-    await expect(page).toHaveURL(`${base}/?lang=zh-CN`);
+    for (const modifiers of [['ControlOrMeta'], []]) {
+      if (!modifiers.length) await articles.evaluate(node => { node.target = '_blank'; });
+      const [opened] = await Promise.all([context.waitForEvent('page'), articles.click({ modifiers })]);
+      await opened.bringToFront();
+      await opened.waitForURL(`${base}/sort?lang=zh-CN`, { waitUntil: 'domcontentloaded', timeout: 30_000 });
+      await expect(opened.locator('html')).toHaveAttribute('lang', 'zh-CN');
+      await expect(opened.getByRole('heading', { name: '文章分类', exact: true })).toBeVisible();
+      await expect(page).toHaveURL(`${base}/?lang=zh-CN`);
+      await opened.close();
+    }
     assert.deepEqual(errors, []);
   } finally { await context.close(); }
 }
@@ -2403,6 +2418,7 @@ async function journalMetadata(browser) {
     await image.press('Enter');
     const preview = page.getByRole('dialog', { name: 'View image', exact: true });
     await expect(preview.getByRole('img')).toHaveAttribute('src', `${base}${fixtureImage}`);
+    await expect(preview.getByRole('img')).toHaveAccessibleName('Post image');
     await page.keyboard.press('Escape');
     await expect(preview).toHaveCount(0);
     await expect(image).toBeFocused();
@@ -2588,7 +2604,7 @@ async function publicModals(browser) {
             text.top >= box.top && text.bottom <= box.bottom;
         });
     });
-    await expect(front).toHaveCSS('clip-path', curvedSurface);
+    await expectCurvedBorderedSurface(front);
     await page.evaluate(() => document.fonts.ready);
     await expect(front.locator('span')).toHaveText(`To ${recipient}`);
     await expect.poll(() => letterFits(front)).toBe(true);

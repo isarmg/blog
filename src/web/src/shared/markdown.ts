@@ -2,6 +2,54 @@ import DOMPurify from 'dompurify';
 import MarkdownIt from 'markdown-it';
 
 const markdown = new MarkdownIt({ html: false, linkify: true, breaks: true });
+markdown.linkify.set({ fuzzyLink: true });
+const validateMarkdownLink = markdown.validateLink;
+markdown.validateLink = url => {
+  // Link normalization can encode control characters before schema validation.
+  const scheme = /^[^/?#:]*:/.exec(url)?.[0];
+  return !(scheme && /%(?:[01][0-9a-f]|7f)/i.test(scheme)) && validateMarkdownLink(url);
+};
+
+// Treat the outer bare address as one link when it has a port or a URL in its query.
+// Linkify's normal bare-domain matching excludes ports, and its inline rule would
+// otherwise consume the query URL before the outer address can be recognized.
+markdown.inline.ruler.before("linkify", "bare-http-address", (state, silent) => {
+  const { src, pos, pending, linkLevel } = state;
+  if (linkLevel || src[pos] !== ":") return false;
+  const port = /^\d/.test(src[pos + 1] ?? "");
+  if (!port && src.slice(pos + 1, pos + 3) !== "//") return false;
+
+  // A port follows the hostname. A nested URL can follow a longer query.
+  const limit = Math.max(0, pending.length - (port ? 253 : 10_000));
+  const boundary = /[\s<>\x60]/u;
+  let start = pending.length;
+  while (start > limit && !boundary.test(pending[start - 1])) start--;
+  if (start === limit && limit > 0 && !boundary.test(pending[start - 1])) return false;
+  const before = pending.slice(start).replace(/^[([{'"“‘]+/u, "");
+  if (!before || !src.startsWith(before, pos - before.length)) return false;
+  const host = before.split(/[/?#]/, 1)[0];
+  if (host.length > 253 || (port && before !== host) || (!port && before === host)) return false;
+  const domain = state.md.linkify.match(host)?.[0];
+  if (domain?.schema !== "" || domain.raw !== host) return false;
+
+  const scheme = "http://";
+  const tail = src.slice(pos, Math.min(state.posMax, pos + 10_000));
+  const match = state.md.linkify.matchAtStart(scheme + before + tail);
+  const url = match?.raw.replace(/\*+$/, "");
+  if (!url) return false;
+  const length = url.length - scheme.length - before.length;
+  const href = state.md.normalizeLink(url);
+  if (length <= 0 || !state.md.validateLink(href)) return false;
+  if (!silent) {
+    state.pending = pending.slice(0, -before.length);
+    state.push("link_open", "a", 1).attrSet("href", href);
+    state.push("text", "", 0).content = url.slice(scheme.length);
+    state.push("link_close", "a", -1);
+  }
+  state.pos += length;
+  return true;
+});
+
 const youtubeHosts = new Set([
   'youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtu.be',
   'youtube-nocookie.com', 'www.youtube-nocookie.com',

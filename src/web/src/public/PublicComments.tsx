@@ -1,5 +1,5 @@
 import { formatUtcTime } from "../shared/utc-time";
-import { t } from "@xcss/web/admin-ui/i18n";
+import { t } from "../shared/i18n";
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { publicErrorMessage, request, writeRejectionStatus } from "../api/client";
 import {
@@ -16,10 +16,12 @@ import {
   submissionKey,
   type CommentSubmission,
 } from "./comment-submission";
-import { safeImageUrl } from "../shared/MediaPreview";
+import { safeImageUrl } from "../shared/site-media";
 import { appendUnseenById } from "./append-unseen";
+import { hasMoreOnNextPage, lastPageOf } from "./browse";
+import { BrowseError } from "./BrowsePager";
 import { publicCorner, useCornerRef } from "./public-corners";
-import { exceedsCharacterLimit, normalizeText } from "./text-input";
+import { exceedsCharacterLimit, normalizeText } from "../shared/text-input";
 
 type CommentKind = "article" | "message" | "love";
 const commentPath = (kind: CommentKind) =>
@@ -76,6 +78,7 @@ function CommentReplies({
   const [result, setResult] = useState<Page<PublicComment> | null>(null);
   const [items, setItems] = useState<PublicComment[]>([]);
   const [failure, setFailure] = useState("");
+  const [keepExpansionFocus, setKeepExpansionFocus] = useState(false);
   const [busy, setBusy] = useState(false),
     [attempt, setAttempt] = useState(0);
   const loading = useRef(false),
@@ -121,29 +124,29 @@ function CommentReplies({
     setPage(loadedPage.current + 1);
     setAttempt((value) => value + 1);
   }
+  const hasMore = result !== null && hasMoreOnNextPage(result) && items.length < result.total;
   return (
     <div className="comment-replies">
-      {failure && (
-        <p role="alert">
-          {failure}{" "}
-          <button type="button" disabled={busy} onClick={loadMore}>
-            {t("重试", "Try again")}
-          </button>
-        </p>
-      )}
+      <BrowseError error={failure} disabled={busy} onRetry={loadMore} />
       {items.map((item) => (
         <CommentEntry key={item.id} item={item} onReply={onReply} />
       ))}
-      {result && items.length < result.total && (
+      {result && (hasMore || keepExpansionFocus) && (
         <button
           type="button"
           className="comment-more"
-          disabled={busy}
-          onClick={loadMore}
+          aria-disabled={busy || !hasMore}
+          tabIndex={busy || !hasMore ? -1 : undefined}
+          onClick={(event) => {
+            if (!hasMore || loading.current) return;
+            setKeepExpansionFocus(event.detail === 0 && event.currentTarget.matches(":focus-visible"));
+            loadMore();
+          }}
+          onBlur={() => setKeepExpansionFocus(false)}
         >
-          {t("展开剩余 {0} 条回复", "Show {0} more replies", [
-            result.total - items.length,
-          ])}
+          {hasMore
+            ? t("展开剩余 {0} 条回复", "Show {0} more replies", [result.total - items.length])
+            : t("已显示全部回复", "All replies shown")}
         </button>
       )}
     </div>
@@ -228,7 +231,7 @@ function CommentThread({
     })
       .then((value) => {
         if (controller.signal.aborted) return;
-        const lastPage = Math.max(1, Math.ceil(value.total / value.size));
+        const lastPage = lastPageOf(value);
         if (value.items.length === 0 && page > lastPage) {
           setComments(null);
           setPage(lastPage);
@@ -290,7 +293,7 @@ function CommentThread({
       try {
         clearSubmission(storageKey);
       } catch {
-        /* Replaying a saved receipt remains safe. */
+        setStorageFailure(true);
       }
       pendingRef.current = null;
       setPending(null);
@@ -304,7 +307,7 @@ function CommentThread({
         try {
           clearSubmission(storageKey);
         } catch {
-          /* The rejected identity cannot duplicate a write. */
+          setStorageFailure(true);
         }
         pendingRef.current = null;
         setPending(null);
@@ -358,23 +361,13 @@ function CommentThread({
   return (
     <section className="article-comments" ref={kind === "message" ? publicCorner.card : undefined}>
       <h3>
-        {title || t("评论", "Comments")} |{" "}
-        {t("{0} 条评论", "{0} comments", [comments?.total ?? 0])}
+        {title || t("评论", "Comments")}{" "}
+        <span className="comment-count">
+          {t("{0} 条评论", comments?.total === 1 ? "{0} comment" : "{0} comments", [comments?.total ?? 0])}
+        </span>
       </h3>
       {failure && <p role="alert">{failure}</p>}
-      {loadFailure && (
-        <p role="alert">
-          {loadFailure}{" "}
-          <button
-            type="button"
-            ref={publicCorner.control}
-            disabled={loading}
-            onClick={() => setLoadAttempt((value) => value + 1)}
-          >
-            {t("重试", "Try again")}
-          </button>
-        </p>
-      )}
+      <BrowseError error={loadFailure} disabled={loading} onRetry={() => setLoadAttempt((value) => value + 1)} />
       {loading && <p role="status">{t("评论加载中…", "Loading comments…")}</p>}
       {storageFailure && (
         <p role="alert">
@@ -395,7 +388,7 @@ function CommentThread({
       {visibleComments && (
         <CommentList comments={visibleComments} path={path} onReply={chooseReply} />
       )}
-      {comments && (comments.total > 10 || page > 1) && (
+      {comments && (comments.total > comments.size || page > 1) && (
         <nav className="pager" aria-label={t("评论分页", "Comment pages")}>
           <button
             type="button"
@@ -409,7 +402,7 @@ function CommentThread({
           <button
             type="button"
             ref={publicCorner.control}
-            disabled={busy || page * 10 >= comments.total}
+            disabled={busy || page * comments.size >= comments.total}
             onClick={() => setPage((value) => value + 1)}
           >
             {t("下一页", "Next page")}

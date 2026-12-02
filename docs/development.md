@@ -26,11 +26,14 @@ printf '实例目录：%s\n' "$BLOG_ROOT"
 install -d -m 0700 "$BLOG_ROOT/config"
 printf '%s\n' '{"bind":"127.0.0.1:8081","development":true}' > "$BLOG_ROOT/config/config.json"
 chmod 0600 "$BLOG_ROOT/config/config.json"
-IFS= read -r -s -p "管理员密码: " blog_password
-printf '\n'
-printf '%s\n' "$blog_password" | "${CARGO_TARGET_DIR:-target}/debug/blog-setup" --root "$BLOG_ROOT" initialize --username admin
-unset blog_password
-"${CARGO_TARGET_DIR:-target}/debug/blog" --root "$BLOG_ROOT"
+(
+  set +a +x
+  unset blog_password
+  IFS= read -r -s -p "管理员密码: " blog_password || exit 1
+  printf '\n'
+  [ -n "$blog_password" ] || exit 1
+  printf '%s\n' "$blog_password" | "${CARGO_TARGET_DIR:-target}/debug/blog-setup" --root "$BLOG_ROOT" initialize --username admin
+) && "${CARGO_TARGET_DIR:-target}/debug/blog" --root "$BLOG_ROOT"
 ```
 
 打开 `http://127.0.0.1:8081/` 和 `/admin`。下次用同一个 ROOT 启动即可，不要重复初始化。停止服务后才能用 `blog-setup --root ROOT check` 检查已有实例。配置字段见[配置参考](configuration.md)。

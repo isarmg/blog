@@ -1,86 +1,51 @@
-import { isLinkClasses, type LinkClass } from "../../api/contracts";
-import { request } from "../../api/client";
-import { t } from "@xcss/web/admin-ui/i18n";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { t } from "../../shared/i18n";
+import { useLayoutEffect, useRef, useState } from "react";
 import { ImageLightbox, type ImagePreview } from "../../shared/MediaPreview";
 import { PublicPageLayout } from "../PublicPageLayout";
-import { PhotoGrid, usePhotoPages } from "../PhotoGallery";
+import { PhotoGrid, usePhotoCategories, usePhotoPages } from "../PhotoGallery";
 import { useCornerRef } from "../public-corners";
 
 export function PhotosPage() {
-  const [classes, setClasses] = useState<LinkClass[]>([]);
-  const [selected, setSelected] = useState<string | null>(null);
+  const categoryData = usePhotoCategories({ keepErrorWhileRetrying: true });
+  const classes = categoryData.value ?? [];
+  const [chosen, setChosen] = useState<string | null>(null);
+  const selected = chosen ?? (categoryData.value
+    ? classes[0]?.classify ?? ""
+    : categoryData.error ? "" : null);
   const [lightbox, setLightbox] = useState<ImagePreview | null>(null);
-  const [classesError, setClassesError] = useState(""),
-    [classesBusy, setClassesBusy] = useState(false),
-    [classesAttempt, setClassesAttempt] = useState(0);
-  const classesLoading = useRef(false);
-  const retryButton = useRef<HTMLButtonElement>(null);
   const selectedCategory = useRef<HTMLButtonElement>(null);
   const albumHeading = useRef<HTMLHeadingElement>(null);
   const restoreRetryFocus = useRef(false);
-  useEffect(() => {
-    const controller = new AbortController();
-    classesLoading.current = true;
-    setClassesBusy(true);
-    void request("/api/v1/links/classes?kind=lovePhoto", isLinkClasses, {
-      signal: controller.signal,
-    })
-      .then((value) => {
-        if (!controller.signal.aborted) {
-          const retry = retryButton.current;
-          restoreRetryFocus.current = retry === document.activeElement && Boolean(retry?.matches(":focus-visible"));
-          setClasses(value);
-          setSelected((current) => current || value[0]?.classify || "");
-          setClassesError("");
-        }
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) {
-          setClassesError(
-            t("相册分类加载失败", "Unable to load photo categories"),
-          );
-          setSelected((current) => current ?? "");
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          classesLoading.current = false;
-          setClassesBusy(false);
-        }
-      });
-    return () => controller.abort();
-  }, [classesAttempt]);
+
   useLayoutEffect(() => {
-    if (classesError || !restoreRetryFocus.current) return;
+    if (!categoryData.value || !restoreRetryFocus.current) return;
     restoreRetryFocus.current = false;
     if (document.activeElement === document.body) {
       (selectedCategory.current ?? albumHeading.current)?.focus();
     }
-  }, [classes, classesError, selected]);
-  function retryClasses() {
-    if (classesLoading.current) return;
-    classesLoading.current = true;
-    setClassesBusy(true);
-    setClassesAttempt((value) => value + 1);
-  }
+  }, [categoryData.value]);
+
   return (
     <PublicPageLayout plainHeader title={t("时光相册", "Photo album")}>
       <div className="travel-page">
-        <h1 className="xcss-visually-hidden">{t("时光相册", "Photo album")}</h1>
+        <h1 className="blog-visually-hidden">{t("时光相册", "Photo album")}</h1>
         <div className="travel-content">
           <div className="original-tag-panel travel-filters">
-            {classesError && (
+            {categoryData.error && (
               <p role="alert">
-                {classesError}{" "}
+                {categoryData.error}{" "}
                 <button
-                  ref={retryButton}
                   type="button"
-                  aria-disabled={classesBusy}
-                  tabIndex={classesBusy ? -1 : undefined}
-                  onClick={retryClasses}
+                  aria-disabled={categoryData.busy}
+                  tabIndex={categoryData.busy ? -1 : undefined}
+                  onBlur={() => { restoreRetryFocus.current = false; }}
+                  onClick={(event) => {
+                    if (categoryData.busy) return;
+                    restoreRetryFocus.current = event.currentTarget.matches(":focus-visible");
+                    categoryData.retry();
+                  }}
                 >
-                  {classesBusy ? t("正在重试分类…", "Retrying categories…") : t("重试分类", "Retry categories")}
+                  {categoryData.busy ? t("正在重试分类…", "Retrying categories…") : t("重试分类", "Retry categories")}
                 </button>
               </p>
             )}
@@ -90,7 +55,7 @@ export function PhotosPage() {
                 type="button"
                 aria-pressed={selected === ""}
                 className={selected === "" ? "active" : ""}
-                onClick={() => setSelected("")}
+                onClick={() => setChosen("")}
               >
                 {t("全部照片", "All photos")}
               </button>
@@ -101,7 +66,7 @@ export function PhotosPage() {
                 type="button"
                 aria-pressed={selected === item.classify}
                 className={selected === item.classify ? "active" : ""}
-                onClick={() => setSelected(item.classify)}
+                onClick={() => setChosen(item.classify)}
                 key={item.classify}
               >
                 {item.classify} {item.count}

@@ -34,6 +34,7 @@ pub(crate) struct RouterState {
     pub(crate) origin: AdministratorOriginMode,
     pub(crate) media: PathBuf,
     pub(crate) media_operations: Arc<tokio::sync::Mutex<()>>,
+    pub(crate) upload_slots: Arc<tokio::sync::Semaphore>,
     pub(crate) public_mutations: Arc<PublicMutationCapacity>,
     pub(crate) password_slots: Arc<tokio::sync::Semaphore>,
 }

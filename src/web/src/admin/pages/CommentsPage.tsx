@@ -1,8 +1,6 @@
-import { useRef, useState } from "react";
-import { isCommentPage, isDeleted } from "../../api/admin-contracts";
+import { isCommentPage } from "../../api/admin-contracts";
 import { formatUtcTime } from "../../shared/utc-time";
-import { t } from "@xcss/web/admin-ui/i18n";
-import { useAdminApplication } from "@xcss/web/admin-shell";
+import { t } from "../../shared/i18n";
 import {
   Button,
   EmptyState,
@@ -10,66 +8,38 @@ import {
   LoadingState,
   PageHeader,
   Table,
-} from "@xcss/web/admin-ui";
-import { AdminPager, useAdminPage } from "../pagination";
-import { useRowMutation } from "../row-mutation";
+} from "../ui";
+import { AdminPager } from "../pagination";
+import { useModerationPage } from "../useModerationPage";
 
 export function CommentsPage() {
-  const { client, notify } = useAdminApplication();
-  const heading = useRef<HTMLHeadingElement>(null);
-  const mutate = useRowMutation(client);
-  const [failure, setFailure] = useState("");
   const {
     data,
     loadFailure,
     pagination,
     setCurrentPage,
-    reload,
-  } = useAdminPage(
-    client,
-    "/api/v1/content/comments",
-    isCommentPage,
-    t("评论加载失败", "Unable to load comments"),
-  );
-  function remove(id: number) {
-    return mutate(id, async (signal) => {
-      if (!window.confirm(
-        t(
-          "删除这条评论？如果是顶层评论，会同时删除该楼层的全部回复。",
-          "Delete this comment? If it is a top-level comment, all replies in its thread will also be deleted.",
-        ),
-      )) return;
-      setFailure("");
-      try {
-        await client.request(`/api/v1/content/comments/${id}`, isDeleted, { method: "DELETE", signal });
-        if (signal.aborted) return;
-        notify(t("评论已删除", "Comment deleted"));
-        reload();
-      } catch {
-        if (!signal.aborted) setFailure(t("删除评论失败", "Unable to delete comment"));
-      }
-    });
-  }
+    heading,
+    failure,
+    remove,
+    retryLoad,
+  } = useModerationPage("/api/v1/content/comments", isCommentPage, {
+    load: t("评论加载失败", "Unable to load comments"),
+    confirm: t(
+      "删除这条评论？如果是顶层评论，会同时删除该楼层的全部回复。",
+      "Delete this comment? If it is a top-level comment, all replies in its thread will also be deleted.",
+    ),
+    deleted: t("评论已删除", "Comment deleted"),
+    deleteFailed: t("删除评论失败", "Unable to delete comment"),
+  });
   return (
-    <section className="xcss-content-stack">
+    <section className="blog-content-stack">
       <PageHeader>
         <div>
           <h1 ref={heading} tabIndex={-1}>{t("评论管理", "Comments")}</h1>
         </div>
       </PageHeader>
       {failure && <ErrorState>{failure}</ErrorState>}
-      {loadFailure && (
-        <div
-          style={{ display: "contents" }}
-          onClickCapture={(event) => {
-            if (event.detail === 0 && event.currentTarget.contains(document.activeElement)) {
-              heading.current?.focus();
-            }
-          }}
-        >
-          <ErrorState onRetry={reload}>{loadFailure}</ErrorState>
-        </div>
-      )}
+      {loadFailure && <ErrorState onRetry={retryLoad}>{loadFailure}</ErrorState>}
       {data?.items.length ? (
         <Table aria-label={t("评论列表", "Comment list")}>
           <thead>
@@ -88,9 +58,7 @@ export function CommentsPage() {
                   {comment.comment_type === "message" ? (
                     t("留言板", "Message board")
                   ) : comment.comment_type === "love" ? (
-                    <a href="/love" target="_blank" rel="noopener noreferrer">
-                      {t("祝福板", "Wishes")}
-                    </a>
+                    t("祝福板", "Wishes")
                   ) : (
                     <a
                       href={`/article/${comment.source}`}
@@ -111,8 +79,8 @@ export function CommentsPage() {
                 <td>{formatUtcTime(comment.create_time) || "—"}</td>
                 <td>
                   <Button
-                    className="xcss-danger"
-                    onClick={() => void remove(comment.id)}
+                    className="blog-danger"
+                    onClick={(event) => void remove(comment.id, event.currentTarget)}
                   >
                     {t("删除", "Delete")}
                   </Button>

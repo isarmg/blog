@@ -48,10 +48,12 @@ pub trait AdministratorStore: Send + Sync {
         now_micros: u64,
         idle_expires_at_micros: u64,
     ) -> Result<bool, Self::StoreError>;
+    /// Revoke a session and write its audit event atomically. Return false if
+    /// the session disappeared or another request already revoked it.
     async fn revoke_session(
         &self,
         session_id: &Identifier,
         now_micros: u64,
         event: SecurityAuditEvent,
-    ) -> Result<(), Self::StoreError>;
+    ) -> Result<bool, Self::StoreError>;
 }

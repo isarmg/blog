@@ -1,8 +1,7 @@
-import { isDeleted, isTreePage } from "../../api/admin-contracts";
+import { isTreePage } from "../../api/admin-contracts";
 import { formatUtcTime } from "../../shared/utc-time";
-import { t } from "@xcss/web/admin-ui/i18n";
+import { t } from "../../shared/i18n";
 import { memo, useState } from "react";
-import { useAdminApplication } from "@xcss/web/admin-shell";
 import {
   Button,
   EmptyState,
@@ -10,54 +9,40 @@ import {
   LoadingState,
   PageHeader,
   Table,
-} from "@xcss/web/admin-ui";
+} from "../ui";
 import { ImageLightbox } from "../../shared/MediaPreview";
 import { ModerationPhoto } from "../media/ModerationPhoto";
-import { AdminPager, useAdminPage } from "../pagination";
-import { useRowMutation } from "../row-mutation";
+import { AdminPager } from "../pagination";
+import { useModerationPage } from "../useModerationPage";
 
 const MessageThumbnail = memo(ModerationPhoto);
 
 export function GuestbookModerationPage() {
-  const { client, notify } = useAdminApplication();
-  const mutate = useRowMutation(client);
-  const [failure, setFailure] = useState("");
   const {
     data,
     loadFailure,
     pagination,
     setCurrentPage,
-    reload,
-  } = useAdminPage(
-    client,
-    "/api/v1/content/tree-hole",
-    isTreePage,
-    t("留言加载失败", "Unable to load messages"),
-  );
+    heading,
+    failure,
+    remove,
+    retryLoad,
+  } = useModerationPage("/api/v1/content/tree-hole", isTreePage, {
+    load: t("留言加载失败", "Unable to load messages"),
+    confirm: t("确定删除这条留言？", "Delete this message?"),
+    deleted: t("留言已删除", "Message deleted"),
+    deleteFailed: t("删除留言失败", "Unable to delete message"),
+  });
   const [lightbox, setLightbox] = useState<string | null>(null);
-  function remove(id: number) {
-    return mutate(id, async (signal) => {
-      if (!window.confirm(t("确定删除这条留言？", "Delete this message?"))) return;
-      setFailure("");
-      try {
-        await client.request(`/api/v1/content/tree-hole/${id}`, isDeleted, { method: "DELETE", signal });
-        if (signal.aborted) return;
-        reload();
-        notify(t("留言已删除", "Message deleted"));
-      } catch {
-        if (!signal.aborted) setFailure(t("删除留言失败", "Unable to delete message"));
-      }
-    });
-  }
   return (
-    <section className="xcss-content-stack">
+    <section className="blog-content-stack">
       <PageHeader>
         <div>
-          <h1>{t("留言板管理", "Message board")}</h1>
+          <h1 ref={heading} tabIndex={-1}>{t("留言板管理", "Message board")}</h1>
         </div>
       </PageHeader>
       {failure && <ErrorState>{failure}</ErrorState>}
-      {loadFailure && <ErrorState onRetry={reload}>{loadFailure}</ErrorState>}
+      {loadFailure && <ErrorState onRetry={retryLoad}>{loadFailure}</ErrorState>}
       {data?.items.length ? (
         <Table aria-label={t("留言列表", "Message list")}>
           <thead>
@@ -93,8 +78,8 @@ export function GuestbookModerationPage() {
                 <td>{formatUtcTime(item.create_time) || "—"}</td>
                 <td>
                   <Button
-                    className="xcss-danger"
-                    onClick={() => void remove(item.id)}
+                    className="blog-danger"
+                    onClick={(event) => void remove(item.id, event.currentTarget)}
                   >
                     {t("删除", "Delete")}
                   </Button>

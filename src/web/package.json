@@ -1,6 +1,6 @@
 {
   "name": "blog-web",
-  "version": "3.1.6",
+  "version": "3.1.7",
   "private": true,
   "type": "module",
   "engines": {
@@ -13,12 +13,11 @@
     "check": "tsc --noEmit",
     "test:unit": "node --test ../../test/browser/browser-fixtures.test.mjs",
     "test:browser": "npm run test:browser:admin && npm run test:browser:public",
-    "test:browser:admin": "node ../../test/browser/language.mjs && node ../../test/browser/configured-media.mjs && node ../../test/browser/article-video.mjs && node ../../test/browser/editor-preview.mjs && node ../../test/browser/management.mjs && node ../../test/browser/async-state.mjs",
-    "test:browser:public": "node ../../test/browser/react-runtime.mjs && node ../../test/browser/public-layout.mjs && node ../../test/browser/pending-comment-binding.mjs && node ../../test/browser/transport-lifecycle.mjs && node ../../test/browser/startup-failure.mjs && node ../../test/browser/public-recovery.mjs"
+    "test:browser:admin": "node ../../test/browser/language.mjs && node ../../test/browser/configured-media.mjs && node ../../test/browser/admin-layout.mjs && node ../../test/browser/account-settings.mjs && node ../../test/browser/admin-cleanup.mjs && node ../../test/browser/article-video.mjs && node ../../test/browser/editor-preview.mjs && node ../../test/browser/management.mjs && node ../../test/browser/async-state.mjs && node ../../test/browser/interaction-lifecycle.mjs && node ../../test/browser/admin-recovery.mjs",
+    "test:browser:public": "node ../../test/browser/react-runtime.mjs && node ../../test/browser/public-layout.mjs && node ../../test/browser/pending-comment-binding.mjs && node ../../test/browser/transport-lifecycle.mjs && node ../../test/browser/startup-failure.mjs && node ../../test/browser/public-recovery.mjs && node ../../test/browser/anonymous-comments.mjs && node ../../test/browser/rust-native-domain.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.12.1",
-    "@types/markdown-it": "14.2.0",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.1.2",
@@ -27,7 +26,6 @@
     "vite": "8.3.3"
   },
   "dependencies": {
-    "@xcss/web": "https://github.com/isarmg/xcss/releases/download/v1.0.0/xcss-web-1.0.0.tgz",
     "dompurify": "3.5.0",
     "markdown-it": "15.0.3",
     "react": "19.3.0",

@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
-const fontDirectory = new URL("./", import.meta.resolve("@xcss/web/web-fonts/OFL.txt"));
+const fontDirectory = new URL("./assets/fonts/", import.meta.url);
 const mountModule = fileURLToPath(new URL("./src/main.tsx", import.meta.url));
 // The server compares the original browser Host and Origin on write requests.
 const backend = { target: "http://127.0.0.1:8081", changeOrigin: false };

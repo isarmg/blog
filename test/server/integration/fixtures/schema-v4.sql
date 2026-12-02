@@ -1,4 +1,4 @@
--- Product-owned Blog schema. xcss metadata and administrator DDL are composed by build.rs.
+-- Frozen Blog content schema for revision 4. The fixture adds metadata and administrator DDL.
 PRAGMA foreign_keys = ON;
 
 CREATE TABLE user (

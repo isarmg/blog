@@ -9,13 +9,11 @@ export function parseUtcDate(value: string | null | undefined): number {
 
 export function formatUtcTime(value: string | null | undefined): string | null {
   if (!value) return null;
-  const timestamp = parseUtcDate(value);
-  if (!Number.isFinite(timestamp)) return value;
-  return (
-    new Date(timestamp).toISOString().slice(0, 19).replace("T", " ") + " UTC"
-  );
+  const iso = utcIsoTime(value);
+  return iso ? `${iso.slice(0, 19).replace("T", " ")} UTC` : value;
 }
 
-export function utcDateTimeInput(value: string): string | null {
-  return value ? new Date(parseUtcDate(value)).toISOString() : null;
+export function utcIsoTime(value: string | null | undefined): string | null {
+  const timestamp = parseUtcDate(value);
+  return Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : null;
 }

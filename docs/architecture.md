@@ -75,7 +75,7 @@ Linux 服务通过发布版依赖访问文件系统、事件循环和系统熵�
 
 `api/client.ts` 负责 HTTP 请求和可显示错误，`api/contracts.ts` 与 `api/admin-contracts.ts` 定义并校验响应数据。站点媒体的可空字段用 `null` 表示未配置。
 
-管理后台复用 `@xcss/web` 发布组件。公开页面使用 Blog 样式。导航、主要面板、文章卡和照片共用尺寸观察器，按元素尺寸生成 G3 曲线的 SVG 路径。样式入口见[界面样式](web-styles.md)。
+管理后台的登录、账号设置、导航和主题位于 `admin/shell/`，通用表单控件和反馈组件位于 `admin/ui/`。公开页面和后台共用 `styles/` 中的设计变量以及 `src/web/assets/fonts/` 中的字体。导航、主要面板、文章卡和照片共用尺寸观察器，按元素尺寸生成圆角轮廓。样式入口见[界面样式](web-styles.md)。
 
 
 ## 资源构建
@@ -90,4 +90,4 @@ Linux 服务通过发布版依赖访问文件系统、事件循环和系统熵�
 
 ## 源码和发行身份
 
-Rust 第三方包的版本和归档摘要由 `Cargo.lock` 记录，源码与校验清单位于 `vendor/`。`compliance/` 保留第一方整合代码的来源。离线构建与校验命令见[源码组织与校验](source-layout.md)。
+Rust 第三方包的版本和归档摘要由 `Cargo.lock` 记录，源码与校验清单位于 `vendor/`。Web 构建收据记录仓库内源码、锁文件和生成资源的摘要。离线构建与校验命令见[源码组织与校验](source-layout.md)。

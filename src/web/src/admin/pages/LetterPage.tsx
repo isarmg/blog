@@ -1,9 +1,9 @@
 import { isAdminLetter, type AdminLetter } from "../../api/admin-contracts";
 import { publicErrorMessage } from "../../api/client";
-import { t } from "@xcss/web/admin-ui/i18n";
+import { t } from "../../shared/i18n";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
-import { useAdminApplication } from "@xcss/web/admin-shell";
-import { isTextLengthValid } from "../text-length";
+import { useAdminApplication } from "../shell";
+import { requiredTextIssue } from "../../shared/text-input";
 import {
   Button,
   ErrorState,
@@ -11,7 +11,7 @@ import {
   LoadingState,
   PageHeader,
   TextField,
-} from "@xcss/web/admin-ui";
+} from "../ui";
 
 const emptyLetter: AdminLetter = {
   recipient: "",
@@ -19,6 +19,13 @@ const emptyLetter: AdminLetter = {
   content: "",
   is_public: false,
 };
+const letterFields = [
+  ["recipient", 100, "收信人", "Recipient"],
+  ["sender", 100, "署名", "Sender"],
+  ["content", 16_384, "信笺正文", "Letter content"],
+] as const;
+type LetterField = (typeof letterFields)[number][0];
+
 export function LetterPage() {
   const { client, notify } = useAdminApplication();
   const [form, setForm] = useState<AdminLetter>(emptyLetter),
@@ -28,6 +35,7 @@ export function LetterPage() {
     [saving, setSaving] = useState(false);
   const pending = useRef<AbortController | null>(null);
   const actions = useRef<HTMLDivElement>(null);
+  const [fieldError, setFieldError] = useState<{ field: LetterField; message: string } | null>(null);
   useEffect(() => {
     const controller = new AbortController();
     setOriginal(null);
@@ -69,26 +77,28 @@ export function LetterPage() {
       (key) =>
         form[key as keyof AdminLetter] !== original[key as keyof AdminLetter],
     );
-  async function save(event: FormEvent) {
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!original || pending.current) return;
-    if (
-      !isTextLengthValid(form.recipient, 100) ||
-      !isTextLengthValid(form.sender, 100) ||
-      !isTextLengthValid(form.content, 16_384)
-    ) {
-      setFailure(
-        t(
-          "收信人与署名须为 1–100 个字符，正文须为 1–16384 个字符。",
-          "Recipient and sender must contain 1–100 characters; content must contain 1–16384 characters.",
-        ),
-      );
+    for (const [field, maximum, chinese, english] of letterFields) {
+      const issue = requiredTextIssue(form[field], maximum);
+      if (!issue) continue;
+      setFailure("");
+      setFieldError({
+        field,
+        message: issue === "too-long"
+          ? t("最多输入 {0} 个字符。", "Use no more than {0} characters.", [maximum])
+          : t("{0}须为 1–{1} 个字符。", "{0} must contain 1–{1} characters.", [t(chinese, english), maximum]),
+      });
+      const input = event.currentTarget.elements.namedItem(field);
+      if (input instanceof HTMLElement) input.focus();
       return;
     }
     const controller = new AbortController();
     pending.current = controller;
     setSaving(true);
     setFailure("");
+    setFieldError(null);
     try {
       const saved = await client.request(
         "/api/v1/content/letter",
@@ -118,8 +128,22 @@ export function LetterPage() {
       }
     }
   }
+  function fieldProps(field: LetterField) {
+    const invalid = fieldError?.field === field;
+    return {
+      name: field,
+      "aria-invalid": invalid || undefined,
+      "aria-describedby": invalid ? "letter-field-error" : undefined,
+      value: form[field],
+      onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+        const value = event.target.value;
+        setForm((current) => ({ ...current, [field]: value }));
+        if (invalid) setFieldError(null);
+      },
+    };
+  }
   return (
-    <section className="xcss-content-stack">
+    <section className="blog-content-stack">
       <PageHeader>
         <div>
           <h1>{t("信笺管理", "Letter")}</h1>
@@ -140,6 +164,11 @@ export function LetterPage() {
           {failure}
         </ErrorState>
       )}
+      {fieldError && (
+        <div id="letter-field-error">
+          <ErrorState>{fieldError.message}</ErrorState>
+        </div>
+      )}
       {original ? (
         <form className="editor-form admin-letter-form" onSubmit={(event) => void save(event)}>
           <fieldset className="admin-form-fieldset" disabled={saving}>
@@ -147,41 +176,23 @@ export function LetterPage() {
               <TextField
                 required
                 maxLength={200}
-                value={form.recipient}
-                onChange={(event) =>
-                  setForm((current) => ({
-                    ...current,
-                    recipient: event.target.value,
-                  }))
-                }
+                {...fieldProps("recipient")}
               />
             </FormField>
             <FormField label={t("署名", "Sender")}>
               <TextField
                 required
                 maxLength={200}
-                value={form.sender}
-                onChange={(event) =>
-                  setForm((current) => ({
-                    ...current,
-                    sender: event.target.value,
-                  }))
-                }
+                {...fieldProps("sender")}
               />
             </FormField>
             <FormField label={t("信笺正文", "Letter content")}>
               <textarea
-                className="xcss-input"
+                className="blog-input"
                 aria-label={t("信笺正文", "Letter content")}
                 required
                 maxLength={32768}
-                value={form.content}
-                onChange={(event) =>
-                  setForm((current) => ({
-                    ...current,
-                    content: event.target.value,
-                  }))
-                }
+                {...fieldProps("content")}
               />
             </FormField>
             <label>
@@ -198,7 +209,7 @@ export function LetterPage() {
               {t(" 公开显示", " Show publicly")}
             </label>
           </fieldset>
-          <div ref={actions} className="xcss-actions">
+          <div ref={actions} className="blog-actions">
             <Button
               type="submit"
               aria-disabled={saving}
@@ -213,13 +224,11 @@ export function LetterPage() {
               onClick={() => {
                 setForm(original);
                 setFailure("");
+                setFieldError(null);
               }}
             >
               {t("撤销修改", "Reset changes")}
             </Button>
-            <a href="/letter" target="_blank" rel="noopener noreferrer">
-              {t("查看公开页面", "View public page")}
-            </a>
           </div>
         </form>
       ) : (

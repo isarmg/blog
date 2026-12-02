@@ -1,5 +1,5 @@
 import { isId, isNullableId, isRecord } from "../api/contracts";
-import { exceedsCharacterLimit, normalizeText } from "./text-input";
+import { exceedsCharacterLimit, normalizeText } from "../shared/text-input";
 
 export type CommentSubmission = {
   request_id: string;

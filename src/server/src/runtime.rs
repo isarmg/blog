@@ -72,6 +72,7 @@ pub(crate) async fn run(root: &Path) -> Result<(), Error> {
             origin,
             media,
             media_operations: Arc::new(tokio::sync::Mutex::new(())),
+            upload_slots: crate::media::upload_slots(),
             public_mutations: Arc::new(crate::app::PublicMutationCapacity::default()),
             password_slots: Arc::new(tokio::sync::Semaphore::new(2)),
         };

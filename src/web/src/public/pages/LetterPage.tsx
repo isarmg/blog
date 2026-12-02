@@ -1,8 +1,9 @@
 import { isPublicLetter } from "../../api/contracts";
-import { t } from "@xcss/web/admin-ui/i18n";
+import { t } from "../../shared/i18n";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { PublicPageLayout } from "../PublicPageLayout";
-import { useBrowseData } from "../browse";
+import { BrowseError } from "../BrowsePager";
+import { useResource } from "../../shared/use-resource";
 import { publicCorner } from "../public-corners";
 
 export function LetterPage() {
@@ -28,11 +29,11 @@ export function LetterPage() {
     window.addEventListener("resize", revealFocus);
     return () => window.removeEventListener("resize", revealFocus);
   }, []);
-  const data = useBrowseData(
+  const data = useResource(
     "/api/v1/letter",
     isPublicLetter,
     t("信笺加载失败", "Unable to load the letter"),
-    true,
+    { detailedErrors: true },
   );
   const letter = data.value;
   return (
@@ -45,14 +46,7 @@ export function LetterPage() {
         {data.busy && (
           <p role="status">{t("正在加载信笺…", "Loading the letter…")}</p>
         )}
-        {data.error && (
-          <p role="alert">
-            {data.error}{" "}
-            <button type="button" onClick={data.retry}>
-              {t("重试", "Try again")}
-            </button>
-          </p>
-        )}
+        <BrowseError error={data.error} onRetry={data.retry} />
         {!data.busy && !data.error && !letter && (
           <section ref={publicCorner.card} className="public-empty-state">
             <h2>{t("暂未公开信笺", "No letter is published yet")}</h2>

@@ -1,4 +1,4 @@
-import { t } from "@xcss/web/admin-ui/i18n";
+import { t } from "../shared/i18n";
 import type { ReactNode } from "react";
 
 export function ArticleCardCover({

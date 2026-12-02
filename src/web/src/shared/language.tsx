@@ -4,7 +4,7 @@ import {
   switchLanguage,
   t,
   validationMessage,
-} from "@xcss/web/admin-ui/i18n";
+} from "./i18n";
 import type { FormEvent, MouseEvent } from "react";
 
 export function LanguageControl() {
@@ -16,17 +16,7 @@ export function LanguageControl() {
       title={label}
       onClick={switchLanguage}
     >
-      <svg
-        aria-hidden="true"
-        width="1em"
-        height="1em"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.7"
-      >
-        <path d="M3 5h12M9 3v2M6 5c0 5 4 9 8 11M13 5c0 5-4 9-9 12m10 4 4-10 4 10m-6.5-4h5" />
-      </svg>
+      {t("EN", "中文")}
     </button>
   );
 }

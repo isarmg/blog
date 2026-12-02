@@ -7,9 +7,13 @@ mod updates;
 use crate::{AppError, AppState, absent};
 use axum::{
     Router,
-    routing::{get, post},
+    extract::DefaultBodyLimit,
+    middleware::from_fn_with_state,
+    routing::{get, post, put},
 };
 use serde::Serialize;
+use std::sync::Arc;
+use tokio::sync::Semaphore;
 
 pub(super) fn public_routes() -> Router<AppState> {
     Router::new()
@@ -21,15 +25,20 @@ pub(super) fn public_routes() -> Router<AppState> {
 }
 
 pub(super) fn admin_routes() -> Router<AppState> {
+    let article_write_layer = (
+        from_fn_with_state(Arc::new(Semaphore::new(4)), manage::admit_article_write),
+        DefaultBodyLimit::max(manage::ARTICLE_BODY_LIMIT),
+    );
     Router::new()
         .route(
             "/api/v1/content/articles",
-            get(browse::admin_articles).post(manage::create_article),
+            get(browse::admin_articles)
+                .merge(post(manage::create_article).layer(article_write_layer.clone())),
         )
         .route(
             "/api/v1/content/articles/{id}",
             get(manage::admin_article)
-                .put(manage::update_article)
+                .merge(put(manage::update_article).layer(article_write_layer))
                 .delete(manage::delete_article),
         )
         .route(

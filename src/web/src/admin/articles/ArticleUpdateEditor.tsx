@@ -1,10 +1,10 @@
 import { isArticleUpdatePage, isDeleted } from "../../api/admin-contracts";
-import { formatUtcTime, parseUtcDate, utcDateTimeInput } from "../../shared/utc-time";
+import { formatUtcTime, utcIsoTime } from "../../shared/utc-time";
 import { isArticleUpdate, type ArticleUpdate } from "../../api/contracts";
 import { publicErrorMessage } from "../../api/client";
-import { t } from "@xcss/web/admin-ui/i18n";
+import { t } from "../../shared/i18n";
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useAdminApplication } from "@xcss/web/admin-shell";
+import { useAdminApplication } from "../shell";
 import {
   Button,
   EmptyState,
@@ -13,19 +13,15 @@ import {
   LoadingState,
   Table,
   TextField,
-} from "@xcss/web/admin-ui";
+} from "../ui";
 import { PagerControls, useAdminPage } from "../pagination";
 import { shouldConfirmCreation, type CreationRequest } from "../creation-request";
-import { isTextLengthValid } from "../text-length";
+import { isTrimmedTextWithinLimit, normalizeText } from "../../shared/text-input";
 
 type UpdateCreation = CreationRequest & Readonly<{ content: string; date: string }>;
 
 function editableUpdate({ id, content, create_time }: ArticleUpdate) {
-  const timestamp = parseUtcDate(create_time);
-  const date = Number.isFinite(timestamp)
-    ? new Date(timestamp).toISOString().slice(0, 19)
-    : "";
-  return { id, content, date };
+  return { id, content, date: utcIsoTime(create_time)?.slice(0, 19) ?? "" };
 }
 
 export const ArticleUpdateEditor = memo(function ArticleUpdateEditor({
@@ -98,13 +94,18 @@ export const ArticleUpdateEditor = memo(function ArticleUpdateEditor({
   }
   async function publish(retry?: UpdateCreation) {
     if (savePending.current || (!retry && (!ready || pendingCreation))) return;
-    if (!retry && !isTextLengthValid(content, 1024)) {
+    if (!retry && !isTrimmedTextWithinLimit(content, 1024)) {
       setFailure(
         t(
           "进展正文须为 1–1024 个字符",
           "Update content must contain 1–1024 characters",
         ),
       );
+      return;
+    }
+    const createTime = retry ? null : utcIsoTime(date);
+    if (!retry && date && (!createTime || !/^\d{4}-/.test(createTime))) {
+      setFailure(t("请填写有效的 UTC 时间。", "Enter a valid UTC date and time."));
       return;
     }
     const controller = new AbortController();
@@ -115,7 +116,7 @@ export const ArticleUpdateEditor = memo(function ArticleUpdateEditor({
     try {
       const body = retry?.body ?? JSON.stringify({
         content,
-        create_time: utcDateTimeInput(date),
+        create_time: createTime,
       });
       if (!editing) creation = retry ?? { key: crypto.randomUUID(), body, content, date };
       const saved = await client.request(
@@ -123,7 +124,7 @@ export const ArticleUpdateEditor = memo(function ArticleUpdateEditor({
         (value): value is ArticleUpdate =>
           isArticleUpdate(value) &&
           (retry !== undefined ||
-            ((!editing || value.id === editing.id) && value.content === content.trim())),
+            ((!editing || value.id === editing.id) && value.content === normalizeText(content))),
         {
           method: editing ? "PUT" : "POST",
           headers: creation ? { "Idempotency-Key": creation.key } : undefined,
@@ -192,7 +193,7 @@ export const ArticleUpdateEditor = memo(function ArticleUpdateEditor({
     }
   }
   return (
-    <section className="editor-form">
+    <section className="editor-form article-update-editor">
       <h2>{t("最新进展", "Recent updates")}</h2>
       {loadFailure && (
         <ErrorState onRetry={reload}>{loadFailure}</ErrorState>
@@ -225,7 +226,7 @@ export const ArticleUpdateEditor = memo(function ArticleUpdateEditor({
           </h3>
           <FormField label={t("进展内容", "Update content")}>
             <textarea
-              className="xcss-input"
+              className="blog-input"
               aria-label={t("进展内容", "Update content")}
               required
               maxLength={2048}
@@ -247,7 +248,7 @@ export const ArticleUpdateEditor = memo(function ArticleUpdateEditor({
               "Leave blank to use current UTC for a new update, or keep its existing time when editing.",
             )}
           </p>
-          <div className="xcss-actions">
+          <div className="blog-actions article-update-actions">
             <Button type="submit" disabled={saving || !ready || pendingCreation !== null}>
               {saving
                 ? t("保存中…", "Saving…")
@@ -291,12 +292,12 @@ export const ArticleUpdateEditor = memo(function ArticleUpdateEditor({
                 <td>{formatUtcTime(item.create_time) || "—"}</td>
                 <td className="comment-cell">{item.content}</td>
                 <td>
-                  <div className="xcss-actions">
+                  <div className="blog-actions">
                     <Button disabled={saving || pendingCreation !== null} onClick={() => edit(item)}>
                       {t("编辑", "Edit")}
                     </Button>
                     <Button
-                      className="xcss-danger"
+                      className="blog-danger"
                       disabled={saving}
                       onClick={() => void remove(item.id)}
                     >

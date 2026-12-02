@@ -1,17 +1,18 @@
 import "../styles/shared";
 import "../styles/admin.css";
+import "../styles/admin-content.css";
 import { fetchJsonResponse } from "../api/client";
 import { isId } from "../api/contracts";
 import { lazy, Suspense, useEffect, useState, type ComponentType } from "react";
-import { createAdministratorApiClient } from "@xcss/web/admin-web";
-import { createXcssAdminApplication, AccountPage } from "@xcss/web/admin-shell";
-import { ErrorState, LoadingState } from "@xcss/web/admin-ui";
-import { t } from "@xcss/web/admin-ui/i18n";
+import { createAdministratorApiClient } from "../api/administrator-client";
+import { createAdminApplication, AccountPage } from "./shell";
+import { ErrorState, LoadingState } from "./ui";
+import { t } from "../shared/i18n";
 import { AdminWorkspace } from "./AdminWorkspace";
 import { clearValidation, languageHref, localizeValidation } from "../shared/language";
 import { DashboardPage } from "./pages/DashboardPage";
 import { ArticleListPage } from "./articles/ArticleListPage";
-import { observeAdminLogin } from "./admin-corners";
+import { observeAdminCorners } from "./admin-corners";
 
 function lazyPage<Props>(
   load: () => Promise<ComponentType<Props>>,
@@ -90,11 +91,8 @@ function AdminPages() {
   );
 }
 
-const AdminSessionShell = createXcssAdminApplication({
-  product: { name: "blog" },
+const AdminSessionShell = createAdminApplication({
   client: createAdministratorApiClient({ fetchImpl: fetchJsonResponse }),
-  workspace: { fontFamily: "var(--blog-font-ui)" },
-  navigation: [],
   loginLandingHref: languageHref("/admin#articles"),
   routes: (
     <div
@@ -110,7 +108,7 @@ const AdminSessionShell = createXcssAdminApplication({
 
 export default function AdminApp() {
   return (
-    <div ref={observeAdminLogin} className="admin-application" data-xcss-scope="">
+    <div ref={observeAdminCorners} className="admin-application" data-blog-scope="">
       <AdminSessionShell />
     </div>
   );

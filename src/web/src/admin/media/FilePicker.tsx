@@ -1,6 +1,6 @@
 import { useId, useRef } from "react";
-import { Button } from "@xcss/web/admin-ui";
-import { t } from "@xcss/web/admin-ui/i18n";
+import { Button } from "../ui";
+import { t } from "../../shared/i18n";
 
 type FilePickerProps = {
   label: string;
@@ -22,7 +22,7 @@ export function FilePicker({
   const fieldRef = useRef<HTMLInputElement>(null);
   const filenameId = `${inputId}-filename`;
   return (
-    <div className="xcss-form-field">
+    <div className="blog-form-field">
       <label htmlFor={inputId}>{label}</label>
       <div className="admin-file-picker">
         <input

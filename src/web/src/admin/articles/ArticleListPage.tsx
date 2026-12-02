@@ -1,9 +1,9 @@
 import { isDeleted } from "../../api/admin-contracts";
 import { formatUtcTime } from "../../shared/utc-time";
 import { isArticlePage } from "../../api/contracts";
-import { t } from "@xcss/web/admin-ui/i18n";
+import { t } from "../../shared/i18n";
 import { useEffect, useRef, useState } from "react";
-import { InstanceHeaderActions, useAdminApplication } from "@xcss/web/admin-shell";
+import { HeaderActions, useAdminApplication } from "../shell";
 import {
   Button,
   EmptyState,
@@ -11,8 +11,9 @@ import {
   LoadingState,
   PageHeader,
   Table,
-} from "@xcss/web/admin-ui";
+} from "../ui";
 import { AdminPager, useAdminPage } from "../pagination";
+import "../../styles/admin-articles.css";
 
 export function ArticleListPage({ initialPage, onEdit }: {
   initialPage: number;
@@ -72,20 +73,18 @@ export function ArticleListPage({ initialPage, onEdit }: {
     }
   }
   return (
-    <section className="xcss-content-stack">
-      <InstanceHeaderActions
-        create={() => {
+    <section className="blog-content-stack admin-article-list">
+      <HeaderActions>
+        <Button aria-label={t("新增文章", "Add article")} title={t("新增文章", "Add article")} onClick={() => {
           window.location.hash = "new";
-        }}
-        createLabel={t("新增文章", "Add article")}
-        refresh={refresh}
-        refreshing={busy}
-      />
+        }}>+</Button>
+        <Button aria-label={t("刷新", "Refresh")} title={t("刷新", "Refresh")} disabled={busy} onClick={refresh}>↻</Button>
+      </HeaderActions>
       <PageHeader>
         <div>
           <h1>{t("文章管理", "Articles")}</h1>
           <p>
-            {t("密码保护的文章仍会在前台显示标题。", "Titles of password-protected articles remain visible to readers.")}
+            {t("加密文章标题仍公开显示。", "Titles of password-protected articles remain visible to readers.")}
           </p>
         </div>
       </PageHeader>
@@ -95,9 +94,10 @@ export function ArticleListPage({ initialPage, onEdit }: {
       {busy ? (
         <LoadingState />
       ) : data?.items.length ? (
-        <Table aria-label={t("文章列表", "Article list")}>
+        <Table className="article-list-table" aria-label={t("文章列表", "Article list")}>
           <thead>
             <tr>
+              <th scope="col" className="article-id-cell">ID</th>
               <th>{t("标题", "Title")}</th>
               <th>{t("状态", "Status")}</th>
               <th>{t("浏览", "Views")}</th>
@@ -108,9 +108,9 @@ export function ArticleListPage({ initialPage, onEdit }: {
           <tbody>
             {data.items.map((item) => (
               <tr key={item.id}>
+                <td className="article-id-cell">#{item.id}</td>
                 <td className="admin-wrapping-cell">
                   <strong>{item.article_title}</strong>
-                  <small className="muted">#{item.id}</small>
                 </td>
                 <td>
                   <span
@@ -124,12 +124,12 @@ export function ArticleListPage({ initialPage, onEdit }: {
                 <td>{item.view_count}</td>
                 <td>{formatUtcTime(item.create_time) || "—"}</td>
                 <td>
-                  <div className="xcss-actions">
+                  <div className="blog-actions">
                     <Button onClick={() => onEdit(item.id, currentPage)}>
                       {t("编辑", "Edit")}
                     </Button>
                     <Button
-                      className="xcss-danger"
+                      className="blog-danger"
                       disabled={deleting}
                       onClick={() => void remove(item.id)}
                     >

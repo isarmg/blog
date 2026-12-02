@@ -179,6 +179,59 @@ async fn mutations_and_audit_are_atomic() -> Result<(), Box<dyn std::error::Erro
 }
 
 #[tokio::test]
+async fn competing_revocations_record_only_one_success() -> Result<(), Box<dyn std::error::Error>> {
+    let store = crate::testkit::administrator_fixture("admin", "correct horse battery").await;
+    let administrator = store.administrator_by_username("admin").await?.unwrap();
+    let record = session(&administrator.administrator_id, "session-revoked", 7);
+    let audit = |id, action| event(id, action, &administrator.administrator_id);
+    store
+        .commit_login_success(LoginSuccess {
+            session: record.clone(),
+            session_created_event: audit("event-session", SecurityAction::SessionCreated),
+            login_succeeded_event: audit("event-login", SecurityAction::LoginSucceeded),
+        })
+        .await?;
+
+    let (first, second) = tokio::join!(
+        store.revoke_session(
+            &record.session_id,
+            11,
+            audit("event-revoke-first", SecurityAction::SessionRevoked),
+        ),
+        store.revoke_session(
+            &record.session_id,
+            12,
+            audit("event-revoke-second", SecurityAction::SessionRevoked),
+        ),
+    );
+    let [first, second] = [first?, second?];
+    assert_ne!(first, second);
+    let current = store
+        .session_by_token_hash(record.token_hash)
+        .await?
+        .unwrap();
+    assert_eq!(
+        current.session.revoked_at_micros,
+        Some(if first { 11 } else { 12 })
+    );
+    let events: Vec<String> = sqlx::query_scalar(
+        "SELECT event_id FROM _common_security_audit_events WHERE action='session.revoked'",
+    )
+    .fetch_all(store.pool())
+    .await?;
+    assert_eq!(
+        events,
+        [if first {
+            "event-revoke-first"
+        } else {
+            "event-revoke-second"
+        }]
+    );
+    store.pool().close().await;
+    Ok(())
+}
+
+#[tokio::test]
 async fn out_of_order_login_commits_preserve_latest_activity_and_both_sessions_and_audits()
 -> Result<(), Box<dyn std::error::Error>> {
     let store = crate::testkit::administrator_fixture("admin", "correct horse battery").await;

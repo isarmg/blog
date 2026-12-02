@@ -38,11 +38,35 @@ for (const engine of [chromium, firefox].filter(engine=>requestedEngines.include
   const browser = await engine.launch({ headless: true });
   const context = await browser.newContext({ locale: 'en-US', reducedMotion: 'reduce', viewport: { width: 1280, height: 900 } });
   const publicContext = await browser.newContext({ locale: 'en-US', reducedMotion: 'reduce' });
+  const pendingReceipts = new Map();
+  await context.exposeBinding('__blogSmokeReceipt', ({ page }, receipt) => {
+    const pending = pendingReceipts.get(page);
+    if (receipt.method === pending?.method && receipt.path === pending.path) pending.resolve(receipt);
+  });
+  // Chromium can dispose of the network body once the page handles a response
+  // and navigates. Copy the real body before returning it to the application.
+  await context.addInitScript(origin => {
+    if (location.origin !== origin || location.pathname !== '/admin') return;
+    const fetch = window.fetch.bind(window);
+    window.fetch = async (input, options) => {
+      const response = await fetch(input, options);
+      const method = (options?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
+      const url = new URL(response.url, origin);
+      if (url.origin === origin && url.pathname.startsWith('/api/v1/content/') && ['POST', 'PUT', 'DELETE'].includes(method)) {
+        const body = await response.clone().text().catch(() => null);
+        await window.__blogSmokeReceipt({
+          method, path: url.pathname, status: response.status,
+          requestId: response.headers.get('x-request-id'), body,
+        });
+      }
+      return response;
+    };
+  }, base);
   const page = await context.newPage(), publicPage = await publicContext.newPage();
   await page.addInitScript(()=>{
     window.__blogSelectEvents=[];
     for(const type of ['pointermove','pointerdown','mousedown','pointerup','mouseup','click','focusin'])document.addEventListener(type,event=>{
-      const target=event.target instanceof Element?event.target:null,option=target?.closest('[role=option]'),select=target?.closest('.xcss-select');
+      const target=event.target instanceof Element?event.target:null,option=target?.closest('[role=option]'),select=target?.closest('.blog-select');
       if(!select&&!['pointerdown','pointerup','click'].includes(type))return;
       const record={type,tag:target?.tagName,role:target?.getAttribute('role'),id:target?.id,option:option?.getAttribute('data-option-index'),expanded:select?.querySelector('[role=combobox]')?.getAttribute('aria-expanded'),x:event.clientX,y:event.clientY,scrollY,panelScroll:select?.querySelector('[role=listbox]')?.scrollTop,rect:option?.getBoundingClientRect().toJSON(),panel:select?.querySelector('[role=listbox]')?.getBoundingClientRect().toJSON()};
       window.__blogSelectEvents.push(record);if(window.__blogSelectEvents.length>80)window.__blogSelectEvents.shift();
@@ -77,18 +101,35 @@ for (const engine of [chromium, firefox].filter(engine=>requestedEngines.include
     const role = hash === 'new' || hash.startsWith('edit/') ? 'heading' : 'region';
     await page.getByRole(role, { name: heading, exact: true }).waitFor();
   }
-  async function click(method, path, locator, expected = 200) {
-    const waiting = page.waitForResponse(response => new URL(response.url()).pathname === path && response.request().method() === method)
-      .then(async response => {
-        assert.equal(response.status(), expected, `${phase}: ${method} ${path}`);
-        return { response, value: await response.json() };
-      });
-    const [{ response, value }] = await Promise.all([waiting, locator.click()]);
-    const body = /^\/api\/v1\/content\/(?:categories|labels|family)(?:\/\d+)?$/.test(path) && method !== 'DELETE' ? response.request().postDataJSON() : null;
+  async function captureMutation(target, method, path, action, expected = 200) {
+    const operation = `${phase}: ${method} ${path}`;
+    assert.ok(!pendingReceipts.has(target), `${operation}: one mutation is already being captured`);
+    const receipt = Promise.withResolvers();
+    pendingReceipts.set(target, { method, path, resolve: receipt.resolve });
+    const timeout = setTimeout(() => receipt.reject(new Error(`${operation}: no response body captured in the browser`)), 30_000);
+    try {
+      const network = target.waitForResponse(response =>
+        response.url() === base + path && response.request().method() === method);
+      const [response, captured] = await Promise.all([network, receipt.promise, action()]);
+      assert.equal(response.status(), expected, operation);
+      assert.equal(captured.status, expected, operation);
+      assert.ok(captured.requestId, `${operation}: server response includes a request ID`);
+      assert.equal(captured.requestId, await response.headerValue('x-request-id'), operation);
+      assert.equal(typeof captured.body, 'string', `${operation}: response body is readable`);
+      const value = JSON.parse(captured.body);
+      receipts.push({ method, path, status: captured.status });
+      return { request: response.request(), value };
+    } finally {
+      clearTimeout(timeout);
+      pendingReceipts.delete(target);
+    }
+  }
+  async function click(method, path, locator, { expected = 200 } = {}) {
+    const { request, value } = await captureMutation(page, method, path, () => locator.click(), expected);
+    const body = /^\/api\/v1\/content\/(?:categories|labels|family)(?:\/\d+)?$/.test(path) && method !== 'DELETE' ? request.postDataJSON() : null;
     if (/^\/api\/v1\/content\/categories(?:\/\d+)?$/.test(path) && method !== 'DELETE') assert.deepEqual(Object.keys(body).sort(), ['description','name','priority']);
     if (/^\/api\/v1\/content\/labels(?:\/\d+)?$/.test(path) && method !== 'DELETE') assert.deepEqual(Object.keys(body).sort(), ['description','name','sort_id']);
     if (/^\/api\/v1\/content\/family\/\d+$/.test(path) && method === 'PUT') { assert.equal(typeof body.status,'boolean'); assert.equal(Object.hasOwn(body,'id'),false); }
-    receipts.push({ method, path, status: response.status() });
     return value;
   }
   async function chooseFile(locator, payload) {
@@ -102,7 +143,7 @@ for (const engine of [chromium, firefox].filter(engine=>requestedEngines.include
     await trigger.click();
     await page.getByRole('option', { name: value, exact: true }).click();
     try{await expect(trigger).toContainText(value);}catch(error){
-      const diagnostic=await page.evaluate(()=>({events:window.__blogSelectEvents,controls:[...document.querySelectorAll('.xcss-select')].map(select=>({label:select.querySelector('[role=combobox]')?.getAttribute('aria-label'),expanded:select.querySelector('[role=combobox]')?.getAttribute('aria-expanded'),value:select.querySelector('select')?.value,options:[...select.querySelectorAll('[role=option]')].map(option=>({label:option.textContent,rect:option.getBoundingClientRect().toJSON()})),panel:select.querySelector('[role=listbox]')?.getBoundingClientRect().toJSON()}))}));
+      const diagnostic=await page.evaluate(()=>({events:window.__blogSelectEvents,controls:[...document.querySelectorAll('.blog-select')].map(select=>({label:select.querySelector('[role=combobox]')?.getAttribute('aria-label'),expanded:select.querySelector('[role=combobox]')?.getAttribute('aria-expanded'),value:select.querySelector('select')?.value,options:[...select.querySelectorAll('[role=option]')].map(option=>({label:option.textContent,rect:option.getBoundingClientRect().toJSON()})),panel:select.querySelector('[role=listbox]')?.getBoundingClientRect().toJSON()}))}));
       throw new Error(`${error.message}\nSelect event diagnostic: ${JSON.stringify(diagnostic)}`,{cause:error});
     }
   }
@@ -182,10 +223,9 @@ for (const engine of [chromium, firefox].filter(engine=>requestedEngines.include
     await admin('notes', 'Notes');
     const draft = `${token} private draft`, edited = `${token} edited note`;
     await page.getByRole('textbox', { name: 'Note content', exact: true }).fill(draft);
-    const uploaded = page.waitForResponse(response => new URL(response.url()).pathname === '/api/v1/content/upload' && response.request().method() === 'POST');
-    await chooseFile(page.getByRole('button', { name: 'Choose file: Note image', exact: true }), file);
-    const attachment = await uploaded; assert.equal(attachment.status(), 200);
-    assert.equal((await attachment.json()).path, own.media.path);
+    const { value: attachment } = await captureMutation(page, 'POST', '/api/v1/content/upload', () =>
+      chooseFile(page.getByRole('button', { name: 'Choose file: Note image', exact: true }), file));
+    assert.equal(attachment.path, own.media.path);
     await expect.poll(() => page.getByRole('img', { name: 'View note image', exact: true }).first().evaluate(image => image.complete && image.naturalWidth === 1)).toBe(true);
     await page.getByRole('checkbox', { name: 'Publicly visible', exact: true }).uncheck();
     own.note = await click('POST', '/api/v1/content/notes', page.getByRole('button', { name: 'Publish', exact: true }));
@@ -209,7 +249,7 @@ for (const engine of [chromium, firefox].filter(engine=>requestedEngines.include
     await admin('resources', 'Files');
     const fileRow = () => page.getByRole('table', { name: 'File list', exact: true }).getByRole('row').filter({ hasText: file.name });
     page.once('dialog', dialog => dialog.accept());
-    await click('DELETE', `/api/v1/content/resources/${own.media.id}`, fileRow().getByRole('button', { name: 'Delete', exact: true }), 409);
+    await click('DELETE', `/api/v1/content/resources/${own.media.id}`, fileRow().getByRole('button', { name: 'Delete', exact: true }), { expected: 409 });
     await expect(fileRow()).toBeVisible();
     assert.equal((await context.request.get(`${base}${own.media.path}`)).status(), 200);
     phase = 'A visibility change preserves a newer note edit in another tab';
@@ -236,13 +276,9 @@ for (const engine of [chromium, firefox].filter(engine=>requestedEngines.include
       await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toHaveCount(0);
       await expect(noteRow(revised).getByRole('img')).toHaveCount(0);
 
-      const waiting = staleTab.waitForResponse(response =>
-        new URL(response.url()).pathname === `${notePath}/visibility` && response.request().method() === 'PUT');
-      await hide.click();
-      const response = await waiting;
-      assert.equal(response.status(), 200);
-      assert.deepEqual(response.request().postDataJSON(), { is_public: false });
-      assert.deepEqual(await response.json(), { ...own.note, is_public: 0 });
+      const { request, value } = await captureMutation(staleTab, 'PUT', `${notePath}/visibility`, () => hide.click());
+      assert.deepEqual(request.postDataJSON(), { is_public: false });
+      assert.deepEqual(value, { ...own.note, is_public: 0 });
       await expect(staleDraft).toHaveValue(revised);
       await expect(staleTab.getByRole('checkbox', { name: 'Publicly visible', exact: true })).not.toBeChecked();
       await expect(staleTab.getByRole('button', { name: 'Remove image', exact: true })).toHaveCount(0);
@@ -268,34 +304,33 @@ for (const engine of [chromium, firefox].filter(engine=>requestedEngines.include
 
     phase = 'Site media upload persistence and reference protection';
     const siteImage = { name: `${token}-site.png`, mimeType: 'image/png', buffer: png(randomUUID()) };
-    let uploadedMedia = page.waitForResponse(response => new URL(response.url()).pathname === '/api/v1/content/upload' && response.request().method() === 'POST');
-    await chooseFile(page.getByRole('button', { name: 'Choose file: Upload Site logo', exact: true }), siteImage);
-    let mediaResponse = await uploadedMedia; assert.equal(mediaResponse.status(), 200); own.siteImage = await mediaResponse.json();
-    await expect(page.getByRole('textbox', { name: 'Site logo', exact: true })).toHaveValue(own.siteImage.path);
+    ({ value: own.siteImage } = await captureMutation(page, 'POST', '/api/v1/content/upload', () =>
+      chooseFile(page.getByRole('button', { name: 'Choose file: Upload Background image', exact: true }), siteImage)));
+    await expect(page.getByRole('textbox', { name: 'Background image', exact: true })).toHaveValue(own.siteImage.path);
     const siteVideo = { name: `${token}-background.webm`, mimeType: 'video/webm', buffer: fixtureVideoBytes };
-    uploadedMedia = page.waitForResponse(response => new URL(response.url()).pathname === '/api/v1/content/upload-video' && response.request().method() === 'POST');
-    await chooseFile(page.getByRole('button', { name: 'Choose file: Upload Toolbox background video', exact: true }), siteVideo);
-    mediaResponse = await uploadedMedia; assert.equal(mediaResponse.status(), 200); own.siteVideo = await mediaResponse.json();
+    ({ value: own.siteVideo } = await captureMutation(page, 'POST', '/api/v1/content/upload-video', () =>
+      chooseFile(page.getByRole('button', { name: 'Choose file: Upload Toolbox background video', exact: true }), siteVideo)));
     assert.equal(own.siteVideo.mime_type, 'video/webm'); assert.equal(own.siteVideo.size, fixtureVideoBytes.length);
     assert.equal(own.siteVideo.path, `/media/${createHash('sha256').update(fixtureVideoBytes).digest('hex')}.webm`);
     await expect(page.getByRole('textbox', { name: 'Toolbox background video', exact: true })).toHaveValue(own.siteVideo.path);
     await page.getByRole('textbox', { name: 'Toolbox background image', exact: true }).fill(own.siteImage.path);
     const mediaSite = await click('PUT', '/api/v1/content/site', page.getByRole('button', { name: 'Save settings', exact: true }));
-    assert.equal(mediaSite.media.logo, own.siteImage.path);
+    assert.equal(mediaSite.background_image, own.siteImage.path);
+    assert.equal(mediaSite.media.logo, originalSite.media.logo);
     assert.equal(mediaSite.media.toolbox_background, own.siteImage.path);
     assert.equal(mediaSite.media.toolbox_video, own.siteVideo.path);
     assert.deepEqual((await read('/api/v1/site')).media, mediaSite.media);
     await page.reload();
-    await expect(page.getByRole('textbox', { name: 'Site logo', exact: true })).toHaveValue(own.siteImage.path);
+    await expect(page.getByRole('textbox', { name: 'Background image', exact: true })).toHaveValue(own.siteImage.path);
     await expect(page.getByRole('textbox', { name: 'Toolbox background video', exact: true })).toHaveValue(own.siteVideo.path);
     const range = await context.request.get(`${base}${own.siteVideo.path}`, { headers: { Range: 'bytes=0-15' } });
     assert.equal(range.status(), 206); assert.equal(range.headers()['content-type'], 'video/webm');
     assert.deepEqual(await range.body(), fixtureVideoBytes.subarray(0, 16));
     await publicPage.goto(`${base}/favorite?tab=friends&lang=en`);
-    await expect(publicPage.locator('.favorite-banner video')).toHaveAttribute('src', base + own.siteVideo.path);
-    await expect(publicPage.locator('.favorite-banner video')).toHaveAttribute('poster', base + own.siteImage.path);
-    await publicPage.locator('.favorite-banner video').evaluate(node => { node.preload = 'metadata'; node.load(); });
-    await expect.poll(() => publicPage.locator('.favorite-banner video').evaluate(node => node.videoWidth)).toBe(16);
+    await expect(publicPage.locator('.toolbox-video')).toHaveAttribute('src', base + own.siteVideo.path);
+    await expect(publicPage.locator('.toolbox-video')).toHaveAttribute('poster', base + own.siteImage.path);
+    await publicPage.locator('.toolbox-video').evaluate(node => { node.preload = 'metadata'; node.load(); });
+    await expect.poll(() => publicPage.locator('.toolbox-video').evaluate(node => node.videoWidth)).toBe(16);
     for (const resource of [own.siteImage, own.siteVideo]) {
       const response = await context.request.delete(`${base}/api/v1/content/resources/${resource.id}`, {
         data: { path: resource.path }, headers: { Origin: base, 'Sec-Fetch-Site': 'same-origin', 'X-CSRF-Token': csrf },
@@ -303,11 +338,12 @@ for (const engine of [chromium, firefox].filter(engine=>requestedEngines.include
       assert.equal(response.status(), 409, 'Configured site media cannot be removed');
       receipts.push({ method: 'DELETE', path: `/api/v1/content/resources/${resource.id}`, status: 409 });
     }
-    for (const label of ['Site logo', 'Toolbox background image', 'Toolbox background video']) {
+    for (const label of ['Background image', 'Toolbox background image', 'Toolbox background video']) {
       await page.getByRole('button', { name: `Clear ${label}`, exact: true }).click();
     }
     const clearedSite = await click('PUT', '/api/v1/content/site', page.getByRole('button', { name: 'Save settings', exact: true }));
-    for (const key of ['logo', 'toolbox_background', 'toolbox_video']) assert.equal(clearedSite.media[key], null);
+    assert.equal(clearedSite.background_image, null);
+    for (const key of ['toolbox_background', 'toolbox_video']) assert.equal(clearedSite.media[key], null);
     for (const key of ['siteImage', 'siteVideo']) {
       const resource = own[key];
       const response = await context.request.delete(`${base}/api/v1/content/resources/${resource.id}`, {
@@ -317,7 +353,7 @@ for (const engine of [chromium, firefox].filter(engine=>requestedEngines.include
       receipts.push({ method: 'DELETE', path: `/api/v1/content/resources/${resource.id}`, status: 200 }); own[key] = null;
     }
     await publicPage.reload();
-    await expect(publicPage.locator('.favorite-banner video')).toHaveCount(0);
+    await expect(publicPage.locator('.toolbox-video')).toHaveCount(0);
     await admin('notes', 'Notes'); await expect(noteRow(revised).getByRole('cell').first()).toHaveText(author);
 
     phase = 'Letter private draft and publication';
@@ -363,8 +399,12 @@ for (const engine of [chromium, firefox].filter(engine=>requestedEngines.include
     await page.getByLabel('Markdown content', { exact: true }).fill(`${token} independent article body`);
     await chooseOption('Category', token); await chooseOption('Tags', token);
     own.article = await click('POST', '/api/v1/content/articles', page.getByRole('button', { name: 'Save article', exact: true }));
+    assert.equal(own.article.article_title, `${token} article`);
     assert.equal(own.article.username, author);
     await page.getByRole('region', { name: 'Articles', exact: true }).waitFor();
+    await expect(page.getByRole('table', { name: 'Article list', exact: true }).getByRole('row')
+      .filter({ hasText: `${token} article` })).toBeVisible();
+    assert.deepEqual(await read(`/api/v1/content/articles/${own.article.id}`), own.article);
 
     phase = 'Own article news create and UTC edit';
     await admin(`edit/${own.article.id}`, 'Edit article');
@@ -400,9 +440,11 @@ for (const engine of [chromium, firefox].filter(engine=>requestedEngines.include
     await page.getByLabel('Article access password', { exact: true }).fill('NativeFixturePassphrase123');
     const hint = `${token} password hint`;
     await page.getByRole('textbox', { name: /^Password hint\b/ }).fill(hint);
-    own.article = await click('PUT', `/api/v1/content/articles/${own.article.id}`, page.getByRole('button', { name: 'Save article', exact: true }));
+    const articlePath = `/api/v1/content/articles/${own.article.id}`;
+    own.article = await click('PUT', articlePath, page.getByRole('button', { name: 'Save article', exact: true }));
     assert.equal(own.article.tips, hint); assert.equal(own.article.password_required, 1);
     await page.getByRole('region', { name: 'Articles', exact: true }).waitFor();
+    assert.deepEqual(await read(articlePath), own.article);
     await publicPage.goto(`${base}/article/${own.article.id}?lang=en`);
     await expect(publicPage.getByText(hint, { exact: true })).toBeVisible();
     assert.deepEqual(errors, [], 'Uncaught page errors');

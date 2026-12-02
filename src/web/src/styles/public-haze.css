@@ -3,28 +3,29 @@
   --public-surface: #f8fbfc;
   --public-ink: #263942;
   --public-muted: #435a64;
+  --public-text: var(--public-light-text, var(--public-ink));
+  --public-secondary-text: var(--public-light-text, var(--public-muted));
   --public-border: #c4d8de;
   --public-accent: #16665f;
   --haze-blue: #c5dff0;
   --haze-mint: #b9e1db;
   --haze-gold: #f7e6c7;
   --haze-panel: rgb(248 252 252 / 62%);
-  --haze-nav: rgb(245 251 251 / 56%);
-  --haze-menu: rgb(245 251 251 / 70%);
-  --haze-nav-ink: #11232b;
+  --haze-nav-ink: var(--public-light-text, #11232b);
+  --haze-nav-shadow: rgb(255 255 255 / 90%);
   --haze-header-offset: 6px;
   --haze-edge: rgb(255 255 255 / 90%);
-  --haze-selected: rgb(145 221 204 / 18%);
   --haze-shadow: 0 10px 28px rgb(40 77 92 / 11%);
   --haze-banner:
     radial-gradient(ellipse at 81% 18%, var(--haze-gold), transparent 69%),
     radial-gradient(ellipse at 12% 74%, var(--haze-mint), transparent 71%),
     linear-gradient(125deg, var(--haze-blue), var(--public-soft));
-  background:
-    radial-gradient(ellipse 62rem 42rem at 96% 24rem, var(--haze-blue), transparent 78%),
-    radial-gradient(ellipse 46rem 36rem at 5% 37rem, var(--haze-mint), transparent 76%),
-    radial-gradient(ellipse 50rem 37rem at 65% 52rem, var(--haze-gold), transparent 79%),
-    var(--public-soft);
+  background: var(--public-soft);
+}
+
+@media (forced-colors: none) {
+  .public-site.public-page:not(.theme-dark) { --public-light-text: #000; }
+  .public-site.public-page:not(.theme-dark) .hero p:last-child { opacity: 1; }
 }
 
 .public-site.public-page.theme-dark {
@@ -38,16 +39,10 @@
   --haze-mint: #234748;
   --haze-gold: #434046;
   --haze-panel: rgb(36 55 67 / 72%);
-  --haze-nav: rgb(26 42 52 / 64%);
-  --haze-menu: rgb(26 42 52 / 70%);
   --haze-nav-ink: #f5fafa;
+  --haze-nav-shadow: rgb(0 0 0 / 72%);
   --haze-edge: rgb(181 215 226 / 19%);
-  --haze-selected: rgb(22 102 95 / 24%);
   --haze-shadow: 0 10px 28px rgb(0 0 0 / 26%);
-}
-
-.public-site.public-page .public-main {
-  background: transparent;
 }
 
 .public-site.public-page.page-favorite .public-main {
@@ -55,24 +50,15 @@
 }
 
 .public-site.public-page .public-header {
+  --header-padding: clamp(10px, 1.4vw, 22px);
   inset: var(--haze-header-offset) var(--public-gutter) auto;
   width: auto;
-  padding-inline: clamp(10px, 1.4vw, 22px);
-  column-gap: clamp(8px, 2vw - 11px, 24px);
+  padding-inline: var(--header-padding);
+  justify-content: flex-end;
+  column-gap: clamp(6px, 1.1vw, 16px);
   color: var(--haze-nav-ink);
-}
-
-/* Paint the bar separately so the menu can open outside its contour. */
-.public-site.public-page .public-header-surface {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  pointer-events: none;
-  border-radius: 10px;
-  background: var(--haze-nav);
-  box-shadow: var(--haze-shadow);
-  -webkit-backdrop-filter: blur(18px);
-  backdrop-filter: blur(18px);
+  font: 400 .875rem/1.5 var(--blog-font-ui);
+  text-shadow: 0 1px 3px var(--haze-nav-shadow);
 }
 
 .public-site.public-page .public-header.header-hidden:not(:has(:focus-visible)) {
@@ -84,30 +70,34 @@
   transition: none;
 }
 
-.public-site.public-page .public-header-controls button,
-.public-site.public-page .public-menu-toggle {
-  color: var(--haze-nav-ink);
+.public-site.public-page .public-header nav {
+  gap: 0;
+  font: inherit;
+}
+
+.public-site.public-page .public-header :is(nav a, button) {
+  color: inherit;
+  font: inherit;
+  text-shadow: inherit;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .public-site.public-page .public-header :is(a, button):focus-visible {
-  outline-color: var(--public-accent);
+  outline-color: currentColor;
 }
 
-.public-site.public-page .public-menu-toggle {
-  border-color: var(--haze-edge);
-  background: var(--haze-panel);
-}
-
-.public-site.public-page .public-header :where(nav a, .public-header-controls button) {
-  border-radius: var(--public-radius-control);
-}
-
-.public-site.public-page .public-header :is(nav a, .public-header-controls button):is(:hover, [aria-current="page"]) {
-  background: var(--haze-selected);
-  color: var(--haze-nav-ink);
+.public-site.public-page .public-header :is(nav a, button):is(:hover, [aria-current="page"]) {
+  text-decoration: underline;
+  text-underline-offset: .3em;
 }
 
 @media (width > 73.75em) {
+  .public-site.public-page .public-header nav {
+    flex-wrap: nowrap;
+  }
+
   .public-site.public-page .public-header nav > a {
     height: calc(var(--public-header-height) - 4px);
     padding-inline: clamp(6px, 3vw - 29px, 12px);
@@ -115,77 +105,43 @@
 }
 
 @media (max-width: 73.75em) {
-  .public-site.public-page .public-nav-frame { border-radius: 14px; }
-
   .public-site.public-page .public-nav-frame:is(.open, :focus-within) {
     --haze-menu-gap: 8px;
     display: grid;
     grid-template-rows: minmax(0, 1fr);
     position: absolute;
     top: calc(100% + var(--haze-menu-gap));
-    right: 0;
+    inset-inline-end: var(--header-padding);
     box-sizing: border-box;
-    width: min(360px, 100%);
+    width: min(15rem, calc(100% - 2 * var(--header-padding)));
     max-height: calc(100dvh - var(--public-header-height) - 2 * var(--haze-header-offset) - var(--haze-menu-gap));
-    padding: 6px;
-    border: 1px solid var(--haze-edge);
-    background: var(--haze-menu);
-    color: var(--haze-nav-ink);
-    box-shadow: var(--haze-shadow);
-    -webkit-backdrop-filter: blur(16px);
-    backdrop-filter: blur(16px);
+  }
+
+  .public-site.public-page .public-header nav > a {
+    overflow-wrap: anywhere;
+    outline-offset: -3px;
   }
 }
 
-/* A banner with configured media keeps its cover and the text treatment for photos. */
-.public-site.public-page :is(.message-hero, .love-hero, .love-letter, .favorite-banner):not([data-public-cover]):not(:has(> video)) {
-  background: var(--haze-banner);
-  color: var(--public-ink);
+/* The shared backdrop paints behind page banners. The letter link is its own card. */
+.public-site.public-page :is(.message-hero, .favorite-banner, .love-letter:not([data-public-cover])) {
+  color: var(--public-text);
 }
 
-.public-site.public-page .hero:not([data-public-cover]) {
+.public-site.public-page .love-letter:not([data-public-cover]) {
+  background: var(--haze-banner);
+}
+
+.public-site.public-page .hero {
   isolation: isolate;
-  background: transparent;
-  color: var(--public-ink);
+  color: var(--public-text);
 }
 
-.public-site.public-page .hero:not([data-public-cover])::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background: var(--haze-banner);
-  mask-image: linear-gradient(#000 8%, transparent);
-  pointer-events: none;
-}
-
-.public-site.public-page .hero:not([data-public-cover]) :is(.hero-center, .hero-article-info, .hero-down) {
+.public-site.public-page .hero :is(.hero-center, .hero-article-info, .hero-down) {
   text-shadow: none;
 }
 
-.public-site.public-page .hero:not([data-public-cover]) .hero-poem {
-  background: none;
-}
-
-.public-site.public-page .favorite-banner:not([data-public-cover]):not(:has(> video))::after,
-.public-site.public-page .love-hero:not([data-public-cover])::before {
-  background: transparent;
-}
-
-.public-site.public-page .love-page {
-  --love-surface: var(--public-soft);
-  background: transparent;
-}
-
-.public-site.public-page .love-hero:not([data-public-cover]) .love-pair-card {
-  background: var(--haze-panel);
-}
-
-.public-site.public-page .love-hero:not([data-public-cover]) .love-pair-card :is(strong, p) {
-  color: var(--public-ink);
-}
-
-/* The page gradient already provides a soft backdrop for scrolling panels. */
+/* Use the shared translucent panel surface over the site backdrop. */
 .public-site.public-page :is(
   .announcement,
   .aside-search,
@@ -276,7 +232,7 @@
 
 .public-site.public-page :is(.article-card-cover, .original-list-cover):not(:has(img)) {
   background: var(--haze-banner);
-  color: var(--public-muted);
+  color: var(--public-secondary-text);
 }
 
 .public-site.public-page .home-aside > section.aside-profile {
@@ -285,19 +241,19 @@
 }
 
 .public-site.public-page .home-aside :is(.aside-profile h2, .aside-stats, .aside-search label, .aside-recommended h2) {
-  color: var(--public-ink);
+  color: var(--public-text);
 }
 
 .public-site.public-page .aside-avatar,
 .public-site.public-page .aside-search :is(input, button) {
   background: var(--haze-panel);
   border-color: var(--public-border);
-  color: var(--public-ink);
+  color: var(--public-text);
 }
 
 .public-site.public-page .aside-avatar > span,
 .public-site.public-page .aside-search button {
-  color: var(--public-accent);
+  color: var(--public-light-text, var(--public-accent));
 }
 
 .public-site.public-page .aside-search label::before {
@@ -305,7 +261,7 @@
 }
 
 .public-site.public-page .section-heading > a {
-  color: var(--public-muted);
+  color: var(--public-secondary-text);
 }
 
 .public-site.public-page .reading-card.reading-article {
@@ -314,7 +270,7 @@
 }
 
 .public-site.public-page .reading-article .article-markdown {
-  color: var(--public-ink);
+  color: var(--public-text);
 }
 
 .public-site.public-page .reading-article .article-markdown code:not(pre code) {

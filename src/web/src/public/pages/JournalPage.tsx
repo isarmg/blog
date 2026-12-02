@@ -1,28 +1,31 @@
 import { isNotePage } from "../../api/contracts";
-import { t } from "@xcss/web/admin-ui/i18n";
+import { t } from "../../shared/i18n";
 import { useState } from "react";
 import { ImageLightbox, type ImagePreview } from "../../shared/MediaPreview";
 import { BrowseError, BrowsePager, useBrowseFocus } from "../BrowsePager";
 import { NoteCard } from "../NoteCard";
 import { PublicPageLayout } from "../PublicPageLayout";
-import { useBrowseParams, useBrowseData, useCorrectedPage } from "../browse";
+import { useBrowseParams, useCorrectedPage } from "../browse";
+import { useResource } from "../../shared/use-resource";
 import { publicCorner } from "../public-corners";
 
 export function JournalPage() {
+  const title = t("随笔", "Journal");
   const { navigate, page, setPage } = useBrowseParams();
   const [lightbox, setLightbox] = useState<ImagePreview | null>(null);
-  const data = useBrowseData(
+  const data = useResource(
     `/api/v1/notes/page?page=${page}`,
     isNotePage,
     t("内容加载失败", "Unable to load content"),
-    true,
+    { detailedErrors: true },
   );
   const result = data.value;
   const { resultsRef, pagerRef, retryProps } = useBrowseFocus(data);
   useCorrectedPage(result, page, navigate);
   return (
-    <PublicPageLayout title="blog">
+    <PublicPageLayout plainHeader title={title}>
       <div className="wall-layout wall-reading-layout">
+        <h1 className="public-compact-page-title">{title}</h1>
         <section
           ref={resultsRef}
           className="wall-list"
@@ -61,7 +64,7 @@ export function JournalPage() {
           />
         </section>
       </div>
-      <ImageLightbox src={lightbox?.src ?? null} onClose={() => setLightbox(null)} />
+      <ImageLightbox src={lightbox?.src ?? null} alt={lightbox?.alt} onClose={() => setLightbox(null)} />
     </PublicPageLayout>
   );
 }

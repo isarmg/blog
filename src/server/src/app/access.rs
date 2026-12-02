@@ -3,6 +3,7 @@ use super::{AppError, AppState, absent};
 use crate::{PRODUCT_ID, media};
 use axum::{
     extract::{Request, State},
+    http::{HeaderValue, header},
     middleware::Next,
     response::{IntoResponse, Response},
 };
@@ -92,7 +93,13 @@ pub(super) async fn admin_gate(
     {
         Ok(identity) => {
             request.extensions_mut().insert(identity);
-            next.run(request).await
+            let mut response = next.run(request).await;
+            // A session cookie authorizes each response independently; caches
+            // cannot replay the response once it expires or for another visitor.
+            response
+                .headers_mut()
+                .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+            response
         }
         Err(response) => *response,
     }

@@ -102,8 +102,8 @@ async fn logical_snapshot(pool: &SqlitePool) -> Vec<Vec<Vec<String>>> {
                 .collect::<Vec<_>>()
                 .join(",")
         );
-        // Test-owned schema initialized from the fixed xcss DDL;
-        // table and identifier names cannot come from a submitted value.
+        // The fixture initializes the fixed administrator schema. Table and
+        // column names come from that schema and the table list above.
         let rows = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
             .fetch_all(pool)
             .await

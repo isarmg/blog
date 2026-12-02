@@ -23,7 +23,6 @@ futures = { workspace = true, features = ["executor"] }
 getrandom = { workspace = true, features = ["std"] }
 hmac = { workspace = true }
 http = { workspace = true }
-http-body = { workspace = true }
 http-body-util = { workspace = true }
 hyper = { workspace = true, features = ["http1", "server"] }
 hyper-util = { workspace = true }
@@ -42,19 +41,16 @@ sqlx = { workspace = true }
 subtle = { workspace = true }
 tempfile = { workspace = true }
 thiserror = { workspace = true }
-tokio = { workspace = true, features = [
-    "fs", "io-util", "macros", "net", "rt-multi-thread",
-    "signal", "sync", "time",
-] }
+tokio = { workspace = true, features = ["macros", "net", "rt", "signal", "sync", "time"] }
 tokio-util = { workspace = true, features = ["rt"] }
 tower = { workspace = true, features = ["util"] }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true, optional = true }
-url = { workspace = true }
 
 [dev-dependencies]
 axum = { workspace = true, features = ["tokio"] }
-tokio = { workspace = true, features = ["test-util"] }
+http-body = { workspace = true }
+tokio = { workspace = true, features = ["io-util", "rt-multi-thread", "test-util"] }
 
 [[test]]
 name = "crypto_vectors"

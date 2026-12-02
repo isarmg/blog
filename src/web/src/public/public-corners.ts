@@ -1,18 +1,16 @@
-import { createServerCornerGeometry } from "@xcss/web/admin-ui/server-corners";
+import { createServerCornerGeometry, offsetServerCornerPath } from "../shared/surface-geometry";
 import { useMemo, type Ref, type RefCallback } from "react";
-import { createCornerRef } from "../shared/corners";
+import { clipCornerSurface, observeCornerBox, uniformSolidBorder } from "../shared/corners";
 
 // Each corner occupies at most this many pixels and this share of the shorter edge.
 const extents = {
   photo: [24, .24],
   control: [13, .4],
-  header: [17, .45],
-  menu: [24, .32],
   panel: [22, .25],
   card: [28, .22],
   dialog: [32, .22],
 } as const;
-export type PublicCornerRole = keyof typeof extents;
+type PublicCornerRole = keyof typeof extents;
 
 export function createPublicCornerGeometry(role: PublicCornerRole, width: number, height: number, tolerance = .05) {
   const [maximum, ratio] = extents[role];
@@ -21,15 +19,48 @@ export function createPublicCornerGeometry(role: PublicCornerRole, width: number
   });
 }
 
-function cornerRef(role: PublicCornerRole) {
-  return createCornerRef("public", role, (width, height) => createPublicCornerGeometry(role, width, height));
+function cornerRef(role: PublicCornerRole): RefCallback<HTMLElement> {
+  return element => {
+    if (!element) return;
+    const release = observeCornerBox(element, (width, height) => {
+      const geometry = createPublicCornerGeometry(role, width, height);
+      const outer = `path("${geometry.path}")`;
+      const clip = role === "photo" ? outer : clipCornerSurface(geometry);
+      const border = role === "photo" ? 0 : uniformSolidBorder(getComputedStyle(element)).width;
+      const inner = border > 0 && border < geometry.radius
+        ? offsetServerCornerPath(geometry, -border)
+        : "";
+      return () => {
+        element.style.setProperty("--public-corner-clip", clip);
+        element.style.setProperty("--public-corner-radius", `${geometry.extent / 2}px`);
+        element.setAttribute("data-public-corner", role);
+        if (border) {
+          element.setAttribute("data-public-corner-border", inner ? "shaped" : "native");
+        } else {
+          element.removeAttribute("data-public-corner-border");
+        }
+        if (inner) {
+          element.style.setProperty("--public-corner-border-shape", `${outer} border-box path("${inner}") border-box`);
+        } else {
+          element.style.removeProperty("--public-corner-border-shape");
+        }
+      };
+    });
+    if (!release) return;
+    return () => {
+      release();
+      element.removeAttribute("data-public-corner");
+      element.removeAttribute("data-public-corner-border");
+      element.style.removeProperty("--public-corner-clip");
+      element.style.removeProperty("--public-corner-radius");
+      element.style.removeProperty("--public-corner-border-shape");
+    };
+  };
 }
 
 export const publicCorner = {
   photo: cornerRef("photo"),
   control: cornerRef("control"),
-  header: cornerRef("header"),
-  menu: cornerRef("menu"),
   panel: cornerRef("panel"),
   card: cornerRef("card"),
   dialog: cornerRef("dialog"),

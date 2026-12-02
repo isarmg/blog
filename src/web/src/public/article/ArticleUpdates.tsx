@@ -1,16 +1,16 @@
 import { formatUtcTime } from "../../shared/utc-time";
 import { isArticleUpdates } from "../../api/contracts";
-import { t } from "@xcss/web/admin-ui/i18n";
+import { t } from "../../shared/i18n";
 import { BrowseError } from "../BrowsePager";
-import { useBrowseData } from "../browse";
+import { useResource } from "../../shared/use-resource";
 import { publicCorner } from "../public-corners";
 
 export function ArticleUpdates({ articleId }: { articleId: number }) {
-  const { value: items, error, retry } = useBrowseData(
+  const { value: items, error, retry } = useResource(
     `/api/v1/articles/${articleId}/news`,
     isArticleUpdates,
     t("最新进展加载失败", "Unable to load recent updates"),
-    true,
+    { detailedErrors: true },
   );
   if (!items?.length && !error) return null;
   return (
@@ -21,7 +21,7 @@ export function ArticleUpdates({ articleId }: { articleId: number }) {
         <ol>
           {items.map((item) => (
             <li key={item.id}>
-              <time>
+              <time dateTime={item.create_time || undefined}>
                 {formatUtcTime(item.create_time) ||
                   t("最近", "Recently")}
               </time>

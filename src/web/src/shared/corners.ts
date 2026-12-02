@@ -1,9 +1,18 @@
-import type { ServerCornerGeometry } from "@xcss/web/admin-ui/server-corners";
-import type { RefCallback } from "react";
+import type { ServerCornerGeometry } from "./surface-geometry";
 
 type PrepareCorner = (width: number, height: number) => (() => void) | undefined;
 const targets = new WeakMap<Element, PrepareCorner>();
 let observer: ResizeObserver | undefined;
+
+export function uniformSolidBorder(style: CSSStyleDeclaration) {
+  const color = style.borderTopColor;
+  const width = ["top", "right", "bottom", "left"].every(side =>
+    style.getPropertyValue(`border-${side}-style`) === "solid" &&
+    style.getPropertyValue(`border-${side}-width`) === style.borderTopWidth &&
+    style.getPropertyValue(`border-${side}-color`) === color
+  ) ? Number.parseFloat(style.borderTopWidth) : 0;
+  return { width, color };
+}
 
 export function observeCornerBox(element: HTMLElement, prepare: PrepareCorner) {
   if (!CSS.supports("clip-path", 'path(evenodd, "M0 0H1V1Z")')) return;
@@ -27,7 +36,7 @@ export function observeCornerBox(element: HTMLElement, prepare: PrepareCorner) {
   };
 }
 
-function clipCornerSurface({ width, height, corners }: ServerCornerGeometry) {
+export function clipCornerSurface({ width, height, corners }: ServerCornerGeometry) {
   // Trim only the corners so shadows, focus rings, and positioned children can extend outside.
   const vertices = [[width, 0], [width, height], [0, height], [0, 0]];
   const cuts = corners.map(({ points }, index) => {
@@ -36,33 +45,4 @@ function clipCornerSurface({ width, height, corners }: ServerCornerGeometry) {
     return `M${x} ${y}${arc}Z`;
   }).join("");
   return `path(evenodd, "M-96 -96H${width + 96}V${height + 96}H-96Z${cuts}")`;
-}
-
-export function createCornerRef(
-  scope: "public" | "admin",
-  role: string,
-  createGeometry: (width: number, height: number) => ServerCornerGeometry,
-): RefCallback<HTMLElement> {
-  const attribute = `data-${scope}-corner`;
-  const clipProperty = `--${scope}-corner-clip`;
-  const radiusProperty = `--${scope}-corner-radius`;
-  return element => {
-    if (!element) return;
-    const release = observeCornerBox(element, (width, height) => {
-      const geometry = createGeometry(width, height);
-      const clip = role === "photo" ? `path("${geometry.path}")` : clipCornerSurface(geometry);
-      return () => {
-        element.style.setProperty(clipProperty, clip);
-        element.style.setProperty(radiusProperty, `${geometry.extent / 2}px`);
-        element.setAttribute(attribute, role);
-      };
-    });
-    if (!release) return;
-    return () => {
-      release();
-      element.removeAttribute(attribute);
-      element.style.removeProperty(clipProperty);
-      element.style.removeProperty(radiusProperty);
-    };
-  };
 }

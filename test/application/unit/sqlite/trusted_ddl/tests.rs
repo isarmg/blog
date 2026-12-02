@@ -47,10 +47,26 @@ fn rejects_input_and_schema_object_excess_and_sql_errors() {
     for index in 0..=MAX_SCHEMA_OBJECTS {
         write!(ddl, "CREATE TABLE item_{index}(id INTEGER);").unwrap();
     }
-    assert!(matches!(
-        fingerprint_trusted_ddl(&[&ddl]),
-        Err(DdlFingerprintError::ResultLimit)
-    ));
+    // Measure the schema object budget independently of the runtime deadline
+    // tested below. Building all 1025 tables can take longer on a busy runner.
+    let overflow = crate::sqlite::block_on_sqlite_connection(async {
+        let mut connection =
+            SqliteConnection::connect_with(&SqliteConnectOptions::new().in_memory(true))
+                .await
+                .unwrap();
+        let result = evaluate(
+            &mut connection,
+            &[&ddl],
+            Instant::now() + Duration::from_secs(30),
+        )
+        .await;
+        connection.close().await.unwrap();
+        result.unwrap_err()
+    });
+    assert!(
+        matches!(overflow, DdlFingerprintError::ResultLimit),
+        "{overflow:?}"
+    );
     // A failed evaluation is closed; a fresh evaluation remains usable.
     assert!(fingerprint_trusted_ddl(&["CREATE TABLE after_failure(id INTEGER)"]).is_ok());
 }

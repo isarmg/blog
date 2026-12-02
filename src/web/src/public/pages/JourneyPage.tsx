@@ -1,17 +1,19 @@
 import { formatUtcTime } from "../../shared/utc-time";
 import { safeHttpUrl } from "../../shared/site-media";
 import { isArticlePage } from "../../api/contracts";
-import { t } from "@xcss/web/admin-ui/i18n";
+import { t } from "../../shared/i18n";
 import { BrowseError, BrowsePager, useBrowseFocus } from "../BrowsePager";
 import { PublicPageLayout } from "../PublicPageLayout";
 import { languageHref } from "../../shared/language";
 import { FallingPetals } from "../FallingPetals";
-import { useBrowseParams, useBrowseData, useCorrectedPage } from "../browse";
+import { useBrowseParams, useCorrectedPage } from "../browse";
+import { useResource } from "../../shared/use-resource";
 import { publicCorner } from "../public-corners";
 
 export function JourneyPage() {
+  const title = t("游记", "Travels");
   const { navigate, page, setPage } = useBrowseParams();
-  const data = useBrowseData(
+  const data = useResource(
     `/api/v1/articles?page=${page}&size=20`,
     isArticlePage,
     t("游记加载失败", "Unable to load travels"),
@@ -20,7 +22,7 @@ export function JourneyPage() {
   const { resultsRef, pagerRef, retryProps } = useBrowseFocus(data);
   useCorrectedPage(result, page, navigate);
   return (
-    <PublicPageLayout title="blog">
+    <PublicPageLayout plainHeader title={title}>
       <FallingPetals />
       <section
         ref={resultsRef}
@@ -29,7 +31,7 @@ export function JourneyPage() {
         aria-label={t("游记时间线", "Travel timeline")}
       >
         <header>
-          <strong>{t("时间线", "Timeline")}</strong>
+          <h1 className="public-compact-page-title">{title}</h1>
           <small>{t("灵魂在路上", "The soul is walking")}</small>
         </header>
         <BrowseError error={data.error} {...retryProps} />
@@ -56,11 +58,7 @@ export function JourneyPage() {
               >
                 <span className="journey-image">
                   <span ref={publicCorner.photo} className="journey-picture">
-                    {cover ? (
-                      <img src={cover} alt="" loading="lazy" />
-                    ) : (
-                      <span>blog</span>
-                    )}
+                    {cover && <img src={cover} alt="" loading="lazy" />}
                   </span>
                 </span>
                 {more && (

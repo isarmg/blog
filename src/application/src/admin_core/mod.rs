@@ -363,7 +363,8 @@ where
             SessionToken::parse(session_token).map_err(|_| ServiceError::InvalidSession)?;
         require_persistable_time(now_micros)?;
         let (found, _) = self.active_session(&session_token, now_micros).await?;
-        self.store
+        let revoked = self
+            .store
             .revoke_session(
                 &found.session.session_id,
                 now_micros,
@@ -381,7 +382,12 @@ where
                 },
             )
             .await
-            .map_err(ServiceError::Store)
+            .map_err(ServiceError::Store)?;
+        if revoked {
+            Ok(())
+        } else {
+            Err(ServiceError::InvalidSession)
+        }
     }
 
     /// # Errors

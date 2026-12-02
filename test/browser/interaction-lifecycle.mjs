@@ -40,7 +40,7 @@ for(const engine of [chromium,firefox]){
   await page.setViewportSize({width:1280,height:900});await category.click();await expect(categoryPanel).toBeVisible();
   await page.evaluate(()=>{location.hash='categories';});await expect(page.getByRole('region',{name:'Categories',exact:true})).toBeVisible();
   await page.evaluate(()=>{window.dispatchEvent(new Event('resize'));document.dispatchEvent(new Event('scroll'));window.dispatchEvent(new Event('blur'));document.body.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));});
-  await expect(page.locator('.xcss-select-panel:popover-open')).toHaveCount(0);
+  await expect(page.locator('.blog-select-panel:popover-open')).toHaveCount(0);
   await page.evaluate(()=>{location.hash='new';});await expect(category).toBeVisible();await expect(category).toHaveAttribute('aria-expanded','false');
   await category.focus();await category.press('ArrowDown');await expect(category).toHaveAttribute('aria-expanded','true');
   await category.press('End');await category.press('Enter');await expect(page.locator('.editor-form select').nth(0)).toHaveValue('3');
@@ -63,9 +63,29 @@ for(const engine of [chromium,firefox]){
   const section={id:1,title:'Original',kind:'latest',sort_id:null,priority:0,enabled:true};let reads=0,categoryReads=0,homeWrites=[],homeRead;
   await page.route('**/api/v1/categories',route=>{categoryReads++;return categoryReads===1?route.fulfill({status:503,json:{code:'unavailable'}}):route.fulfill({json:categories});});
   await page.route('**/api/v1/content/home-sections',route=>{if(route.request().method()==='GET'){reads++;homeRead=route;return;}homeWrites.push(route.request().postDataJSON());return homeWrites.length===1?route.fulfill({status:503,json:{code:'unavailable'}}):route.fulfill({json:homeWrites.at(-1).map((row,i)=>({...row,id:i+1}))});});
-  await page.goto(base+'/admin?lang=en#home');await runtime(page);await expect(page.getByRole('button',{name:'Save sections',exact:true})).toBeDisabled();await expect(page.getByRole('button',{name:'Add category section',exact:true})).toBeDisabled();await expect.poll(()=>Boolean(homeRead)).toBe(true);await homeRead.fulfill({json:[section]});await page.getByLabel('Section 1 title',{exact:true}).fill('Dirty section');
+  await page.goto(base+'/admin?lang=en#home');await runtime(page);
+  const saveSections=page.getByRole('button',{name:'Save sections',exact:true});
+  const addSection=page.getByRole('button',{name:'Add category section',exact:true});
+  await expect(saveSections).toBeDisabled();await expect(addSection).toHaveCount(0);
+  await expect.poll(()=>Boolean(homeRead)).toBe(true);await homeRead.fulfill({json:[section]});
+  await expect(addSection).toBeEnabled();await page.getByLabel('Section 1 title',{exact:true}).fill('Dirty section');
   await page.getByRole('alert').getByRole('button',{name:'Try again',exact:true}).click();await expect.poll(()=>categoryReads).toBe(2);await expect(page.getByLabel('Section 1 title',{exact:true})).toHaveValue('Dirty section');assert.equal(reads,1);
-  await page.getByRole('button',{name:'Save sections',exact:true}).click();await expect(page.getByRole('alert')).toContainText('Unable to save');await page.getByRole('alert').getByRole('button',{name:'Try again',exact:true}).click();await expect(page.getByText('Home sections saved',{exact:true})).toBeVisible();assert.equal(reads,1);assert.equal(homeWrites.length,2);assert.deepEqual(homeWrites[1],homeWrites[0]);
+  await saveSections.click();await expect(page.getByRole('alert')).toContainText('The service is temporarily unavailable.');
+  await expect(page.getByLabel('Section 1 title',{exact:true})).toHaveValue('Dirty section');
+  await page.getByRole('alert').getByRole('button',{name:'Try again',exact:true}).click();await expect(page.getByText('Home sections saved',{exact:true})).toBeVisible();assert.equal(reads,1);assert.equal(homeWrites.length,2);assert.deepEqual(homeWrites[1],homeWrites[0]);
+  const enabledSection=page.getByRole('checkbox',{name:'Enable',exact:true});
+  const sectionTitle=page.getByLabel('Section 1 title',{exact:true});
+  await enabledSection.uncheck();await saveSections.click();
+  await expect(page.getByRole('alert')).toContainText('Keep at least one home section enabled.');
+  assert.equal(homeWrites.length,2);
+  await enabledSection.check();await sectionTitle.fill('😀'.repeat(33));await saveSections.click();
+  await expect(page.getByRole('alert')).toContainText('Use 1–32 characters in each section title');
+  assert.equal(homeWrites.length,2);
+  const validSectionTitle='😀'.repeat(32);
+  await sectionTitle.fill(validSectionTitle);await saveSections.click();
+  await expect.poll(()=>homeWrites.length).toBe(3);
+  assert.equal(homeWrites[2][0].title,validSectionTitle);
+  await expect(page.getByRole('alert')).toHaveCount(0);
 
   page.on('dialog',dialog=>dialog.accept());
   for(const labels of [false,true]){
@@ -84,7 +104,7 @@ for(const engine of [chromium,firefox]){
    await page.goto(base+`/admin?lang=en#${labels?'labels':'categories'}`);await runtime(page);
    const table=page.getByRole('table',{name:labels?'Tag list':'Category list',exact:true}),first=table.getByRole('row').filter({hasText:'Taxon 1'}),second=table.getByRole('row').filter({hasText:'Taxon 2'}),name=page.getByLabel(labels?'Tag name':'Category name',{exact:true}),save=page.getByRole('button',{name:'Save changes',exact:true});
    await first.getByRole('button',{name:'Edit',exact:true}).click();await name.fill('First draft');await first.getByRole('button',{name:'Delete',exact:true}).click();await expect.poll(()=>writes.length).toBe(1);await expect(save).toBeDisabled();
-   await page.locator('form.inline-form').evaluate(form=>{form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));});await settle(page);assert.equal(writes.length,1);
+   await name.evaluate(input=>{const form=input.form;form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));});await settle(page);assert.equal(writes.length,1);
    await second.getByRole('button',{name:'Edit',exact:true}).click();await name.fill('Newer draft');await expect(save).toBeEnabled();
    await pendingDelete.fulfill({status:503,json:{code:'unavailable'}});await expect(page.getByRole('alert').first()).toBeVisible();await expect(name).toHaveValue('Newer draft');
    pendingDelete=null;await first.getByRole('button',{name:'Delete',exact:true}).click();await expect.poll(()=>Boolean(pendingDelete)).toBe(true);records=records.filter(row=>row.id!==1);refresh=true;await pendingDelete.fulfill({json:{deleted:true}});await expect.poll(()=>Boolean(pendingRefresh)).toBe(true);
@@ -93,14 +113,21 @@ for(const engine of [chromium,firefox]){
   }
   let familyReads=0,familyRetry;
   await page.route('**/api/v1/content/family',route=>{familyReads++;if(familyReads===1)return route.fulfill({status:503,json:{code:'unavailable'}});familyRetry=route;});
-  await page.goto(base+'/admin?lang=en#family');await runtime(page);await expect(page.getByRole('alert')).toBeVisible();await expect(page.getByRole('button',{name:'Save',exact:true})).toBeDisabled();
-  await page.getByRole('alert').getByRole('button',{name:'Try again',exact:true}).click();await expect.poll(()=>Boolean(familyRetry)).toBe(true);await expect(page.getByRole('button',{name:'Save',exact:true})).toBeDisabled();await familyRetry.fulfill({json:[]});await expect(page.getByRole('button',{name:'Save',exact:true})).toBeEnabled();
+  await page.goto(base+'/admin?lang=en#family');await runtime(page);
+  const saveFamily=page.getByRole('button',{name:'Save',exact:true});
+  await expect(page.getByRole('alert')).toBeVisible();await expect(saveFamily).toHaveCount(0);
+  await page.getByRole('alert').getByRole('button',{name:'Try again',exact:true}).click();
+  await expect.poll(()=>Boolean(familyRetry)).toBe(true);await expect(saveFamily).toHaveCount(0);
+  await familyRetry.fulfill({json:[]});await expect(saveFamily).toBeEnabled();
 
   const moderated=[{id:301,user_id:null,username:null,comment_type:'love',source:0,comment_content:'Anonymous moderation',create_time:null},{id:302,user_id:42,username:null,comment_type:'article',source:13,comment_content:'Numeric moderation',create_time:null}];
   await page.route('**/api/v1/content/comments?*',route=>route.fulfill({json:pageOf(moderated,new URL(route.request().url()))}));
   await page.goto(base+'/admin?lang=en#comments');await runtime(page);
   const anonymous=page.getByRole('row').filter({hasText:'Anonymous moderation'}),numeric=page.getByRole('row').filter({hasText:'Numeric moderation'});
-  await expect(anonymous.getByRole('cell').nth(1)).toHaveText('Anonymous guest');await expect(anonymous.getByRole('cell').nth(3)).toHaveText('—');await expect(anonymous.getByRole('link',{name:'Wishes',exact:true})).toHaveAttribute('href','/love');
+  await expect(anonymous.getByRole('cell').first()).toHaveText('Wishes');
+  await expect(anonymous.getByRole('cell').nth(1)).toHaveText('Anonymous guest');
+  await expect(anonymous.getByRole('cell').nth(3)).toHaveText('—');
+  await expect(anonymous.getByRole('link', { name: 'Wishes', exact: true })).toHaveCount(0);
   await expect(numeric.getByRole('cell').nth(1)).toHaveText('42');await expect(numeric.getByRole('link',{name:'Article #13',exact:true})).toHaveAttribute('href','/article/13');await expect(numeric.getByRole('link')).toHaveAttribute('target','_blank');
 
   await page.route('**/api/v1/content/tree-hole?*',route=>route.fulfill({json:pageOf([{id:401,user_id:42,username:null,avatar:null,message:'',image_path:'/__test-media/portrait.png',create_time:null}],new URL(route.request().url()))}));

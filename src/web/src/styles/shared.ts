@@ -1,6 +1,6 @@
-import "@xcss/web/design-tokens/tokens.css";
-import "@xcss/web/design-tokens/tokens.dark.css";
-import "@xcss/web/design-tokens/reset.css";
-import "@xcss/web/design-tokens/accessibility.css";
+import "./tokens/base.css";
+import "./tokens/dark.css";
+import "./tokens/reset.css";
+import "./tokens/accessibility.css";
 import "./fonts.css";
 import "./shared.css";

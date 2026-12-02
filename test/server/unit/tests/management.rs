@@ -184,6 +184,57 @@ async fn media_upload_rechecks_authority_before_publishing_a_file_or_resource() 
 }
 
 #[tokio::test]
+async fn article_writes_allow_markdown_that_expands_during_json_encoding() {
+    let (_directory, app, pool) = setup().await;
+    let session = login(&app).await;
+    sqlx::raw_sql("INSERT INTO sort(id,sort_name) VALUES(1,'Category'); INSERT INTO label(id,sort_id,label_name) VALUES(1,1,'Label');")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let mut content = "a\n\"\\b".repeat(400_000);
+    let draft = |content: &str| {
+        json!({
+            "article_title": "Large Markdown",
+            "article_content": content,
+            "sort_id": 1,
+            "label_id": 1,
+            "view_status": true,
+            "recommend_status": false,
+            "comment_status": true
+        })
+    };
+    assert_eq!(content.len(), 2_000_000);
+    assert!(draft(&content).to_string().len() > 2 * 1024 * 1024);
+    let create = admin(
+        &app,
+        &session,
+        "POST",
+        "/api/v1/content/articles",
+        draft(&content),
+    )
+    .await;
+    assert_eq!(create.status(), StatusCode::OK);
+    let (id, saved): (i64, String) = sqlx::query_as("SELECT id,article_content FROM article")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(saved, content);
+    content.replace_range(..1, "c");
+    let path = format!("/api/v1/content/articles/{id}");
+    let update = admin(&app, &session, "PUT", &path, draft(&content)).await;
+    assert_eq!(update.status(), StatusCode::OK);
+    let saved: String = sqlx::query_scalar("SELECT article_content FROM article WHERE id=?")
+        .bind(id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(saved, content);
+    content.push('d');
+    let too_long = admin(&app, &session, "PUT", &path, draft(&content)).await;
+    assert_eq!(too_long.status(), StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
 async fn article_mutation_rechecks_authority_after_waiting_for_a_database_writer() {
     let (_directory, app, pool) = setup_with_pool_limit(2).await;
     let session = login(&app).await;
@@ -1409,6 +1460,9 @@ async fn letter_invalid_input_and_corrupt_storage_never_publish() {
 async fn management_routes_require_administrator_and_csrf() {
     let (_directory, app, _pool) = setup().await;
     let session = login(&app).await;
+    let response = admin(&app, &session, "GET", "/api/v1/content/letter", Value::Null).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
     for (method, path, value) in [
         (
             "PUT",

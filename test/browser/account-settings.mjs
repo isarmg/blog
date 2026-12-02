@@ -19,6 +19,11 @@ try {
           let updates = 0;
           page.on('pageerror', error => errors.push(error.message));
           await mockApi(page, state);
+          await page.route('**/api/v1/auth/login', route => route.fulfill({
+            status: 401,
+            headers: { 'x-request-id': 'login-header-id' },
+            json: { code: 'auth.invalid_credentials', message: 'Invalid credentials', retryable: false, request_id: 'login-body-id' },
+          }));
           await page.route('**/api/v1/platform/administrators/self', route => {
             updates++;
             const request = route.request(), input = request.postDataJSON();
@@ -31,33 +36,39 @@ try {
             return route.fulfill({status: 204});
           });
           await page.goto(`${base}/admin?lang=${language}`);
-          const login = page.locator('.xcss-auth-card');
+          const login = page.locator('.blog-auth-card');
           await expect(login).toBeVisible();
           await expect(page.locator('html')).toHaveAttribute('data-blog-runtime', 'react');
           await page.evaluate(() => document.fonts.ready);
           await expectRoundedSurface(login);
           await expect(login).toHaveCSS('clip-path', /^path\(/);
-          await expect(login.locator('input').first()).toHaveCSS('border-top-left-radius', '0px');
+          await expect(login.locator('input').first()).toHaveCSS('border-top-left-radius', '8px');
           const loginColor = await paintedSurfaceColor(login);
           const loginFont = await login.locator('form').evaluate(element => getComputedStyle(element).fontFamily);
+          await login.locator('[name="username"]').fill('admin');
+          await login.locator('[name="password"]').fill('wrong-password');
+          await login.getByRole('button', { name: english ? 'Sign in' : '登录', exact: true }).click();
+          await expect(login.getByRole('alert')).toContainText(english ? 'Sign in failed.' : '登录失败');
+          await expect(login.locator('.blog-request-id')).toHaveCount(0);
+          await expect(login).not.toContainText(/login-(header|body)-id|请求标识|Request ID/);
           state.authenticated = true;
           await page.reload();
           const trigger = page.getByRole('button', {name: english ? 'Account settings' : '账号设置', exact: true});
           const icon = await trigger.evaluate(node => ({image:node.querySelector('svg').innerHTML,decoration:getComputedStyle(node).textDecorationLine}));
           await trigger.click();
           assert.deepEqual(await trigger.evaluate(node => ({image:node.querySelector('svg').innerHTML,decoration:getComputedStyle(node).textDecorationLine})),icon);
-          await expect(page.locator('.xcss-header-navigation [aria-current="page"]')).toHaveCount(0);
-          await expect(page.locator('.xcss-secondary-navigation')).toHaveCount(0);
-          const dialog = page.locator('.xcss-account-page');
+          await expect(page.locator('.blog-header-navigation [aria-current="page"]')).toHaveCount(0);
+          await expect(page.locator('.blog-secondary-navigation')).toHaveCount(0);
+          const dialog = page.locator('.blog-account-page');
           await page.evaluate(() => document.fonts.ready);
           await expect(dialog).toHaveAccessibleName(english ? 'Account settings' : '账号设置');
           await expect(page.getByRole('dialog')).toHaveCount(0);
           await expect(page).toHaveURL(/#account$/);
-          const panel = dialog.locator('.xcss-content-panel');
+          const panel = dialog.locator('.blog-content-panel');
           await expectRoundedSurface(panel);
           await expect.poll(() => paintedSurfaceColor(panel)).toBe(loginColor);
           await expect(panel).toHaveCSS('font-family', loginFont);
-          const fields = dialog.locator('.xcss-form-field');
+          const fields = dialog.locator('.blog-form-field');
           const labels = english ? ['Username', 'Current password', 'New password', 'Confirm new password'] : ['用户名', '当前密码', '新密码', '确认新密码'];
           for (const label of labels) await expect(dialog.getByLabel(label, {exact: true})).toBeVisible();
           await expect(fields).toHaveCount(4);

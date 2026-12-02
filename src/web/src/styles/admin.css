@@ -1,123 +1,384 @@
-@import "@xcss/web/admin-ui/styles.css";
+@import "./admin-ui/base.css";
+
+/* Administration retains the compact row geometry of the WASM workspace. */
+html:has(.admin-application) {
+  min-width: 320px;
+  font-family: var(--blog-font-ui);
+  font-size: 14px;
+}
 
 .admin-application {
   display: contents;
-  --xcss-server-corner-control: 8px;
-  --xcss-server-corner-panel: 14px;
-  --xcss-server-corner-notification: 16px;
-  --xcss-server-corner-dialog: 18px;
-  --xcss-server-corner-text-inset: 16px;
-  --admin-media-radius: 10px;
+  --admin-row-height: 36px;
+  --admin-input-height: 44px;
+  --admin-row-font-ratio: .4;
+  --admin-row-font-size: calc(var(--admin-row-height) * var(--admin-row-font-ratio));
+  --admin-row-inset: calc((var(--admin-row-height) - var(--admin-row-font-size)) / 2);
+  --admin-panel-gap: calc(var(--admin-row-height) / 2);
+  --admin-control-radius: 8px;
+  --admin-field-border: color-mix(in srgb, var(--blog-text-primary) 50%, var(--blog-bg-panel));
+  --blog-focus: var(--blog-text-primary);
+  --admin-hover-fill: color-mix(in srgb, var(--blog-text-primary) 8%, transparent);
+  --admin-pressed-fill: color-mix(in srgb, var(--blog-text-primary) 16%, transparent);
+  --admin-submit-fill: color-mix(in srgb, var(--blog-text-primary) 8%, var(--blog-bg-page));
+  --admin-alert-accent: var(--blog-text-danger);
+  --blog-server-corner-control: var(--admin-panel-gap);
+  --blog-server-corner-panel: var(--admin-panel-gap);
+  --blog-server-corner-notification: var(--admin-panel-gap);
+  --blog-server-corner-dialog: var(--admin-panel-gap);
+  --blog-server-corner-text-inset: 26px;
 }
-@media (forced-colors: none) {
-  :root[data-theme="light"] .admin-application {
-    --blog-admin-panel: rgb(249 252 255 / 72%);
-    :is(.xcss-admin-shell, .xcss-auth-shell) {
-      background: radial-gradient(ellipse at top left, #e1ecf6, transparent 68%), #f0f5f9;
-    }
-    :is(.xcss-auth-card, .xcss-content-panel, .xcss-content-card, .xcss-dialog,
-      .xcss-table-scroll:not(.xcss-content-panel *):not(:has(.xcss-content-table))) {
-      --xcss-bg-panel: var(--blog-admin-panel);
-      &:not(:is(.xcss-auth-card, .xcss-content-panel, .xcss-content-card, .xcss-dialog) *) {
-        backdrop-filter: blur(6px);
-      }
-    }
-    :is(.xcss-toast, .xcss-error, .xcss-empty, .xcss-loading, .xcss-select-panel, .xcss-content-table tr) {
-      --xcss-bg-panel: var(--blog-admin-panel);
-    }
+
+:root[data-theme="dark"] .admin-application {
+  --admin-hover-fill: rgb(0 0 0 / 16%);
+  --admin-pressed-fill: rgb(0 0 0 / 30%);
+  --admin-submit-fill: color-mix(in srgb, var(--blog-bg-panel) 60%, var(--blog-bg-page));
+}
+
+.admin-application .blog-admin-shell {
+  font-size: var(--admin-row-font-size);
+  :where(h1, h2, h3, p) { margin-block-start: 0; }
+  :where(h1, h2, h3) { font-size: inherit; font-weight: 400; }
+  :where(small) { font-size: inherit; }
+  :where(code, pre) { font-size: inherit; overflow-wrap: anywhere; }
+  .blog-actions { margin-block: 0; }
+}
+
+.admin-application .blog-admin-shell :is(.blog-button, .blog-error, .blog-empty, .blog-loading, .blog-toast) {
+  min-height: var(--admin-row-height);
+  margin-block: 0;
+  padding-block: max(0px, calc((var(--admin-row-height) - 1lh) / 2));
+  padding-inline: var(--admin-row-inset);
+  font: inherit;
+}
+.admin-application .blog-admin-shell .blog-button {
+  display: inline-flex;
+  align-items: center;
+  gap: .5em;
+  text-align: start;
+}
+
+.admin-application[data-blog-scope] :is(.blog-button, summary) {
+  border-radius: var(--admin-control-radius);
+  text-underline-offset: .25em;
+}
+.admin-application[data-blog-scope] :is(.blog-auth-card, .blog-content-panel, .blog-content-card, .blog-select-panel, .blog-dialog) {
+  border-radius: calc(var(--blog-server-corner-panel) * .6);
+}
+.admin-application[data-blog-scope] summary { cursor: pointer; }
+.admin-application[data-blog-scope] :where(.blog-admin-shell) .blog-button[type="submit"] {
+  --admin-hover-fill: color-mix(in srgb, var(--blog-text-primary) 14%, var(--blog-bg-page));
+  --admin-pressed-fill: color-mix(in srgb, var(--blog-text-primary) 22%, var(--blog-bg-page));
+  background-color: var(--admin-submit-fill);
+}
+:root[data-theme="dark"] .admin-application :where(.blog-admin-shell) .blog-button[type="submit"] {
+  --admin-hover-fill: var(--blog-bg-page);
+  --admin-pressed-fill: color-mix(in srgb, black 22%, var(--blog-bg-page));
+}
+.admin-application[data-blog-scope] .blog-danger {
+  --admin-hover-fill: color-mix(in srgb, var(--admin-alert-accent) 10%, transparent);
+  --admin-pressed-fill: color-mix(in srgb, var(--admin-alert-accent) 19%, transparent);
+}
+@media (hover: hover) {
+  .admin-application[data-blog-scope] :is(.blog-button, .image-lightbox-close, summary):not(:disabled, [aria-disabled="true"]):hover {
+    background-color: var(--admin-hover-fill);
   }
 }
-.admin-application[data-xcss-scope] :is(.xcss-button, .xcss-input, .xcss-navigation a,
-  .xcss-content-panel, .xcss-table-scroll, .xcss-content-table tr, .xcss-content-card,
-  .xcss-toast, .xcss-error, .xcss-empty, .xcss-loading, .xcss-auth-card,
-  .xcss-dialog, .xcss-select-trigger, .xcss-select-panel) {
-  border-radius: var(--xcss-server-corner-extent);
+.admin-application[data-blog-scope] :is(.blog-button, .image-lightbox-close, summary):not(:disabled, [aria-disabled="true"]):active {
+  background-color: var(--admin-pressed-fill);
 }
-.admin-application[data-xcss-scope] [data-xcss-server-corner="none"] { border-radius: 0; }
+.admin-application[data-blog-scope] .blog-button:is(:disabled, [aria-disabled="true"]):hover { text-decoration: none; }
+
+.admin-application .blog-admin-shell :is(.blog-empty, .blog-loading) { display: flex; align-items: center; }
+.admin-application .blog-admin-shell .blog-input {
+  --admin-field-height: var(--admin-row-height);
+  min-width: 0;
+  min-height: var(--admin-field-height);
+  height: var(--admin-field-height);
+  padding-block: 0;
+  padding-inline: var(--admin-row-inset);
+  font: inherit;
+}
+.admin-application .blog-admin-shell textarea.blog-input {
+  --admin-field-height: var(--admin-input-height);
+  height: auto;
+  padding-block: max(0px, calc((var(--admin-field-height) - 1lh) / 2 - 1px));
+}
+.admin-application .blog-admin-shell .blog-form-field { min-width: 0; margin: 0; gap: 0; }
+
+.admin-application[data-blog-scope] .blog-admin-shell :is(.blog-input, [role="combobox"]) {
+  background-color: var(--blog-bg-page);
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--admin-field-border);
+  border-radius: var(--admin-control-radius);
+  transition-property: none;
+}
+.admin-application[data-blog-scope] .blog-admin-shell :is(.blog-input:focus, [role="combobox"][aria-expanded="true"]) {
+  border-color: var(--blog-focus);
+}
+.admin-application[data-blog-scope] .blog-admin-shell :is(.blog-input, [role="combobox"])[aria-invalid="true"] {
+  border-color: var(--admin-alert-accent);
+}
+.admin-application[data-blog-scope] :is(.blog-admin-shell, .blog-auth-shell)
+:is(button, [href], input, select, textarea, [role="combobox"], summary, [tabindex]):focus-visible {
+  outline: 1px solid var(--blog-focus);
+  outline-offset: 2px;
+}
+.admin-application[data-blog-scope] .blog-error {
+  background-color: color-mix(in srgb, var(--admin-alert-accent) 8%, var(--blog-bg-panel));
+}
+.admin-application .blog-select-trigger { text-decoration: none; }
+.admin-application .blog-select-trigger .blog-select-arrow { width: 1em; height: 1em; }
+.admin-application .blog-select .blog-select-panel:popover-open { visibility: visible; }
+.admin-application .blog-select-option {
+  height: var(--admin-row-height);
+  min-height: var(--admin-row-height);
+  padding: 0 calc(var(--admin-row-inset) - 1px);
+  font-size: var(--admin-row-font-size);
+  line-height: var(--admin-row-height);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.admin-application .blog-select-option > :first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.admin-application .blog-select-option[aria-selected="true"] {
+  font-weight: inherit;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
 @media (forced-colors: none) {
-  .admin-application[data-xcss-scope] [data-admin-corner]:not([data-xcss-server-corner="none"]) {
-    border-radius: var(--admin-corner-radius);
+  .admin-application[data-blog-scope] :is(.blog-admin-shell, .blog-auth-shell)
+  :is(.blog-input, [role="combobox"]):focus-visible {
+    outline: none;
+  }
+  .admin-application .blog-select-option[aria-selected="true"] {
+    background: color-mix(in srgb, var(--blog-focus) 10%, var(--blog-bg-panel));
+  }
+  .admin-application .blog-select-option[data-active="true"] {
+    background: color-mix(in srgb, var(--blog-focus) 19%, var(--blog-bg-panel));
+  }
+}
+
+.admin-application[data-blog-scope] .blog-admin-shell > .blog-page-header {
+  align-items: flex-start;
+  gap: 0;
+  padding-block: env(safe-area-inset-top, 0px) 0;
+  padding-inline: max(var(--blog-content-spacing), env(safe-area-inset-left, 0px))
+    max(var(--blog-content-spacing), env(safe-area-inset-right, 0px));
+}
+.admin-application .blog-header-navigation-slot {
+  flex: 1 1 20rem;
+  padding-block: calc((var(--admin-input-height) - var(--admin-row-height)) / 2);
+}
+.admin-application[data-blog-scope] .blog-header-brand-navigation {
+  align-items: flex-start;
+  gap: 0;
+}
+.admin-application[data-blog-scope] .blog-header-brand-navigation > .blog-product-identity {
+  flex-shrink: 0;
+  height: var(--admin-row-height);
+  padding-inline: var(--admin-row-inset);
+}
+.admin-application[data-blog-scope] .blog-header-navigation {
+  flex: 1 1 18rem;
+  align-items: center;
+  gap: 0;
+  padding: 0;
+}
+.admin-application[data-blog-scope] .blog-header-navigation > .blog-button {
+  min-width: 0;
+  height: auto;
+  min-height: var(--admin-row-height);
+  padding-block: max(0px, calc((var(--admin-row-height) - 1lh) / 2));
+  padding-inline: var(--admin-row-inset);
+  line-height: inherit;
+  color: var(--blog-text-link);
+  white-space: nowrap;
+}
+.admin-application[data-blog-scope] .blog-header-actions { gap: 0; }
+.admin-application[data-blog-scope] .blog-header-actions .blog-button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--admin-input-height);
+  height: var(--admin-input-height);
+  min-height: var(--admin-input-height);
+  padding: 0 8px;
+  color: var(--blog-text-link);
+  font-size: calc(var(--admin-input-height) * var(--admin-row-font-ratio));
+  line-height: 1;
+  white-space: nowrap;
+}
+.admin-application .blog-header-actions .admin-view-site-link { text-decoration: none; }
+.admin-application .blog-header-actions .blog-account-entry { border-radius: 50%; }
+.admin-application .blog-shell-main {
+  padding: 0 max(var(--blog-content-spacing), env(safe-area-inset-right, 0px))
+    max(var(--blog-content-spacing), env(safe-area-inset-bottom, 0px))
+    max(var(--blog-content-spacing), env(safe-area-inset-left, 0px));
+}
+@media (max-width: 21.25em) {
+  .admin-application[data-blog-scope] .blog-admin-shell > .blog-page-header {
+    padding-inline: max(6px, env(safe-area-inset-left, 0px)) max(6px, env(safe-area-inset-right, 0px));
+  }
+}
+
+.admin-application .blog-account-page > .blog-content-panel {
+  justify-self: center;
+  width: min(100%, 36rem);
+  padding: var(--admin-panel-gap);
+  border: 1px solid var(--blog-block-border);
+}
+.admin-application .blog-account-form { gap: 0; }
+.admin-application .blog-account-fields { grid-template-columns: max-content minmax(0, 1fr); gap: var(--admin-panel-gap) .75rem; }
+.admin-application .blog-account-form .blog-form-field > span {
+  display: flex;
+  align-items: center;
+  min-height: var(--admin-row-height);
+  padding-inline: 0;
+}
+.admin-application .blog-account-form > .blog-actions {
+  justify-content: center;
+  margin-block-start: .75rem;
+}
+.admin-application .blog-account-form .blog-actions .blog-button {
+  padding-inline: var(--admin-row-inset);
+}
+
+/* The login form keeps six rows, with room for a multiline error. */
+.admin-application .blog-auth-shell {
+  --blog-server-corner-control: 27px;
+  --blog-server-corner-panel: 42px;
+  --blog-server-corner-notification: 48px;
+  --blog-server-corner-dialog: 54px;
+  font-size: 1rem;
+}
+.admin-application[data-blog-scope] .blog-auth-card:has(> form) {
+  --blog-server-corner-mode: clip;
+  container-type: inline-size;
+  min-height: 18rem;
+}
+.admin-application .blog-auth-card:has(> form .blog-error) { aspect-ratio: auto; }
+.admin-application[data-blog-scope] .blog-auth-card > form {
+  position: relative;
+  grid-template-rows: auto minmax(44px, auto) auto minmax(44px, auto) auto minmax(44px, auto);
+  row-gap: .25rem;
+  padding: 1.5rem;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+.admin-application[data-blog-scope] .blog-auth-card[data-admin-corner] > form {
+  padding-inline: max(calc(5.5556% - 100cqh / 24), var(--blog-server-corner-text-inset));
+}
+.admin-application .blog-auth-card > form :is(label, span, input, button) { font: inherit; }
+.admin-application .blog-auth-card .blog-error { font-size: inherit; }
+.admin-application .blog-auth-card .blog-form-field:has([name="password"]) > span { margin-block-start: .5rem; }
+.admin-application[data-blog-scope] .blog-auth-card :is(.blog-input, form > button) { min-height: 44px; }
+.admin-application[data-blog-scope] .blog-auth-card .blog-input {
+  border: 1px solid var(--admin-field-border);
+  border-radius: var(--admin-control-radius);
+  background-color: var(--blog-bg-page);
+  padding-inline: var(--admin-row-inset);
+}
+.admin-application[data-blog-scope] .blog-auth-card .blog-input:focus {
+  border-color: var(--blog-focus);
+}
+.admin-application[data-blog-scope] .blog-auth-card .blog-input[aria-invalid="true"] {
+  border-color: var(--admin-alert-accent);
+}
+.admin-application[data-blog-scope] .blog-auth-card .blog-error { padding-inline: var(--admin-row-inset); }
+.admin-application .blog-auth-shell :is(.blog-error, .blog-empty, .blog-loading) { margin-block: 0; }
+@media (max-width: 26rem), (max-height: 30rem) {
+  .admin-application[data-blog-scope] .blog-auth-shell { padding: 1rem; }
+  .admin-application[data-blog-scope] .blog-auth-card:has(> form) { aspect-ratio: auto; min-height: 0; }
+  .admin-application[data-blog-scope] .blog-auth-card > form { padding: 1rem 1.25rem; }
+}
+@media (max-height: 30rem) {
+  .admin-application[data-blog-scope] .blog-auth-shell {
+    grid-template-rows: auto minmax(min-content, 1fr);
+    row-gap: .75rem;
+    align-items: center;
+  }
+  .admin-application .blog-auth-language {
+    position: static !important;
+    justify-self: end;
+  }
+}
+@media (max-width: 48rem) {
+  .admin-application .blog-account-fields { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .admin-application .blog-account-form .blog-form-field { display: grid; grid-template-columns: minmax(0, 1fr); }
+}
+@property --admin-corner-border {
+  syntax: "*";
+  inherits: false;
+  initial-value: none;
+}
+@media (forced-colors: none) {
+  .admin-application[data-blog-scope] [data-admin-corner]:not([data-blog-server-corner="none"]) {
+    border-radius: 0;
     clip-path: var(--admin-corner-clip);
-    &[data-admin-corner="photo"] { border-radius: 0; }
+    border-image: var(--admin-corner-border, none);
+  }
+  .admin-application[data-blog-scope] [data-admin-corner="control"]:focus-visible {
+    border-radius: var(--admin-control-radius);
   }
 }
-/* The shared popover can be shown as soon as the browser lays it out. */
-.admin-application[data-xcss-scope] .xcss-select .xcss-select-panel:popover-open { visibility: visible; }
-.admin-application .xcss-content-card > .xcss-content-card__inner,
-.admin-application .xcss-auth-card > form {
-  padding-inline: max(calc(5.5556% - 100cqh / 24), var(--xcss-server-corner-text-inset, 26px));
-}
-.admin-application .xcss-auth-card .xcss-form-field > span { font-size: .875em; }
-.admin-application[data-xcss-scope] {
-  .xcss-admin-shell > .xcss-page-header { padding-block: 4px; gap: 4px; }
-  .xcss-header-brand-navigation { flex-wrap: nowrap; gap: 12px; }
-  .xcss-header-navigation {
-    flex-basis: 0;
-    flex-wrap: nowrap;
-    gap: 16px;
-    padding: 4px;
-    overflow-x: auto;
-    scrollbar-width: thin;
+@media (forced-colors: active) {
+  .admin-application[data-blog-scope] {
+    --blog-focus: Highlight;
+    --admin-field-border: ButtonText;
+    --admin-alert-accent: Mark;
+    --admin-hover-fill: Canvas;
+    --admin-pressed-fill: Canvas;
   }
-  .xcss-header-navigation .xcss-button { white-space: nowrap; }
+  .admin-application .blog-dialog { border: 1px solid CanvasText; }
+  .admin-application .blog-button[type="submit"] { border: 1px solid ButtonText; }
 }
-.xcss-admin-shell .xcss-product-identity { flex-shrink: 0; }
+
 /* Separate the statistics surface from the cards inside their grid wrapper. */
-.admin-workspace .dashboard-panels { margin-block-start: var(--xcss-content-spacing); }
-.admin-view-site-link { color: var(--xcss-text-primary); }
-.admin-view-site-link svg { width: 1em; height: 1em; }
-.admin-workspace .xcss-actions { justify-content: flex-start; }
+.admin-workspace .dashboard-panels { margin-block-start: var(--blog-content-spacing); }
+.admin-workspace .blog-actions { justify-content: flex-start; }
 .admin-workspace .admin-form-fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
-.admin-workspace .inline-form { display: flex; flex-wrap: wrap; gap: var(--xcss-content-spacing); }
-.admin-workspace :is(.xcss-input,textarea,input[type=file]) { min-width: 0; max-width: 100%; }
-.admin-workspace .inline-form { align-items: flex-end; }
-.admin-workspace .inline-form > .xcss-form-field { flex: 1 1 15rem; }
-.admin-workspace .inline-form > .xcss-button { align-self: end; }
-.admin-workspace .form-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); min-width: 0; gap: 0 var(--xcss-content-spacing); }
-.admin-workspace .form-grid > * { min-width: 0; }
-.admin-workspace .xcss-select-trigger { scroll-margin-block: var(--xcss-space-2); }
-.admin-workspace input[type=checkbox] { width: 1em; height: 1em; flex: 0 0 1em; margin: 0; accent-color: var(--xcss-action-primary); }
-.admin-workspace input[type=checkbox]:focus-visible { outline: 3px solid var(--xcss-focus); outline-offset: 3px; }
-.admin-workspace textarea.xcss-input { min-height: 6.875rem; resize: vertical; }
-.admin-workspace textarea.editor-textarea { min-height: 19.25rem; }
+.admin-workspace :is(.blog-input,textarea,input[type=file]) { min-width: 0; max-width: 100%; }
+.admin-workspace .inline-form > .blog-form-field { flex: 1 1 15rem; }
+.admin-workspace .inline-form > .blog-button { align-self: end; }
+.admin-workspace .blog-select-trigger { scroll-margin-block: var(--blog-space-2); }
+.admin-workspace input[type=checkbox] { width: 1em; height: 1em; flex: 0 0 1em; margin: 0; accent-color: var(--blog-focus); }
 .admin-workspace section.editor-form { min-inline-size: 0; }
 .admin-workspace input[type=file] { width: 100%; box-sizing: border-box; font: inherit; }
-.admin-workspace .file-picker-filename { min-width: 0; overflow-wrap: anywhere; color: var(--xcss-block-muted); }
-.admin-workspace .xcss-table th { white-space: nowrap; }
+.admin-workspace .file-picker-filename { min-width: 0; overflow-wrap: anywhere; color: var(--blog-block-muted); }
+.admin-workspace .blog-table th { white-space: nowrap; }
 /* Preserve readable columns on phones and let the existing table region scroll.
    Only authored titles and content may wrap; metadata remains a compact row. */
-.admin-workspace .xcss-table:not(.xcss-statistics-table) td { white-space: nowrap; }
-.admin-workspace .xcss-table td.admin-wrapping-cell { min-width: 10rem; max-width: 34rem; white-space: normal; overflow-wrap: anywhere; }
-.admin-workspace .xcss-table td .xcss-actions { flex-wrap: nowrap; }
-.admin-workspace .xcss-table:not(.xcss-statistics-table) td.comment-cell { min-width: 16rem; max-width: 34rem; white-space: pre-wrap; overflow-wrap: anywhere; }
-.admin-workspace .muted,.admin-workspace .admin-field-help { color: var(--xcss-block-muted); }
+.admin-workspace .blog-table:not(.blog-statistics-table) td { white-space: nowrap; }
+.admin-workspace .blog-table td.admin-wrapping-cell { min-width: 10rem; max-width: 34rem; white-space: normal; overflow-wrap: anywhere; }
+.admin-workspace .blog-table td .blog-actions { flex-wrap: nowrap; }
+.admin-workspace .blog-table:not(.blog-statistics-table) td.comment-cell { min-width: 16rem; max-width: 34rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.admin-workspace .muted,.admin-workspace .admin-field-help { color: var(--blog-block-muted); }
 .admin-workspace .muted { display: block; }
-.admin-workspace .badge { color: var(--xcss-text-primary); }
-.admin-workspace .pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 0; margin: 0; padding: 0; color: var(--xcss-block-muted); }
-.admin-workspace .pager .xcss-button,
-.admin-workspace .admin-letter-form .xcss-button[type=submit],
-.admin-workspace :is(.relationship-save-feedback,.article-save-controls) { scroll-margin-block: var(--xcss-space-2); }
-.admin-workspace .home-sections-editor .xcss-button[aria-disabled] { scroll-margin: var(--xcss-space-2); }
-.admin-workspace :is(.pager,.site-settings-form,.home-sections-editor,.admin-letter-form,.category-management-table,.relationship-form,.admin-file-picker,.article-save-controls) .xcss-button[aria-disabled=true] { opacity: .6; cursor: not-allowed; }
+.admin-workspace .badge { color: var(--blog-text-primary); }
+.admin-workspace .pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 0; margin: 0; padding: 0; color: var(--blog-block-muted); }
+.admin-workspace .pager .blog-button,
+.admin-workspace .admin-letter-form .blog-button[type=submit],
+.admin-workspace :is(.relationship-save-feedback,.article-save-controls) { scroll-margin-block: var(--blog-space-2); }
+.admin-workspace .home-sections-editor .blog-button[aria-disabled] { scroll-margin: var(--blog-space-2); }
+.admin-workspace :is(.pager,.site-settings-form,.home-sections-editor,.admin-letter-form,.category-management-table,.relationship-form,.admin-file-picker,.article-save-controls,.admin-links-page) .blog-button[aria-disabled=true] { opacity: .6; cursor: not-allowed; }
 @media (forced-colors: active) {
-  .admin-workspace :is(.pager,.site-settings-form,.home-sections-editor,.admin-letter-form,.category-management-table,.relationship-form,.admin-file-picker,.article-save-controls) .xcss-button[aria-disabled=true] { color: GrayText; opacity: 1; }
+  .admin-workspace :is(.pager,.site-settings-form,.home-sections-editor,.admin-letter-form,.category-management-table,.relationship-form,.admin-file-picker,.article-save-controls,.admin-links-page) .blog-button[aria-disabled=true] { color: GrayText; opacity: 1; }
 }
-.dashboard-panels { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--xcss-content-spacing); }
-.dashboard-panels nav { display: flex; flex-wrap: wrap; gap: var(--xcss-space-2) var(--xcss-space-3); }
-.dashboard-panels nav a { color: var(--xcss-text-link); }
-.xcss-table.xcss-statistics-table { display: block; }
-.xcss-table.xcss-statistics-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.xcss-table.xcss-statistics-table tbody { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 0; }
-.xcss-table.xcss-statistics-table tbody tr { display: flex; align-items: center; min-width: 0; }
-.xcss-table.xcss-statistics-table tbody :is(th,td) { display: flex; align-items: center; min-width: 0; border: 0; white-space: normal; }
-.xcss-admin-shell .image-lightbox { padding: max(var(--xcss-content-spacing),env(safe-area-inset-top,0px)) max(var(--xcss-content-spacing),env(safe-area-inset-right,0px)) max(var(--xcss-content-spacing),env(safe-area-inset-bottom,0px)) max(var(--xcss-content-spacing),env(safe-area-inset-left,0px)); background: var(--xcss-bg-page); }
-.xcss-admin-shell .image-lightbox[open] {
+.blog-admin-shell .image-lightbox { padding: max(var(--blog-content-spacing),env(safe-area-inset-top,0px)) max(var(--blog-content-spacing),env(safe-area-inset-right,0px)) max(var(--blog-content-spacing),env(safe-area-inset-bottom,0px)) max(var(--blog-content-spacing),env(safe-area-inset-left,0px)); background: var(--blog-bg-page); }
+.blog-admin-shell .image-lightbox[open] {
   display: grid;
   grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
-  row-gap: var(--xcss-space-2);
+  row-gap: var(--blog-space-2);
 }
-.xcss-admin-shell .image-lightbox-close {
+.blog-admin-shell .image-lightbox-close {
   position: static;
   justify-self: end;
   display: grid;
@@ -125,34 +386,13 @@
   inline-size: 44px;
   block-size: 44px;
   padding: 0;
-  color: var(--xcss-text-primary);
-  background: var(--xcss-bg-panel);
+  color: var(--blog-text-primary);
+  background: var(--blog-bg-panel);
 }
-/* Authored Markdown belongs to the editor; public article typography never
-   participates in its layout or colors. Shared frame/row roles provide geometry. */
-.admin-workspace :is(.editor-preview-group,.editor-video-group) { scroll-margin-block: var(--xcss-space-2); }
-.admin-workspace .editor-markdown-preview { min-height: 6.75rem; inline-size: 100%; min-inline-size: 0; contain: inline-size; overflow: auto; }
-.admin-workspace .editor-markdown-preview > .article-markdown { min-inline-size: 0; margin-block-start: 0; }
-.admin-workspace .editor-markdown-preview :is(h1,h2,h3,h4,h5,h6) { font: inherit; font-weight: 600; }
-.admin-workspace .editor-markdown-preview :is(ul,ol) { margin: 0; padding-inline-start: 2.25rem; }
-.admin-workspace .editor-markdown-preview a { color: var(--xcss-text-link); }
-.admin-workspace .editor-markdown-preview :not(pre) > code { background: var(--xcss-bg-page); color: var(--xcss-text-primary); }
-.admin-workspace .editor-markdown-preview :is(pre,blockquote) { margin: 0; padding: 0.75rem; }
-.admin-workspace .editor-markdown-preview pre { border: 1px solid var(--xcss-block-border); background: var(--xcss-bg-page); color: var(--xcss-text-primary); border-radius: var(--xcss-server-corner-control); }
-.admin-workspace .editor-markdown-preview blockquote { border-inline-start: 1px solid var(--xcss-block-border); color: var(--xcss-block-muted); }
-.admin-workspace .editor-markdown-preview img { display: block; max-width: 100%; height: auto; border-radius: var(--admin-media-radius); }
-.admin-workspace .editor-markdown-preview .article-media { margin: 0; border-radius: var(--admin-media-radius); }
 .admin-workspace .moderation-photo { display: inline-flex; align-items: center; border: 0; padding: 0; background: transparent; cursor: zoom-in; }
-.admin-workspace .moderation-photo img { display: block; width: 72px; height: 56px; object-fit: cover; border-radius: var(--admin-media-radius); }
-.admin-workspace .site-settings-form .xcss-content-panel + .xcss-content-panel { margin-block-start: var(--xcss-content-spacing); }
-.admin-workspace .site-media-grid { align-items: start; row-gap: var(--xcss-content-spacing); }
-.admin-workspace .site-media-field { display: grid; min-width: 0; }
-.admin-workspace .site-media-field > .xcss-button { justify-self: start; }
-.admin-workspace .site-media-preview { display: block; max-inline-size: 100%; max-block-size: 18rem; margin-block-start: .75rem; object-fit: contain; border-radius: var(--admin-media-radius); }
-.admin-workspace video.site-media-preview { inline-size: 100%; }
+.admin-workspace .moderation-photo img { display: block; width: 72px; height: 56px; object-fit: cover; border-radius: var(--blog-server-corner-panel); }
 @media (max-width: 48rem) {
-  .admin-workspace .form-grid,.dashboard-panels,.xcss-table.xcss-statistics-table tbody { grid-template-columns: minmax(0,1fr); }
-  .admin-workspace .inline-form > .xcss-form-field { flex-basis: 100%; }
+  .admin-workspace .inline-form > .blog-form-field { flex-basis: 100%; }
   .admin-workspace :is(.admin-taxonomy-name,.note-author,.guestbook-author) {
     display: block;
     inline-size: max-content;

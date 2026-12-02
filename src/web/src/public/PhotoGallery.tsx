@@ -1,9 +1,12 @@
-import { t } from "@xcss/web/admin-ui/i18n";
+import { t } from "../shared/i18n";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { publicErrorMessage, request } from "../api/client";
-import { isLinkPage, type Link } from "../api/contracts";
-import { safeImageUrl, type ImagePreview } from "../shared/MediaPreview";
+import { isLinkClasses, isLinkPage, type Link } from "../api/contracts";
+import type { ImagePreview } from "../shared/MediaPreview";
+import { safeImageUrl } from "../shared/site-media";
 import { appendUnseenById } from "./append-unseen";
+import { hasMoreOnNextPage } from "./browse";
+import { useResource, type ResourceOptions } from "../shared/use-resource";
 import { publicCorner } from "./public-corners";
 
 type PhotoItem = Pick<Link, "id" | "title" | "classify" | "cover" | "create_time">;
@@ -12,16 +15,24 @@ type PhotoPageSummary = { total: number; hasMore: boolean };
 
 async function readPhotoPage(page: number, classify: string, signal: AbortSignal) {
   const filter = classify ? `&classify=${encodeURIComponent(classify)}` : "";
-  const { items, total, page: receivedPage, size } = await request(
+  const result = await request(
     `/api/v1/links/page?kind=lovePhoto&page=${page}&size=12${filter}`,
     isLinkPage,
     { signal },
   );
   return {
-    items,
-    // A short page ends the collection even if the total is stale.
-    summary: { total, hasMore: items.length === size && receivedPage * size < total },
+    items: result.items,
+    summary: { total: result.total, hasMore: hasMoreOnNextPage(result) },
   };
+}
+
+export function usePhotoCategories(options?: ResourceOptions) {
+  return useResource(
+    "/api/v1/links/classes?kind=lovePhoto",
+    isLinkClasses,
+    t("相册分类加载失败", "Unable to load photo categories"),
+    options,
+  );
 }
 
 function usePhotoPageFocus(result: PhotoPageSummary | null) {

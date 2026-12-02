@@ -1,5 +1,5 @@
-import { t } from "@xcss/web/admin-ui/i18n";
-import { isApiClientError, requestJson } from "@xcss/web/http-client";
+import { t } from "../shared/i18n";
+import { isApiClientError, requestJson } from "./http-client";
 
 function invalidResponseMessage() {
   return t(

@@ -3,7 +3,7 @@ import { chromium, firefox, expect } from './dependencies.mjs';
 import { articleRecovery } from './article-creation.mjs';
 import { preview } from '../tools/assets/test-preview.mjs';
 import { article, fixtureImageBytes, mockApi, pageOf, summary } from './browser-fixtures.mjs';
-import { expectRoundedSurface, paintedSurfaceColor } from './painted-surface.mjs';
+import { paintedSurfaceColor } from './painted-surface.mjs';
 
 const server = await preview();
 const base = server.url.href;
@@ -84,7 +84,9 @@ async function checkModerationLightbox(page) {
   const photo = dialog.getByRole('img', { name: 'Enlarged image', exact: true });
   await expect(close).toBeFocused();
   await expect.poll(() => photo.evaluate(node => node.naturalWidth)).toBe(640);
-  await expectRoundedSurface(close);
+  await expect(close).toHaveCSS('clip-path', 'none');
+  await expect(close).toHaveCSS('border-top-left-radius', '8px');
+  await expect(close).toHaveCSS('outline-width', '1px');
   await expect(close).toHaveCSS('color', 'rgb(31, 31, 31)');
   assert.equal(await paintedSurfaceColor(close), 'rgb(242, 242, 242)');
   const buttonBox = await close.boundingBox();
@@ -108,7 +110,7 @@ async function checkAuthorLayout(page, tableName, username) {
     range.selectNodeContents(cell.nextElementSibling);
     return {
       lines: lines.length, authorRight: Math.max(...lines.map(line => line.right)),
-      contentLeft: range.getBoundingClientRect().left, listRight: cell.closest('.xcss-table-scroll').getBoundingClientRect().right,
+      contentLeft: range.getBoundingClientRect().left, listRight: cell.closest('.blog-table-scroll').getBoundingClientRect().right,
     };
   });
   assert.ok(bounds.lines > 1 && bounds.authorRight <= bounds.listRight, 'The long author is readable before scrolling');
@@ -178,9 +180,11 @@ async function checkFileUploadDeparture(page) {
     assert.equal(pendingNotesModule, undefined);
     await page.evaluate(() => { window.asyncHold = { path: '/api/v1/content/upload', method: 'POST' }; window.asyncHeld = null; });
     async function upload(name) {
-      const chooser = page.waitForEvent('filechooser');
-      await page.getByRole('button', { name: /^Choose file: Upload image/ }).click();
-      await (await chooser).setFiles({ name, mimeType: 'image/png', buffer: fixtureImageBytes });
+      const [chooser] = await Promise.all([
+        page.waitForEvent('filechooser'),
+        page.getByRole('button', { name: 'Choose file: Image (PNG/JPEG/GIF/WebP)', exact: true }).click(),
+      ]);
+      await chooser.setFiles({ name, mimeType: 'image/png', buffer: fixtureImageBytes });
       await page.getByRole('button', { name: 'Upload', exact: true }).click();
     }
     await upload('accepted-file.png');
@@ -857,7 +861,9 @@ try {
 
       immediateDelete = true;
       await page.evaluate(() => { window.asyncHold = { path: '/api/v1/content/articles/1', method: 'DELETE' }; window.asyncHeld = null; });
-      await page.getByRole('row').filter({ hasText: /^Deletion row 1#/ }).getByRole('button', { name: 'Delete', exact: true }).click();
+      await page.getByRole('row')
+        .filter({ has: page.getByRole('cell', { name: 'Deletion row 1', exact: true }) })
+        .getByRole('button', { name: 'Delete', exact: true }).click();
       await expect.poll(() => page.evaluate(() => Boolean(window.asyncHeld))).toBe(true);
       await page.evaluate(() => { window.asyncNotices = []; location.hash = 'notes'; });
       await expect(page.getByRole('region', { name: 'Notes', exact: true })).toBeVisible();

@@ -1,4 +1,4 @@
-import { t } from "@xcss/web/admin-ui/i18n";
+import { t } from "../shared/i18n";
 import {
   useLayoutEffect,
   useRef,
@@ -41,17 +41,18 @@ export function useBrowseFocus({ value, error, retry }: BrowseData) {
   return { resultsRef, pagerRef, retryProps: { buttonRef, onRetry } };
 }
 
-export function BrowseError({ error, onRetry, buttonRef }: {
+export function BrowseError({ error, onRetry, buttonRef, disabled }: {
   error: string;
   onRetry: MouseEventHandler<HTMLButtonElement>;
   buttonRef?: Ref<HTMLButtonElement>;
+  disabled?: boolean;
 }) {
   const retryRef = useCornerRef("control", buttonRef);
   if (!error) return null;
   return (
     <p role="alert">
       {error}{" "}
-      <button ref={retryRef} type="button" onClick={onRetry}>
+      <button ref={retryRef} type="button" disabled={disabled} onClick={onRetry}>
         {t("重试", "Try again")}
       </button>
     </p>

@@ -7,9 +7,9 @@
 use rustix::fs::{FlockOperation, OFlags, flock};
 use std::{
     ffi::OsStr,
-    fs::{self, DirBuilder, File, Metadata, OpenOptions},
+    fs::{self, File, Metadata, OpenOptions},
     io,
-    os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt},
+    os::unix::fs::{MetadataExt, OpenOptionsExt},
     path::{Component, Path, PathBuf},
     sync::Arc,
 };
@@ -61,22 +61,20 @@ impl PrivateStateDirectory {
     pub fn create(path: impl AsRef<Path>) -> Result<Self, Error> {
         let path = path.as_ref();
         require_absolute(path)?;
-        match fs::symlink_metadata(path) {
-            Ok(_) => {}
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                let mut builder = DirBuilder::new();
-                builder
-                    .mode(PRIVATE_DIRECTORY_MODE)
-                    .create(path)
-                    .map_err(|source| Error::CreateDirectory {
-                        path: path.to_path_buf(),
-                        source,
-                    })?;
-            }
+        let (parent, name) =
+            path.parent()
+                .zip(path.file_name())
+                .ok_or_else(|| Error::InvalidChildName {
+                    name: path.to_path_buf(),
+                })?;
+        let parent = open_physical_directory(parent)?;
+        let mode = rustix::fs::Mode::from_raw_mode(PRIVATE_DIRECTORY_MODE);
+        match rustix::fs::mkdirat(&parent, name, mode) {
+            Ok(()) | Err(rustix::io::Errno::EXIST) => {}
             Err(source) => {
-                return Err(Error::InspectPath {
+                return Err(Error::CreateDirectory {
                     path: path.to_path_buf(),
-                    source,
+                    source: source.into(),
                 });
             }
         }
@@ -88,7 +86,7 @@ impl PrivateStateDirectory {
     pub fn open(path: impl AsRef<Path>) -> Result<Self, Error> {
         let path = path.as_ref();
         require_absolute(path)?;
-        let metadata = symlink_metadata(path)?;
+        let metadata = physical_directory_metadata(path)?;
         let owner_uid = rustix::process::geteuid().as_raw();
         require_directory(path, &metadata, owner_uid)?;
         Ok(Self {
@@ -108,6 +106,8 @@ impl PrivateStateDirectory {
     /// # Errors
     /// The path cannot be opened safely, has incorrect permissions, or the effective user is not authorized.
     pub fn open_for_administration(path: impl AsRef<Path>) -> Result<Self, Error> {
+        use rustix::fs::{Mode, openat};
+
         let path = path.as_ref();
         require_absolute(path)?;
         let directory = open_physical_directory(path)?;
@@ -124,6 +124,18 @@ impl PrivateStateDirectory {
             });
         }
         require_directory(path, &metadata, metadata.uid())?;
+        // Administration synchronizes newly created directory entries.
+        let directory = openat(
+            &directory,
+            ".",
+            OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+            Mode::empty(),
+        )
+        .map(File::from)
+        .map_err(|source| Error::InspectPath {
+            path: path.to_path_buf(),
+            source: source.into(),
+        })?;
         let result = Self {
             path: path.to_path_buf(),
             identity: FileIdentity::from_metadata(&metadata),
@@ -168,16 +180,7 @@ impl PrivateStateDirectory {
                 });
             }
         }
-        let metadata = if self.administrative_handle.is_some() {
-            open_physical_directory(&self.path)?
-                .metadata()
-                .map_err(|source| Error::InspectPath {
-                    path: self.path.clone(),
-                    source,
-                })?
-        } else {
-            symlink_metadata(&self.path)?
-        };
+        let metadata = physical_directory_metadata(&self.path)?;
         require_directory(&self.path, &metadata, self.owner_uid)?;
         if self.administrative_handle.is_some()
             && metadata.mode() & 0o7777 != PRIVATE_DIRECTORY_MODE
@@ -418,10 +421,16 @@ fn try_flock(file: &File, operation: FlockOperation, kind: LockKind) -> Result<(
 
 fn open_physical_directory(path: &Path) -> Result<File, Error> {
     use rustix::fs::{Mode, open, openat};
-    let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC;
-    let fail = |source: rustix::io::Errno| Error::InspectPath {
-        path: path.to_path_buf(),
-        source: source.into(),
+    // O_PATH lets a service traverse execute-only ancestors without listing them.
+    let flags = OFlags::PATH | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC;
+    let fail = |source: rustix::io::Errno| match source {
+        rustix::io::Errno::NOTDIR | rustix::io::Errno::LOOP => Error::NotDirectory {
+            path: path.to_path_buf(),
+        },
+        _ => Error::InspectPath {
+            path: path.to_path_buf(),
+            source: source.into(),
+        },
     };
     let mut directory = open("/", flags, Mode::empty()).map_err(fail)?;
     for component in path.components() {
@@ -438,6 +447,15 @@ fn open_physical_directory(path: &Path) -> Result<File, Error> {
         }
     }
     Ok(File::from(directory))
+}
+
+fn physical_directory_metadata(path: &Path) -> Result<Metadata, Error> {
+    open_physical_directory(path)?
+        .metadata()
+        .map_err(|source| Error::InspectPath {
+            path: path.to_path_buf(),
+            source,
+        })
 }
 
 fn administrative_file(

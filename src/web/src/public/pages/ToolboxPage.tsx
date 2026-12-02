@@ -1,15 +1,13 @@
-import { mediaBackground, safeHttpUrl, safeMediaUrl } from "../../shared/site-media";
+import { safeHttpUrl, safeMediaUrl } from "../../shared/site-media";
 import { isLinkPage, type Link } from "../../api/contracts";
-import { t } from "@xcss/web/admin-ui/i18n";
+import { t } from "../../shared/i18n";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BrowseError, BrowsePager, useBrowseFocus } from "../BrowsePager";
-import { PublicPageLayout, useSiteInfo } from "../PublicPageLayout";
+import { PublicPageLayout } from "../PublicPageLayout";
+import { useSiteAppearance } from "../../shared/site-appearance";
 import { languageHref } from "../../shared/language";
-import {
-  useBrowseData,
-  useBrowseParams,
-  useCorrectedPage,
-} from "../browse";
+import { useBrowseParams, useCorrectedPage } from "../browse";
+import { useResource } from "../../shared/use-resource";
 import { publicCorner } from "../public-corners";
 
 const toolboxTabs = [
@@ -34,7 +32,7 @@ export function ToolboxPage() {
   const { params, navigate, page, setPage } = useBrowseParams();
   const tabParam = params.get("tab");
   const { id: tab, kind } = toolboxTabs.find(({ id }) => id === tabParam) ?? toolboxTabs[0];
-  const data = useBrowseData(
+  const data = useResource(
     `/api/v1/links/page?kind=${kind}&page=${page}&size=24`,
     isLinkPage,
     t("内容加载失败", "Unable to load links"),
@@ -43,7 +41,7 @@ export function ToolboxPage() {
     items = result?.items ?? [];
   const { resultsRef, pagerRef, retryProps } = useBrowseFocus(data);
   const hasPages = page > 1 || Boolean(result && result.total > result.size);
-  const site = useSiteInfo();
+  const { site } = useSiteAppearance();
   useCorrectedPage(result, page, navigate);
   const inspiration = t("♥️青出于蓝", "♥️ Inspiration");
   const friendLinks = t("🥇友情链接", "🥇 Friend links");
@@ -52,18 +50,12 @@ export function ToolboxPage() {
     const fallback = tab === "friends" ? friendLinks : t("我的收藏", "My favorites");
     for (const item of items) (groups[item.classify || fallback] ??= []).push(item);
   }
-  const background = mediaBackground(site?.media.toolbox_background);
   const video = safeMediaUrl(site?.media.toolbox_video);
+  const avatar = safeMediaUrl(site?.avatar);
   return (
-    <PublicPageLayout site={site} plainHeader title={t("百宝箱", "Toolbox")}>
+    <PublicPageLayout plainHeader title={t("百宝箱", "Toolbox")}>
       <div className="favorite-page">
-        <section className="favorite-banner" ref={publicCorner.card} data-public-cover={background ? "" : undefined} style={background}>
-          {video && (
-            <video controls playsInline preload="metadata"
-              poster={safeMediaUrl(site?.media.toolbox_background)}
-              src={video}
-            />
-          )}
+        <section className="favorite-banner" ref={publicCorner.card}>
           <div className="favorite-banner-overlay">
             <small>{t("记录", "Articles")}</small>
             <h1>{t("百宝箱", "Toolbox")}</h1>
@@ -88,6 +80,13 @@ export function ToolboxPage() {
             </div>
           </div>
         </section>
+        {video && (
+          <video className="toolbox-video" controls playsInline preload="metadata"
+            aria-label={t("百宝箱视频", "Toolbox video")}
+            poster={safeMediaUrl(site?.media.toolbox_background)}
+            src={video}
+          />
+        )}
         <section
           ref={resultsRef}
           className="favorite-groups"
@@ -103,7 +102,7 @@ export function ToolboxPage() {
                 <div>
                   <p>
                     <b>{t("网站名称", "Site name")}</b>
-                    <span>{site?.web_name || "blog"}</span>
+                    <span>{site?.web_name?.trim() || "blog"}</span>
                   </p>
                   <p>
                     <b>{t("网址", "URL")}</b>
@@ -111,11 +110,11 @@ export function ToolboxPage() {
                       {window.location.origin}
                     </a>
                   </p>
-                  {site?.avatar && (
+                  {avatar && (
                     <p>
                       <b>{t("头像", "Avatar")}</b>
                       <a
-                        href={site.avatar}
+                        href={avatar}
                         target="_blank"
                         rel="noopener noreferrer"
                       >
@@ -257,6 +256,8 @@ function MusicBody({ items }: { items: Link[] }) {
         <h2>{t("播放列表", "Playlist")}</h2>
         {playable.map((item, index) => (
           <button
+            type="button"
+            aria-pressed={index === selected}
             className={index === selected ? "selected" : ""}
             key={item.id}
             onClick={() => {

@@ -60,6 +60,13 @@ class LayoutTests(unittest.TestCase):
         self.write('tools/source.py', '')
         self.assertTrue(any('tools/:' in error for error in layout.check(self.root)))
 
+    def test_symbolic_source_files_and_dangling_legacy_roots_are_rejected(self):
+        (self.root / 'src/component/src/alias.rs').symlink_to('missing.rs')
+        (self.root / 'web').symlink_to('missing')
+        errors = layout.check(self.root)
+        self.assertTrue(any('source files must not be symbolic links' in error for error in errors))
+        self.assertTrue(any('web/:' in error for error in errors))
+
     def test_missing_implicit_and_outside_test_entrypoints_are_rejected(self):
         self.manifest('[[test]]\nname="implicit"\n[[test]]\nname="missing"\npath="../../test/missing.rs"\n'
                       '[[bench]]\nname="outside"\npath="src/lib.rs"\n')

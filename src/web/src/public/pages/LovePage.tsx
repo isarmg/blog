@@ -1,36 +1,26 @@
 import { languageHref } from "../../shared/language";
-import { mediaBackground, safeMediaUrl } from "../../shared/site-media";
+import { mediaBackground, safeImageUrl, safeMediaUrl } from "../../shared/site-media";
 import { parseUtcDate } from "../../shared/utc-time";
 import {
   isLoveJournalEntries,
-  isLinkClasses,
   isNotePage,
 } from "../../api/contracts";
-import { t } from "@xcss/web/admin-ui/i18n";
+import { t } from "../../shared/i18n";
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEventHandler, type Ref } from "react";
-import { ImageLightbox, safeImageUrl, type ImagePreview } from "../../shared/MediaPreview";
+import { ImageLightbox, type ImagePreview } from "../../shared/MediaPreview";
 import { BrowsePager, useBrowseFocus } from "../BrowsePager";
-import { useBrowseData } from "../browse";
+import { lastPageOf } from "../browse";
+import { useResource } from "../../shared/use-resource";
 import { NoteCard } from "../NoteCard";
-import { PhotoGrid, usePhotoPages } from "../PhotoGallery";
-import { PublicPageLayout, useSiteInfo } from "../PublicPageLayout";
+import { PhotoGrid, usePhotoCategories, usePhotoPages } from "../PhotoGallery";
+import { PublicPageLayout } from "../PublicPageLayout";
+import { useSiteAppearance } from "../../shared/site-appearance";
 import { PublicComments } from "../PublicComments";
-import { FallingPetals } from "../FallingPetals";
 import { LoveTimer } from "../LoveTimer";
 import { publicCorner, useCornerRef } from "../public-corners";
 
 type Tab = "notes" | "photos" | "wishes";
 
-function dateLabel(value: number) {
-  return (
-    new Intl.DateTimeFormat(document.documentElement.lang || "zh-CN", {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-      timeZone: "UTC",
-    }).format(value) + " UTC"
-  );
-}
 function Avatar({
   name,
   src,
@@ -66,24 +56,24 @@ function Feedback({ message, onRetry, buttonRef }: {
 }
 
 export function LovePage() {
-  const site = useSiteInfo();
-  const journal = useBrowseData(
+  const { site } = useSiteAppearance();
+  const journal = useResource(
     "/api/v1/family",
     isLoveJournalEntries,
     t("故事加载失败", "Unable to load our story"),
-    true,
+    { detailedErrors: true },
   );
   const love = journal.value?.[0];
   const [tab, setTab] = useState<Tab>("photos");
   const [notePage, setNotePage] = useState(1);
-  const noteRequest = useBrowseData(
+  const noteRequest = useResource(
     tab === "notes" ? `/api/v1/notes/page?page=${notePage}&size=10` : null,
     isNotePage,
     t("记录加载失败", "Unable to load entries"),
-    true,
+    { detailedErrors: true },
   );
   const lastNotePage = noteRequest.value?.page === notePage
-    ? Math.max(1, Math.ceil(noteRequest.value.total / noteRequest.value.size))
+    ? lastPageOf(noteRequest.value)
     : notePage;
   const correctingNotePage = notePage > lastNotePage;
   const noteData = correctingNotePage
@@ -91,12 +81,7 @@ export function LovePage() {
     : noteRequest;
   const notes = noteData.value;
   const { resultsRef, pagerRef, retryProps } = useBrowseFocus(noteData);
-  const photoClasses = useBrowseData(
-    "/api/v1/links/classes?kind=lovePhoto",
-    isLinkClasses,
-    t("相册分类加载失败", "Unable to load photo categories"),
-    true,
-  );
+  const photoClasses = usePhotoCategories({ detailedErrors: true });
   const classes = photoClasses.value ?? [];
   const classFailure = photoClasses.error;
   const [classify, setClassify] = useState("");
@@ -171,67 +156,22 @@ export function LovePage() {
     });
   }
 
-  const heroCover = safeImageUrl(love?.bg_cover);
   const letterBackground = mediaBackground(site?.media.love_letter_background);
   const photoTotal = photoPages.result?.total ?? null;
   return (
-    <PublicPageLayout site={site} plainHeader title={t("恋爱笔记", "Love journal")}>
-      <FallingPetals />
+    <PublicPageLayout plainHeader title={t("恋爱笔记", "Love journal")}>
       <div className="love-page">
-        <section
-          className="love-hero"
-          data-public-cover={heroCover ? "" : undefined}
-          style={heroCover ? { backgroundImage: `url(${JSON.stringify(heroCover)})` } : undefined}
-        >
-          <div className="love-hero-inner">
-            <h1>{t("我们的旅程", "Our journey together")}</h1>
-            <div ref={publicCorner.panel} className="love-pair-card">
-              <div className="love-pair">
-                <div>
-                  <Avatar name={hisName} src={love?.man_cover} />
-                  <strong>{hisName}</strong>
-                </div>
-                <span className="love-heart" aria-hidden="true">♥</span>
-                <div>
-                  <Avatar name={herName} src={love?.woman_cover} />
-                  <strong>{herName}</strong>
-                </div>
-              </div>
-              <p>
-                {Number.isFinite(since) ? (
-                  <>
-                    {t("故事开始于 ", "Our story began on ")}
-                    <time dateTime={love?.timing || undefined}>
-                      {dateLabel(since)}
-                    </time>
-                  </>
-                ) : (
-                  t(
-                    "等待第一份属于我们的回忆",
-                    "A place for our first memory together",
-                  )
-                )}
-              </p>
+        <div className="love-intro">
+          <div className="love-pair">
+            <div>
+              <Avatar name={hisName} src={love?.man_cover} />
+              <strong>{hisName}</strong>
+            </div>
+            <div>
+              <Avatar name={herName} src={love?.woman_cover} />
+              <strong>{herName}</strong>
             </div>
           </div>
-          <svg
-            className="love-wave"
-            viewBox="0 0 1440 110"
-            preserveAspectRatio="none"
-            aria-hidden="true"
-          >
-            <path
-              opacity=".45"
-              d="M0 35C180 100 280 0 440 45S700 95 870 40S1170 0 1440 45V110H0Z"
-            />
-            <path
-              opacity=".7"
-              d="M0 55C150 15 280 95 450 60S730 10 920 65S1210 80 1440 35V110H0Z"
-            />
-            <path d="M0 70C180 100 340 30 530 75S850 90 1060 55S1300 80 1440 65V110H0Z" />
-          </svg>
-        </section>
-        <div className="love-content">
           {journal.error && (
             <Feedback message={journal.error} onRetry={journal.retry} />
           )}
@@ -240,6 +180,8 @@ export function LovePage() {
             countdown={parseUtcDate(love?.countdown_time)}
             countdownTitle={love?.countdown_title}
           />
+        </div>
+        <div className="love-content">
           <a ref={publicCorner.card} className="love-letter" href={languageHref("/letter")} data-public-cover={letterBackground ? "" : undefined} style={letterBackground}>
             <span>{t("飞车传信", "A letter for you")}</span>
           </a>

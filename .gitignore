@@ -14,7 +14,11 @@ blog/media/
 
 # Local application state and development exports.
 /*.sqlite*
+/config/
+/state/
 /media/
+/logs/
+/run/
 /export/
 __pycache__/
 

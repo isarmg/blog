@@ -41,6 +41,19 @@ impl Drop for StalledBody {
     }
 }
 
+fn stalled_body(
+    prefix: &'static [u8],
+    polled: &Arc<AtomicUsize>,
+    dropped: &Arc<AtomicUsize>,
+) -> Body {
+    Body::new(StalledBody {
+        prefix: Some(Bytes::from_static(prefix)),
+        polled: polled.clone(),
+        dropped: dropped.clone(),
+        counted: false,
+    })
+}
+
 fn stalled_request(
     polled: &Arc<AtomicUsize>,
     dropped: &Arc<AtomicUsize>,
@@ -51,12 +64,7 @@ fn stalled_request(
         .uri("/api/v1/tree-hole/guest")
         .header(header::CONTENT_TYPE, "application/json")
         .header("x-request-id", format!("slow-write-{id}"))
-        .body(Body::new(StalledBody {
-            prefix: Some(Bytes::from_static(b"{\"message\":\"SECRET")),
-            polled: polled.clone(),
-            dropped: dropped.clone(),
-            counted: false,
-        }))
+        .body(stalled_body(b"{\"message\":\"SECRET", polled, dropped))
         .unwrap()
 }
 
@@ -138,4 +146,114 @@ async fn stalled_json_bodies_expire_without_writes_and_release_all_public_execut
         .status(),
         StatusCode::OK
     );
+}
+
+#[tokio::test]
+async fn media_admission_rejects_excess_readers_and_releases_timed_out_slots() {
+    let (_directory, app, pool) = setup().await;
+    let session = login(&app).await;
+    let polled = Arc::new(AtomicUsize::new(0));
+    let dropped = Arc::new(AtomicUsize::new(0));
+    let request = |path| {
+        admin_headers(&session, "POST", path)
+            .body(stalled_body(b"partial file", &polled, &dropped))
+            .unwrap()
+    };
+    let image = tokio::spawn(app.clone().oneshot(request("/api/v1/content/upload")));
+    let video = tokio::spawn(app.clone().oneshot(request("/api/v1/content/upload-video")));
+    wait_for_reads(&polled, 2).await;
+    let excess = app
+        .clone()
+        .oneshot(request("/api/v1/content/upload"))
+        .await
+        .unwrap();
+    assert_eq!(excess.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(body_json(excess).await["retryable"], true);
+    assert_eq!(polled.load(Ordering::SeqCst), 2);
+    assert_eq!(dropped.load(Ordering::SeqCst), 1);
+
+    tokio::time::pause();
+    tokio::time::advance(crate::media::UPLOAD_TIMEOUT).await;
+    for request in [image, video] {
+        let response = request.await.unwrap().unwrap();
+        assert_eq!(response.status(), StatusCode::REQUEST_TIMEOUT);
+        assert_eq!(response.headers()[header::CONNECTION], "close");
+        let error = body_json(response).await;
+        assert_eq!(error["code"], "request_timeout");
+        assert_eq!(error["retryable"], true);
+    }
+    tokio::time::resume();
+    assert_eq!(dropped.load(Ordering::SeqCst), 3);
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM resource")
+            .fetch_one(&pool)
+            .await
+            .unwrap(),
+        0
+    );
+    let cancelled = tokio::spawn(app.clone().oneshot(request("/api/v1/content/upload")));
+    wait_for_reads(&polled, 3).await;
+    cancelled.abort();
+    assert!(cancelled.await.unwrap_err().is_cancelled());
+    assert_eq!(dropped.load(Ordering::SeqCst), 4);
+
+    // Both slots must now accept input, including the one held by the cancelled request.
+    let stalled = tokio::spawn(app.clone().oneshot(request("/api/v1/content/upload-video")));
+    wait_for_reads(&polled, 4).await;
+    let response = app
+        .oneshot(
+            admin_headers(&session, "POST", "/api/v1/content/upload")
+                .body(Body::from(
+                    b"\x89PNG\r\n\x1a\ncapacity recovered".as_slice(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    stalled.abort();
+    assert!(stalled.await.unwrap_err().is_cancelled());
+}
+
+#[tokio::test]
+async fn article_create_and_edit_share_bounded_body_capacity() {
+    let (_directory, app, _pool) = setup().await;
+    let session = login(&app).await;
+    let polled = Arc::new(AtomicUsize::new(0));
+    let dropped = Arc::new(AtomicUsize::new(0));
+    let request = |method, path| {
+        admin_headers(&session, method, path)
+            .body(stalled_body(b"{", &polled, &dropped))
+            .unwrap()
+    };
+    let mut uploads: Vec<_> = [
+        ("POST", "/api/v1/content/articles"),
+        ("PUT", "/api/v1/content/articles/1"),
+        ("POST", "/api/v1/content/articles"),
+        ("PUT", "/api/v1/content/articles/2"),
+    ]
+    .into_iter()
+    .map(|(method, path)| tokio::spawn(app.clone().oneshot(request(method, path))))
+    .collect();
+    wait_for_reads(&polled, 4).await;
+    let excess = app
+        .clone()
+        .oneshot(request("POST", "/api/v1/content/articles"))
+        .await
+        .unwrap();
+    assert_eq!(excess.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(body_json(excess).await["retryable"], true);
+    assert_eq!(polled.load(Ordering::SeqCst), 4);
+    let cancelled = uploads.pop().unwrap();
+    cancelled.abort();
+    assert!(cancelled.await.unwrap_err().is_cancelled());
+    uploads.push(tokio::spawn(
+        app.oneshot(request("POST", "/api/v1/content/articles")),
+    ));
+    wait_for_reads(&polled, 5).await;
+    for upload in uploads {
+        upload.abort();
+        assert!(upload.await.unwrap_err().is_cancelled());
+    }
+    assert_eq!(dropped.load(Ordering::SeqCst), 6);
 }

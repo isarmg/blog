@@ -1,32 +1,18 @@
-import { isStatistics, type Statistics } from "../../api/admin-contracts";
-import { t } from "@xcss/web/admin-ui/i18n";
-import { useEffect, useState } from "react";
-import { useAdminApplication } from "@xcss/web/admin-shell";
-import { ErrorState, LoadingState, PageHeader, Table } from "@xcss/web/admin-ui";
+import { isStatistics } from "../../api/admin-contracts";
+import { t } from "../../shared/i18n";
+import { useAdminApplication } from "../shell";
+import { ErrorState, LoadingState, PageHeader, Table } from "../ui";
 import { adminNavigationGroups } from "../AdminWorkspace";
-import { adminPanelCorner } from "../admin-corners";
+import { useResource } from "../../shared/use-resource";
 
 export function DashboardPage() {
   const { client } = useAdminApplication();
-  const [stats, setStats] = useState<Statistics | null>(null);
-  const [failure, setFailure] = useState("");
-  const [version, setVersion] = useState(0);
-  useEffect(() => {
-    const controller = new AbortController();
-    setFailure("");
-    void client
-      .request("/api/v1/content/statistics", isStatistics, {
-        signal: controller.signal,
-      })
-      .then((value) => {
-        if (!controller.signal.aborted) setStats(value);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted)
-          setFailure(t("统计信息加载失败", "Unable to load statistics"));
-      });
-    return () => controller.abort();
-  }, [client, version]);
+  const { value: stats, error: failure, retry: reload } = useResource(
+    "/api/v1/content/statistics",
+    isStatistics,
+    t("统计信息加载失败", "Unable to load statistics"),
+    { read: client.request },
+  );
   const metrics = stats
     ? ([
         [t("文章", "Articles"), stats.articles],
@@ -36,7 +22,7 @@ export function DashboardPage() {
       ] as const)
     : [];
   return (
-    <section className="xcss-content-stack">
+    <section className="blog-content-stack">
       <PageHeader>
         <div>
           <h1>{t("总览", "Overview")}</h1>
@@ -46,13 +32,13 @@ export function DashboardPage() {
         </div>
       </PageHeader>
       {failure && (
-        <ErrorState onRetry={() => setVersion((value) => value + 1)}>
+        <ErrorState onRetry={reload}>
           {failure}
         </ErrorState>
       )}
       {stats ? (
         <Table
-          className="xcss-statistics-table"
+          className="blog-statistics-table"
           aria-label={t("网站统计", "Site statistics")}
         >
           <thead>
@@ -75,11 +61,11 @@ export function DashboardPage() {
       )}
       <div className="dashboard-panels">
         {adminNavigationGroups.map((group) => (
-          <section ref={adminPanelCorner} className="xcss-content-panel" key={group.id}>
+          <section className="blog-content-panel" key={group.id}>
             <h2>{group.title}</h2>
             <nav aria-label={group.title}>
               {group.pages.map((item) => (
-                <a key={item.id} href={`#${item.id}`}>
+                <a key={item.id} href={`#${item.id}`} className="blog-button">
                   {item.label}
                 </a>
               ))}

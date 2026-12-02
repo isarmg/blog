@@ -23,7 +23,8 @@ def check(root: Path) -> list[str]:
         if not directory.is_dir() or directory.is_symlink():
             errors.append(f'{directory.name}/: a regular maintained directory is required')
     for old in ('tools', 'web', 'scripts'):
-        if (root / old).exists():
+        path = root / old
+        if path.exists() or path.is_symlink():
             errors.append(f'{old}/: maintained source and tests must live in src/ or test/')
     for current, children, names in os.walk(source, followlinks=False):
         parent = Path(current)
@@ -38,6 +39,9 @@ def check(root: Path) -> list[str]:
                 errors.append(f'{path.relative_to(root)}: test directories belong under test/')
         for name in names:
             path = parent / name
+            if path.is_symlink():
+                errors.append(f'{path.relative_to(root)}: source files must not be symbolic links')
+                continue
             if TEST_NAME.match(name):
                 errors.append(f'{path.relative_to(root)}: test files belong under test/')
             if path.suffix == '.rs':

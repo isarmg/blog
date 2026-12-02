@@ -1,17 +1,14 @@
 import { formatUtcTime } from "../../shared/utc-time";
 import { isArticlePage } from "../../api/contracts";
-import { t } from "@xcss/web/admin-ui/i18n";
+import { t } from "../../shared/i18n";
 import { ArticleListCard } from "../ArticleCard";
 import { BrowseError, BrowsePager, useBrowseFocus } from "../BrowsePager";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { PublicPageLayout } from "../PublicPageLayout";
 import { publicCorner } from "../public-corners";
 import { languageHref } from "../../shared/language";
-import {
-  useBrowseParams,
-  useCorrectedPage,
-  useBrowseData,
-} from "../browse";
+import { useBrowseParams, useCorrectedPage } from "../browse";
+import { useResource } from "../../shared/use-resource";
 
 function Highlight({ text, pattern }: { text: string; pattern: RegExp | null }) {
   if (!pattern) return text;
@@ -57,7 +54,7 @@ function rememberOpenedResult(event: MouseEvent<HTMLElement>) {
 export function SearchPage() {
   const { params, navigate, page, setPage } = useBrowseParams();
   const term = (params.get("q") || "").trim();
-  const data = useBrowseData(
+  const data = useResource(
     term
       ? `/api/v1/articles?search=${encodeURIComponent(term)}&page=${page}&size=12`
       : null,

@@ -15,12 +15,15 @@ const videoPath = '/__test-media/background.webm';
 const imageUpload = { id: 81, path: `/media/${'c'.repeat(64)}.png`, mime_type: 'image/png', size: fixtureImageBytes.length };
 const videoUpload = { id: 82, path: `/media/${'d'.repeat(64)}.webm`, mime_type: 'video/webm', size: fixtureVideoBytes.length };
 const labels = {
-  logo: 'Site logo', journey_background: 'Journey background', journal_background: 'Journal background',
-  guestbook_background: 'Message board background', love_letter_background: 'Love letter background',
+  love_letter_background: 'Love letter background',
   love_moments_cover: 'Love moments cover', love_photos_cover: 'Love photos cover', love_wishes_cover: 'Love wishes cover',
   toolbox_background: 'Toolbox background image', toolbox_video: 'Toolbox background video',
 };
+const previousMedia = Object.fromEntries(['logo', 'journey_background', 'journal_background', 'guestbook_background']
+  .map(key => [key, image(key)]));
+const activeImage = labels.love_letter_background;
 const mediaResponses = new WeakMap();
+const publicPaths = ['/', '/menory', '/jotting', '/message', '/love', '/favorite', '/travel', '/sort', '/search', '/letter', '/article/1'];
 
 async function chooseFile(page, label, payload) {
   const waiting = page.waitForEvent('filechooser');
@@ -40,6 +43,74 @@ async function background(page, selector, path) {
     .toEqual({ status: 200, mime: 'image/png' });
 }
 
+async function siteBackground(page, path) {
+  const expected = new URL(path, page.url()).href;
+  const photo = page.locator('.blog-site-backdrop > img');
+  await expect(photo).toHaveAttribute('src', expected);
+  await expect(photo).toBeVisible();
+  await expect.poll(() => photo.evaluate(node => node.naturalWidth)).toBeGreaterThan(0);
+  await expect.poll(() => mediaResponses.get(page)?.get(expected))
+    .toEqual({ status: 200, mime: 'image/png' });
+}
+
+async function expectNeutralToolboxBackground(page) {
+  await expect(page.locator('.blog-site')).toHaveCSS('background-color', 'rgb(232, 241, 245)');
+  await expect(page.locator('.public-site')).toHaveCSS('background-image', 'none');
+  await expect(page.locator('.favorite-banner')).toHaveCSS('background-image', 'none');
+  await expect(page.locator('.blog-site-backdrop')).toBeHidden();
+}
+
+async function navigateWithSharedBackground(page, base) {
+  await page.setViewportSize({ width: 1280, height: 560 });
+  await page.goto(`${base}/?lang=en`);
+  await siteBackground(page, image('home'));
+  await page.evaluate(() => {
+    window.publicNavigationFixture = { document, backdrop: document.querySelector('.blog-site-backdrop') };
+  });
+  const scrollPosition = () => page.evaluate(() => window.scrollY);
+  const expectSameDocumentAndBackdrop = async () => {
+    assert.ok(await page.evaluate(() => {
+      const initial = window.publicNavigationFixture;
+      return initial?.document === document && initial.backdrop === document.querySelector('.blog-site-backdrop');
+    }), 'Menu navigation keeps the original document and backdrop');
+  };
+  async function scrollTo(top) {
+    await page.evaluate(top => {
+      window.scrollTo({ top, behavior: 'instant' });
+      return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    }, top);
+    await expect.poll(scrollPosition).toBe(top);
+  }
+  const messages = page.getByRole('navigation', { name: 'Main navigation', exact: true })
+    .getByRole('link', { name: 'Messages', exact: true });
+  const home = page.locator('.page-home'), guestbook = page.locator('.page-message');
+  const homeScroll = 180, guestbookScroll = 130;
+  await scrollTo(homeScroll + 48);
+  await scrollTo(homeScroll);
+  await expect(page.locator('.public-header')).not.toHaveClass(/header-hidden/);
+  await messages.click();
+  await expect(page).toHaveURL(`${base}/message?lang=en`);
+  await expect(guestbook).toBeVisible();
+  await expect(messages).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('#public-content')).toBeFocused();
+  await expect.poll(scrollPosition).toBe(0);
+  await expectSameDocumentAndBackdrop();
+
+  await scrollTo(guestbookScroll);
+  await page.goBack({ waitUntil: 'commit' });
+  await expect(page).toHaveURL(`${base}/?lang=en`);
+  await expect(home).toBeVisible();
+  await expect.poll(scrollPosition).toBe(homeScroll);
+  await expectSameDocumentAndBackdrop();
+
+  await page.goForward({ waitUntil: 'commit' });
+  await expect(page).toHaveURL(`${base}/message?lang=en`);
+  await expect(guestbook).toBeVisible();
+  await expect.poll(scrollPosition).toBe(guestbookScroll);
+  await expectSameDocumentAndBackdrop();
+  await page.setViewportSize({ width: 1280, height: 900 });
+}
+
 const server = await preview();
 const base = server.url.origin;
 try {
@@ -47,6 +118,8 @@ try {
     const browser = await engine.launch();
     const context = await browser.newContext({ locale: 'en-US', viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
     const page = await context.newPage(), errors = [], removedRequests = [], saved = [];
+    const publicMediaRequests = new Set();
+    let checkingPublicBackground = false;
     const responses = new Map(); mediaResponses.set(page, responses);
     page.setDefaultTimeout(30_000);
     page.on('pageerror', error => errors.push(error.message));
@@ -58,10 +131,15 @@ try {
     page.on('request', request => {
       const path = new URL(request.url()).pathname;
       if (/^\/(?:legacy|live)\//.test(path)) removedRequests.push(path);
+      if (checkingPublicBackground && path.startsWith('/__test-media/')) publicMediaRequests.add(path);
     });
     const state = { authenticated: true, site: structuredClone(site), adminSite: structuredClone(adminSite) };
     const pendingVideos = [];
     let holdVideo = false;
+    let siteReads = 0;
+    page.on('request', request => {
+      if (new URL(request.url()).pathname === '/api/v1/site') siteReads += 1;
+    });
     try {
       await mockApi(page, state);
       await page.route('**/api/v1/family', route => route.fulfill({ json: families }));
@@ -90,9 +168,10 @@ try {
 
       // Empty settings are a real empty state, without requests for photographs,
       // avatars or videos removed from the production asset inventory.
-      for (const path of ['/', '/menory', '/jotting', '/message', '/love', '/favorite?tab=friends']) {
-        await page.goto(`${base}${path}${path.includes('?') ? '&' : '?'}lang=en`);
+      for (const path of publicPaths) {
+        await page.goto(`${base}${path}?lang=en`);
         await waitForApplication(page);
+        await expect(page.locator('.blog-site-backdrop')).toHaveCount(0);
         await expect(page.locator('img[src=""], video[src=""], video[poster=""]')).toHaveCount(0);
         await expect(page.locator('video')).toHaveCount(0);
       }
@@ -100,36 +179,72 @@ try {
 
       // The real settings form writes the explicit media object and uses native
       // file selection for both image and video uploads.
+      Object.assign(state.adminSite.media, previousMedia);
       await page.goto(`${base}/admin?lang=en#site`);
       await expect(page.getByRole('textbox', { name: 'Site name', exact: true })).toHaveValue('BLOG');
-      for (const key of siteMediaKeys) await page.getByRole('textbox', { name: labels[key], exact: true }).fill(key === 'toolbox_video' ? videoPath : image(key));
+      await expect(page.getByRole('textbox', { name: 'Site logo', exact: true })).toHaveCount(0);
+      for (const [key, label] of Object.entries(labels)) {
+        await page.getByRole('textbox', { name: label, exact: true }).fill(key === 'toolbox_video' ? videoPath : image(key));
+      }
       await page.getByRole('textbox', { name: 'Background image', exact: true }).fill(image('home'));
       await page.getByRole('textbox', { name: 'Site owner avatar', exact: true }).fill(image('owner'));
       await page.getByRole('button', { name: 'Save settings', exact: true }).click();
       await expect.poll(() => saved.length).toBe(1);
       assert.deepEqual(saved[0].media, Object.fromEntries(siteMediaKeys.map(key => [key, key === 'toolbox_video' ? videoPath : image(key)])));
       await page.reload();
-      for (const key of siteMediaKeys) await expect(page.getByRole('textbox', { name: labels[key], exact: true })).toHaveValue(saved[0].media[key]);
-      const logoPreview = page.getByRole('img', { name: `${labels.logo} preview`, exact: true });
-      await logoPreview.scrollIntoViewIfNeeded();
-      await expect.poll(() => logoPreview.evaluate(node => node.naturalWidth)).toBeGreaterThan(0);
-      await expect(logoPreview).toHaveCSS('clip-path', /^path\(/);
+      for (const [key, label] of Object.entries(labels)) {
+        await expect(page.getByRole('textbox', { name: label, exact: true })).toHaveValue(saved[0].media[key]);
+      }
+      const imagePreview = page.getByRole('img', { name: `${activeImage} preview`, exact: true });
+      await imagePreview.scrollIntoViewIfNeeded();
+      await expect.poll(() => imagePreview.evaluate(node => node.naturalWidth)).toBeGreaterThan(0);
+      await expect(imagePreview).toHaveCSS('clip-path', /^path\(/);
       await expectRoundedSurface(page.locator('video.site-media-preview'));
 
-      for (const [path, selector, value] of [
-        ['/', '.hero', image('home')], ['/menory', '.hero', image('journey_background')],
-        ['/jotting', '.hero', image('journal_background')], ['/message', '.message-hero', image('guestbook_background')],
-        ['/love', '.love-letter', image('love_letter_background')],
-      ]) {
+      checkingPublicBackground = true;
+      for (const path of publicPaths) {
+        siteReads = 0;
         await page.goto(`${base}${path}?lang=en`); await waitForApplication(page);
-        await background(page, selector, value);
-        await expect(page.locator('.brand img')).toHaveAttribute('src', base + image('logo'));
-        if (path === '/') await expect(page.locator('.aside-avatar img')).toHaveAttribute('src', base + image('owner'));
+        await siteBackground(page, image('home'));
+        assert.equal(siteReads, 1, `Single site metadata query at ${path}`);
+        await expect(page.locator('.public-page')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+        const frost = () => page.locator('.blog-site-backdrop').evaluate(node => {
+          const layer = getComputedStyle(node, '::after');
+          return { filter: layer.backdropFilter, color: layer.backgroundColor };
+        });
+        await expect.poll(frost).toEqual({ filter: 'blur(8px)', color: 'rgba(245, 251, 251, 0.4)' });
+        await expect(page.locator('.public-header img')).toHaveCount(0);
+        if (path === '/') {
+          await expect(page.locator('.aside-avatar img')).toHaveAttribute('src', base + image('owner'));
+          await page.getByRole('button', { name: 'Switch to dark mode', exact: true }).click();
+          await expect.poll(frost).toEqual({ filter: 'blur(8px)', color: 'rgba(17, 25, 32, 0.4)' });
+          await page.getByRole('button', { name: 'Switch to light mode', exact: true }).click();
+        }
         if (path === '/love') {
+          await background(page, '.love-letter', image('love_letter_background'));
           for (const key of ['love_moments_cover', 'love_photos_cover', 'love_wishes_cover']) {
             await expect(page.locator(`.love-tab-icon img[src="${base + image(key)}"], img.love-tab-icon[src="${base + image(key)}"]`)).toHaveCount(1);
           }
         }
+      }
+      siteReads = 0;
+      await navigateWithSharedBackground(page, base);
+      assert.equal(siteReads, 1, 'Menu navigation and browser history reuse the site metadata');
+      checkingPublicBackground = false;
+      for (const key of Object.keys(previousMedia)) {
+        assert.ok(!publicMediaRequests.has(image(key)), `Public browsing ignores the old ${key} override`);
+      }
+      for (const authenticated of [false, true]) {
+        siteReads = 0;
+        state.authenticated = authenticated;
+        if (authenticated) await page.reload();
+        else await page.goto(`${base}/admin?lang=en#site`);
+        await waitForApplication(page);
+        const shell = page.locator(authenticated ? '.blog-admin-shell' : '.blog-auth-shell');
+        await expect(shell).toBeVisible();
+        await expect(shell).toHaveCSS('background-image', 'none');
+        await expect(page.locator('.blog-site-backdrop')).toHaveCount(0);
+        assert.equal(siteReads, 0, 'Admin and login do not fetch public presentation settings');
       }
       await page.setViewportSize({ width: 360, height: 900 });
       const publicSiteUrl = '**/api/v1/site';
@@ -142,14 +257,32 @@ try {
       await page.evaluate(() => document.fonts.ready);
       const featureTop = () => features.evaluate(node => node.offsetTop);
       const before = await featureTop();
-      const banner = page.locator('.favorite-banner video');
+      const banner = page.locator('.toolbox-video');
       await expect(banner).toHaveCount(0);
-      await pendingSite.fulfill({ json: state.site });
+      await expectNeutralToolboxBackground(page);
+      const delayedBackground = image('delayed-backdrop');
+      await page.evaluate(expected => {
+        const nativeDecode = HTMLImageElement.prototype.decode;
+        HTMLImageElement.prototype.decode = function () {
+          const decoded = nativeDecode.call(this);
+          if (this.src !== expected) return decoded;
+          return decoded.then(() => new Promise(resolve => {
+            window.releaseBackdrop = () => {
+              HTMLImageElement.prototype.decode = nativeDecode;
+              resolve();
+            };
+          }));
+        };
+      }, base + delayedBackground);
+      await pendingSite.fulfill({ json: { ...state.site, background_image: delayedBackground } });
       await page.unroute(publicSiteUrl);
       await waitForApplication(page);
       await expect(banner).toHaveAttribute('src', base + videoPath);
       assert.equal(await featureTop(), before, 'Toolbox buttons stay in place when the video is configured');
-      await background(page, '.favorite-banner', image('toolbox_background'));
+      await expect.poll(() => page.evaluate(() => typeof window.releaseBackdrop)).toBe('function');
+      await expectNeutralToolboxBackground(page);
+      await page.evaluate(() => window.releaseBackdrop());
+      await siteBackground(page, delayedBackground);
       await expect(banner).toHaveAttribute('poster', base + image('toolbox_background'));
       await expect(banner).toHaveJSProperty('autoplay', false);
       await expect(banner).toHaveJSProperty('controls', true);
@@ -157,21 +290,33 @@ try {
       await expect.poll(() => banner.evaluate(node => node.videoWidth)).toBe(16);
       state.site.media.toolbox_video = null;
       await page.reload(); await waitForApplication(page);
-      await expect(page.locator('.favorite-banner video')).toHaveCount(0);
-      await background(page, '.favorite-banner', image('toolbox_background'));
+      await expect(page.locator('.toolbox-video')).toHaveCount(0);
+      await siteBackground(page, image('home'));
       await page.evaluate(() => document.fonts.ready);
       assert.equal(await featureTop(), before);
+      const unavailableBackground = image('unavailable-backdrop');
+      await page.route(base + unavailableBackground, route => route.fulfill({ status: 404, body: '' }));
+      await page.route(publicSiteUrl, route => route.fulfill({ json: { ...state.site, background_image: unavailableBackground } }));
+      await page.reload();
+      const unavailablePhoto = page.locator('.blog-site-backdrop > img');
+      await expect(unavailablePhoto).toHaveAttribute('src', base + unavailableBackground);
+      await expect(unavailablePhoto).toHaveJSProperty('complete', true);
+      await expect(unavailablePhoto).toHaveJSProperty('naturalWidth', 0);
+      await expectNeutralToolboxBackground(page);
+      await page.unroute(publicSiteUrl);
       await page.setViewportSize({ width: 1280, height: 900 });
 
       await page.goto(`${base}/admin?lang=en#site`);
-      await expect(page.getByRole('textbox', { name: labels.logo, exact: true })).toHaveValue(image('logo'));
-      await chooseFile(page, labels.logo, { name: 'site-logo.png', mimeType: 'image/png', buffer: fixtureImageBytes });
-      await expect(page.getByRole('textbox', { name: labels.logo, exact: true })).toHaveValue(imageUpload.path);
+      await expect(page.getByRole('textbox', { name: activeImage, exact: true })).toHaveValue(image('love_letter_background'));
+      await chooseFile(page, activeImage, { name: 'letter-cover.png', mimeType: 'image/png', buffer: fixtureImageBytes });
+      await expect(page.getByRole('textbox', { name: activeImage, exact: true })).toHaveValue(imageUpload.path);
       await chooseFile(page, labels.toolbox_video, { name: 'background.webm', mimeType: 'video/webm', buffer: fixtureVideoBytes });
       await expect(page.getByRole('textbox', { name: labels.toolbox_video, exact: true })).toHaveValue(videoUpload.path);
       await page.getByRole('button', { name: 'Save settings', exact: true }).click();
       await expect.poll(() => saved.length).toBe(2);
-      assert.equal(saved[1].media.logo, imageUpload.path); assert.equal(saved[1].media.toolbox_video, videoUpload.path);
+      assert.equal(saved[1].media.love_letter_background, imageUpload.path);
+      assert.equal(saved[1].media.toolbox_video, videoUpload.path);
+      assert.equal(saved[1].media.logo, previousMedia.logo);
 
       holdVideo = true;
       await chooseFile(page, labels.toolbox_video, { name: 'cancelled.webm', mimeType: 'video/webm', buffer: fixtureVideoBytes });
@@ -196,32 +341,39 @@ try {
       await expect(page.getByRole('button', { name: 'Save settings', exact: true })).toBeEnabled();
 
       await page.setViewportSize({ width: 320, height: 640 });
-      const chooseLogo = page.getByRole('button', { name: `Choose file: Upload ${labels.logo}`, exact: true });
-      const clearLogo = page.getByRole('button', { name: `Clear ${labels.logo}`, exact: true });
-      await chooseLogo.focus();
+      const chooseImage = page.getByRole('button', { name: `Choose file: Upload ${activeImage}`, exact: true });
+      const clearImage = page.getByRole('button', { name: `Clear ${activeImage}`, exact: true });
+      await chooseImage.focus();
       await page.keyboard.press('Tab');
-      await expect(clearLogo).toBeFocused();
+      await expect(clearImage).toBeFocused();
       await page.keyboard.press('Enter');
-      await expect(page.getByRole('textbox', { name: labels.logo, exact: true })).toHaveValue('');
-      await expect(logoPreview).toHaveCount(0);
-      await expect(clearLogo).toBeDisabled();
-      await expect(clearLogo).toHaveAttribute('tabindex', '-1');
-      await expect(clearLogo).toBeFocused();
-      await expect(clearLogo).toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole('textbox', { name: activeImage, exact: true })).toHaveValue('');
+      await expect(imagePreview).toHaveCount(0);
+      await expect(clearImage).toBeDisabled();
+      await expect(clearImage).toHaveAttribute('tabindex', '-1');
+      await expect(clearImage).toBeFocused();
+      await expect(clearImage).toBeInViewport({ ratio: 1 });
       await page.keyboard.press('Tab');
-      await expect(page.getByRole('textbox', { name: labels.journey_background, exact: true })).toBeFocused();
+      await expect(page.getByRole('textbox', { name: labels.love_moments_cover, exact: true })).toBeFocused();
       await page.setViewportSize({ width: 1280, height: 900 });
-      for (const key of siteMediaKeys.filter(key => key !== 'logo')) {
-        await page.getByRole('button', { name: `Clear ${labels[key]}`, exact: true }).click();
+      for (const label of Object.values(labels).filter(label => label !== activeImage)) {
+        await page.getByRole('button', { name: `Clear ${label}`, exact: true }).click();
       }
+      await page.locator('summary').filter({ hasText: 'Previous appearance settings' }).click();
+      const clearOldLogo = page.getByRole('button', { name: 'Clear Site logo', exact: true });
+      await expect(clearOldLogo).toHaveAttribute('aria-pressed', 'false');
+      await clearOldLogo.click();
+      await expect(clearOldLogo).toHaveAttribute('aria-pressed', 'true');
+      await page.getByRole('button', { name: 'Clear Background image', exact: true }).click();
       await page.getByRole('button', { name: 'Save settings', exact: true }).click();
       await expect.poll(() => saved.length).toBe(3);
-      assert.deepEqual(saved[2].media, emptySiteMedia());
+      assert.deepEqual(saved[2].media, { ...emptySiteMedia(), ...previousMedia, logo: null });
       await page.goto(`${base}/favorite?tab=friends&lang=en`); await waitForApplication(page);
-      await expect(page.locator('.favorite-banner video')).toHaveCount(0);
+      await expect(page.locator('.toolbox-video')).toHaveCount(0);
+      await expect(page.locator('.blog-site-backdrop')).toHaveCount(0);
       await expect(page.locator('.favorite-banner')).not.toHaveAttribute('style', /__test-media/);
       assert.deepEqual(removedRequests, []); assert.deepEqual(errors, []);
-      console.log(`${engine.name()}: empty media, configured backgrounds/logo/avatar/video, upload/save/reload, cancellation and clearing passed`);
+      console.log(`${engine.name()}: common public background and frost, admin isolation, media upload/save/reload, cancellation and clearing passed`);
     } finally {
       for (const pending of pendingVideos) { pending.resolve(); await pending.route.abort().catch(() => {}); }
       await context.close(); await browser.close();

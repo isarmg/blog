@@ -206,18 +206,27 @@ fn validate_distribution(root: &Path, output: &Path) -> std::result::Result<(), 
                     .strip_prefix(layout::WEB)
                     .is_ok_and(|web| web.starts_with("dist")))
                 || [
+                    ".cargo",
+                    ".git",
+                    ".github",
                     "test",
                     "crates",
                     "tools",
                     "compliance",
+                    "deploy",
                     "docs",
+                    "config",
+                    "state",
+                    "media",
+                    "logs",
+                    "run",
                     layout::VENDOR,
                 ]
                 .iter()
                 .any(|directory| path.starts_with(directory))
         })
     {
-        return Err(DistributionError::AuthoredDirectory);
+        return Err(DistributionError::ProtectedDirectory);
     }
     Ok(())
 }
@@ -257,24 +266,33 @@ fn resolve_distribution(
         }
     })?;
     inventory::physical(ancestor)?;
-    fs::create_dir_all(parent).map_err(|source| DistributionError::CreateParent {
-        path: parent.to_path_buf(),
-        source,
-    })?;
-    if ancestor != parent {
-        inventory::physical(parent)?;
+    let resolved =
+        ancestor
+            .canonicalize()
+            .map_err(|source| DistributionError::CanonicalizeParent {
+                path: ancestor.to_path_buf(),
+                source,
+            })?;
+    let missing = parent
+        .strip_prefix(ancestor)
+        .expect("invariant: existing ancestor is a prefix of the parent");
+    if missing
+        .components()
+        .any(|part| part == std::path::Component::ParentDir)
+    {
+        return Err(DistributionError::UnresolvedParent);
     }
-    let output = parent
-        .canonicalize()
-        .map_err(|source| DistributionError::CanonicalizeParent {
-            path: parent.to_path_buf(),
-            source,
-        })?
-        .join(name);
+    let parent = resolved.join(missing);
+    let output = parent.join(name);
     validate_distribution(root, &output)?;
     if output.to_str().is_none() {
         return Err(DistributionError::NonUnicodeOutput(output));
     }
+    fs::create_dir_all(&parent).map_err(|source| DistributionError::CreateParent {
+        path: parent.clone(),
+        source,
+    })?;
+    inventory::physical(&parent)?;
     Ok(output)
 }
 
@@ -536,7 +554,7 @@ pub(crate) fn build_locked(options: &Options, owner: &BuildLock) -> Result<PathB
         let bytes = serde_json::to_vec(&runtime).expect("invariant: source receipt is JSON");
         (path, bytes)
     });
-    publish_distribution(
+    if let Err(error) = publish_distribution(
         owner,
         &dist,
         &staged,
@@ -544,7 +562,13 @@ pub(crate) fn build_locked(options: &Options, owner: &BuildLock) -> Result<PathB
         receipt
             .as_ref()
             .map(|(path, bytes)| (path.as_path(), bytes.as_slice())),
-    )?;
+    ) {
+        if matches!(error, PublishError::Rollback { .. }) {
+            // The previous distribution may still be in this directory.
+            let _recovery_directory = stage.keep();
+        }
+        return Err(error.into());
+    }
     println!("Built {}", dist.display());
     Ok(dist)
 }

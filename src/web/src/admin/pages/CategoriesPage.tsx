@@ -1,9 +1,10 @@
 import { isDeleted } from "../../api/admin-contracts";
-import { isCategories, isCategory, type Category } from "../../api/contracts";
+import { isCategories, isCategory, isInteger, type Category } from "../../api/contracts";
 import { publicErrorMessage } from "../../api/client";
-import { t } from "@xcss/web/admin-ui/i18n";
+import { t } from "../../shared/i18n";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useAdminApplication } from "@xcss/web/admin-shell";
+import { useTaxonomyNameValidation } from "../taxonomy-name";
+import { useAdminApplication } from "../shell";
 import {
   Button,
   EmptyState,
@@ -13,14 +14,18 @@ import {
   PageHeader,
   Table,
   TextField,
-} from "@xcss/web/admin-ui";
+} from "../ui";
 
 export function CategoriesPage() {
   const { client, notify } = useAdminApplication();
   const [categories, setCategories] = useState<Category[]>([]);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [priority, setPriority] = useState(0);
+  const [priority, setPriority] = useState("0");
+  const [priorityError, setPriorityError] = useState(false);
+  const nameLabel = t("分类名称", "Category name");
+  const nameValidation = useTaxonomyNameValidation(name, nameLabel, 64);
+  const priorityField = useRef<HTMLInputElement>(null);
   const [editing, setEditing] = useState<number | null>(null);
   const [failure, setFailure] = useState("");
   const [refresh, setRefresh] = useState(0);
@@ -76,14 +81,18 @@ export function CategoriesPage() {
     setEditing(item.id);
     setName(item.sort_name);
     setDescription(item.sort_description || "");
-    setPriority(item.priority ?? 0);
+    setPriority(String(item.priority ?? 0));
+    setPriorityError(false);
+    nameValidation.reset();
   }
   function reset() {
     editingId.current = null;
     setEditing(null);
     setName("");
     setDescription("");
-    setPriority(0);
+    setPriority("0");
+    setPriorityError(false);
+    nameValidation.reset();
   }
   async function save(event: React.FormEvent) {
     event.preventDefault();
@@ -92,6 +101,14 @@ export function CategoriesPage() {
       savePending.current
     )
       return;
+    setFailure("");
+    if (!nameValidation.validate()) return;
+    const order = Number(priority);
+    if (!/^[+-]?\d+$/.test(priority) || !isInteger(order)) {
+      setPriorityError(true);
+      priorityField.current?.focus();
+      return;
+    }
     const controller = new AbortController();
     savePending.current = controller;
     setSaving(true);
@@ -107,7 +124,7 @@ export function CategoriesPage() {
           body: JSON.stringify({
             name,
             description: description || null,
-            priority,
+            priority: order,
           }),
         },
       );
@@ -184,7 +201,7 @@ export function CategoriesPage() {
     }
   }
   return (
-    <section className="xcss-content-stack">
+    <section className="blog-content-stack">
       <PageHeader>
         <div>
           <h1>{t("分类管理", "Categories")}</h1>
@@ -195,12 +212,20 @@ export function CategoriesPage() {
           {failure}
         </ErrorState>
       )}
+      {nameValidation.error && (
+        <div id="taxonomy-name-error"><ErrorState>{nameValidation.error}</ErrorState></div>
+      )}
+      {priorityError && (
+        <div id="category-priority-error">
+          <ErrorState>{t("优先级须为可精确表示的整数。", "Priority must be a whole number in the safe integer range.")}</ErrorState>
+        </div>
+      )}
       <fieldset className="admin-form-fieldset" disabled={saving}>
-        <form ref={categoryForm} className="inline-form" onSubmit={(event) => void save(event)}>
-          <FormField label={t("分类名称", "Category name")}>
+        <form ref={categoryForm} className="inline-form admin-padded-inline-form" onSubmit={(event) => void save(event)}>
+          <FormField label={nameLabel}>
             <TextField
               required
-              maxLength={64}
+              {...nameValidation.props}
               value={name}
               onChange={(event) => setName(event.target.value)}
             />
@@ -214,9 +239,14 @@ export function CategoriesPage() {
           </FormField>
           <FormField label={t("优先级", "Priority")}>
             <TextField
-              type="number"
+              ref={priorityField}
+              aria-invalid={priorityError || undefined}
+              aria-describedby={priorityError ? "category-priority-error" : undefined}
               value={priority}
-              onChange={(event) => setPriority(Number(event.target.value) || 0)}
+              onChange={(event) => {
+                setPriority(event.target.value);
+                setPriorityError(false);
+              }}
             />
           </FormField>
           <Button
@@ -252,12 +282,12 @@ export function CategoriesPage() {
                   <td className="admin-wrapping-cell">{item.sort_description || "—"}</td>
                   <td>{item.priority ?? 0}</td>
                   <td>
-                    <div className="xcss-actions">
+                    <div className="blog-actions">
                       <Button onClick={() => edit(item)}>
                         {t("编辑", "Edit")}
                       </Button>
                       <Button
-                        className="xcss-danger"
+                        className="blog-danger"
                         aria-disabled={deleting !== null}
                         tabIndex={deleting !== null ? -1 : undefined}
                         onClick={(event) => void remove(item.id, event.currentTarget)}

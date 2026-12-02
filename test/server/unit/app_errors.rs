@@ -108,6 +108,7 @@ async fn database_readiness_reports_closed_pool_without_exposing_a_diagnostic() 
                 .unwrap();
             let response = app.clone().oneshot(probe).await.unwrap();
             assert_eq!(response.status(), status);
+            assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
             assert_eq!(response.headers()[header::CONTENT_TYPE], "application/json");
             assert_eq!(
                 response.headers()[header::CONTENT_LENGTH],
@@ -150,6 +151,7 @@ async fn database_health_checks_the_pool_after_a_successful_probe() {
             .unwrap();
         let response = app.clone().oneshot(request).await.unwrap();
         assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
         assert_eq!(response.headers()[header::CONTENT_TYPE], "application/json");
         assert_eq!(
             response.headers()[header::CONTENT_LENGTH],

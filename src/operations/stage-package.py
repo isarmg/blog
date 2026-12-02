@@ -185,9 +185,6 @@ def build(binary, metadata, output, *, kind='candidate'):
             write(stage / name, value.encode(), 0o755)
         write(stage / 'share/config/config.json.example', package.read_regular(SOURCE / 'deploy/linux-x86_64/config.json.example'))
         stage_documentation(stage / 'share', identity['source_revision'], source=SOURCE)
-        for path in sorted((SOURCE / 'compliance').rglob('*')):
-            if path.is_file():
-                write(stage / 'share' / path.relative_to(SOURCE), package.read_regular(path))
         stage_vendor_licenses(stage / 'share/licenses/vendor', SOURCE / 'vendor')
         for origin in ('src/application/LICENSE', 'src/tools/assets/LICENSE'):
             write(stage / 'share/licenses' / origin, package.read_regular(SOURCE / origin))

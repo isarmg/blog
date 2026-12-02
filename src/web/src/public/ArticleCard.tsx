@@ -1,5 +1,5 @@
-import { offsetServerCornerPath } from "@xcss/web/admin-ui/server-corners";
-import { t } from "@xcss/web/admin-ui/i18n";
+import { offsetServerCornerPath } from "../shared/surface-geometry";
+import { t } from "../shared/i18n";
 import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import type { ArticleSummary } from "../api/contracts";
 import { languageHref } from "../shared/language";

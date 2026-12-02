@@ -1,0 +1,66 @@
+.public-site.public-page {
+  --public-field-edge: color-mix(in srgb, var(--public-ink) 45%, var(--public-surface));
+}
+
+.public-site.public-page :is(.search-form, .password-form, .comment-form) :is(input, textarea),
+.public-site.public-page .message-form-wrap input {
+  min-inline-size: 0;
+  min-block-size: 44px;
+  border: 1px solid var(--public-field-edge);
+  color: var(--public-text);
+  background-color: var(--public-surface);
+}
+
+.public-site.public-page :is(.search-form, .password-form, .comment-form) :is(input, textarea):focus,
+.public-site.public-page .message-form-wrap input:focus {
+  border-color: var(--public-accent);
+}
+
+.public-site.public-page :is(.search-form, .password-form, .comment-form)
+:is(input, textarea):is([aria-invalid="true"], :user-invalid) {
+  border-color: var(--public-rose);
+}
+
+@media (forced-colors: none) {
+  .public-site.public-page:not(.theme-dark)
+  :is(.aside-search, .search-form, .password-form, .comment-form) :is(input, textarea)::placeholder {
+    color: var(--public-text);
+    opacity: 1;
+  }
+}
+
+.public-site.public-page .search-form {
+  align-items: stretch;
+  gap: clamp(.5rem, 2vw, .8rem);
+}
+.public-site.public-page .search-form input { min-block-size: 48px; }
+
+.public-site.public-page :is(.search-form button, .password-form button, .comment-form > button[type="submit"]) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 44px;
+}
+.public-site.public-page .search-form button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .public-site.public-page :is(.search-form button, .password-form button, .comment-form > button[type="submit"], .travel-more):enabled:hover {
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, currentColor 35%, transparent);
+  }
+}
+.public-site.public-page .public-main button:not(:disabled, [aria-disabled="true"]):active {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, currentColor 70%, transparent);
+}
+.public-site.public-page .public-header :is(nav > a, button):active {
+  text-decoration: underline;
+  text-decoration-thickness: .14em;
+  text-underline-offset: .3em;
+}
+
+.public-site.public-page :is(.article-markdown, .article-copyright-dialog, .friend-site-info, .love-story-card) a[href] {
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}

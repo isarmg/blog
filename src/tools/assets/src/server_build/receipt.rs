@@ -64,6 +64,25 @@ fn sha(value: &str) -> bool {
             .all(|b| b.is_ascii_digit() || matches!(b, b'a'..=b'f'))
 }
 
+fn valid_version(value: &str) -> bool {
+    let (core, suffix) = value
+        .split_once(['-', '+'])
+        .map_or((value, None), |(core, suffix)| (core, Some(suffix)));
+    let mut components = core.splitn(3, '.');
+    let valid_core = (0..3).all(|_| {
+        components
+            .next()
+            .is_some_and(|part| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()))
+    });
+    valid_core
+        && suffix.is_none_or(|suffix| {
+            !suffix.is_empty()
+                && suffix
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-'))
+        })
+}
+
 fn embedded_metadata(binary: &[u8], encoded: &[u8], sha256: &str) -> bool {
     memchr::memmem::find(binary, encoded).is_some()
         && memchr::memmem::find(binary, sha256.as_bytes()).is_some()
@@ -171,9 +190,7 @@ fn validate_identity(identity: &Identity) -> Result<()> {
             }
         }
     }
-    let version_pattern = regex::Regex::new(r"^\d+\.\d+\.\d+(?:[-+][a-zA-Z0-9.-]+)?$")
-        .expect("invariant: product version regex is valid");
-    if !version_pattern.is_match(&identity.version) {
+    if !valid_version(&identity.version) {
         return Err(NativeBuildError::InvalidVersion);
     }
     Ok(())

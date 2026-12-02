@@ -111,7 +111,7 @@ try {
       const publicAccess = page.getByRole('checkbox', { name: /^Public access/ });
       await expect(publicAccess).toBeFocused();
       await expect(publicAccess).toHaveCSS('outline-style', 'solid');
-      await expect(publicAccess).toHaveCSS('outline-width', '3px');
+      await expect(publicAccess).toHaveCSS('outline-width', '1px');
       await page.keyboard.press('Space');
       await expect(publicAccess).not.toBeChecked();
       await expect(publicAccess).toBeFocused();

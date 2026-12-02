@@ -1,17 +1,17 @@
-export const siteMediaFields = [
-  ['logo', '网站标识', 'Site logo'],
-  ['journey_background', '游记背景', 'Journey background'],
-  ['journal_background', '随笔背景', 'Journal background'],
-  ['guestbook_background', '留言板背景', 'Message board background'],
-  ['love_letter_background', '恋爱信笺背景', 'Love letter background'],
-  ['love_moments_cover', '恋爱回忆封面', 'Love moments cover'],
-  ['love_photos_cover', '恋爱相册封面', 'Love photos cover'],
-  ['love_wishes_cover', '恋爱祝福封面', 'Love wishes cover'],
-  ['toolbox_background', '百宝箱背景图片', 'Toolbox background image'],
-  ['toolbox_video', '百宝箱背景视频', 'Toolbox background video'],
+export const siteMediaKeys = [
+  "logo",
+  "journey_background",
+  "journal_background",
+  "guestbook_background",
+  "love_letter_background",
+  "love_moments_cover",
+  "love_photos_cover",
+  "love_wishes_cover",
+  "toolbox_background",
+  "toolbox_video",
 ] as const;
 
-export type SiteMediaKey = (typeof siteMediaFields)[number][0];
+export type SiteMediaKey = (typeof siteMediaKeys)[number];
 export type SiteMedia = Record<SiteMediaKey, string | null>;
 
 function parseUrl(value: string | null | undefined, relativeTo?: string) {

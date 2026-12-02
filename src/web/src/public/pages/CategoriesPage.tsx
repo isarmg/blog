@@ -5,18 +5,15 @@ import {
   isPublicLabels,
   type ArticleSummary,
 } from "../../api/contracts";
-import { t } from "@xcss/web/admin-ui/i18n";
+import { t } from "../../shared/i18n";
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { ArticleListCard } from "../ArticleCard";
 import { BrowseError, BrowsePager, useBrowseFocus } from "../BrowsePager";
 import { PublicPageLayout } from "../PublicPageLayout";
 import { publicCorner, useCornerRef } from "../public-corners";
 import { languageHref } from "../../shared/language";
-import {
-  useBrowseParams,
-  useCorrectedPage,
-  useBrowseData,
-} from "../browse";
+import { useBrowseParams, useCorrectedPage } from "../browse";
+import { useResource } from "../../shared/use-resource";
 
 function articleExcerpt(value: string | null): string {
   if (!value) return "";
@@ -96,12 +93,12 @@ export function CategoriesPage() {
   const initialLabel = Number(params.get("label_id") || 0);
   const selected = Number.isInteger(initial) ? initial : 0,
     label = Number.isInteger(initialLabel) ? initialLabel : 0;
-  const categoryData = useBrowseData(
+  const categoryData = useResource(
     "/api/v1/categories",
     isCategories,
     t("分类加载失败", "Unable to load categories"),
   );
-  const labelData = useBrowseData(
+  const labelData = useResource(
     selected > 0 ? `/api/v1/labels?sort_id=${selected}` : null,
     isPublicLabels,
     t("标签加载失败", "Unable to load tags"),
@@ -112,7 +109,7 @@ export function CategoriesPage() {
       : selected > 0
         ? `&sort_id=${selected}${label > 0 ? `&label_id=${label}` : ""}`
         : "";
-  const articleData = useBrowseData(
+  const articleData = useResource(
     `/api/v1/articles?page=${page}&size=12${filter}`,
     isArticlePage,
     t("文章加载失败", "Unable to load articles"),

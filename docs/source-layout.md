@@ -15,7 +15,7 @@ cargo +1.100.0 metadata --locked --offline --format-version 1 --no-deps
 
 校验器将每个 vendor 目录的归档摘要与 Cargo.lock 核对，并校验 Cargo 生成的 `.cargo-checksum.json` 中的文件清单和 SHA-256。发布和候选包流程以 `cargo audit --file Cargo.lock --deny yanked` 审计锁文件中的包身份。
 
-资源和候选包的源码收据绑定工作区配置、锁文件、实际源码、测试输入和许可材料。前端收据包含 React、样式、npm 锁文件及各输出文件的摘要。第一方整合代码的来源快照和许可证记录保存在 `compliance/`。
+资源和候选包的源码收据绑定工作区配置、锁文件、实际源码、测试输入和许可材料。前端收据为 React 源码、样式、本地字体、npm 锁文件及各输出文件记录摘要。字体许可证与字体文件位于同一目录，发布打包时核对嵌入资源中的许可证摘要。
 
 ## 更新依赖
 

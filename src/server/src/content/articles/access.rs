@@ -1,7 +1,12 @@
 //! Public article reads, password verification, and bounded password work.
 use super::{ArticleAudience, ArticleDetail, load_article, record_article_view};
 use crate::{ApiResult, AppError, AppState, absent, invalid};
-use axum::{Json, extract::State, http::Method};
+use axum::{
+    Json,
+    extract::State,
+    http::{Method, header},
+    response::IntoResponse,
+};
 use blog_application::{
     admin_auth::{Password, verify_password},
     error::HttpStatus,
@@ -48,7 +53,7 @@ pub(super) async fn unlock_article(
     State(state): State<AppState>,
     Path(id): Path<i64>,
     crate::ContractJson(input): crate::ContractJson<UnlockRequest>,
-) -> ApiResult<ArticleDetail> {
+) -> Result<impl IntoResponse, AppError> {
     if input.password.len() > 1024 {
         return Err(invalid("访问密码无效"));
     }
@@ -75,7 +80,7 @@ pub(super) async fn unlock_article(
             HttpStatus::Forbidden,
             "文章访问权限已变更，请重试",
         ))?;
-    Ok(Json(article))
+    Ok(([(header::CACHE_CONTROL, "no-store")], Json(article)))
 }
 
 async fn run_password_job<T: Send + 'static>(

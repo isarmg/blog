@@ -64,7 +64,7 @@ try {
       let author = 'Original author', letter = { recipient: '', sender: '', content: '', is_public: false }, media = [];
       let fileUploadAttempts = 0, fileListReads = 0;
       let family = {
-        id: 1, bg_cover: null, man_cover: null, woman_cover: null, man_name: 'Reader', woman_name: 'Writer',
+        id: 1, bg_cover: '/__test-media/old-family-background.png', man_cover: null, woman_cover: null, man_name: 'Reader', woman_name: 'Writer',
         timing: '2024-01-01', countdown_title: null, countdown_time: null, family_info: 'Original introduction', status: 1,
       };
       let notes = [{ id: 1, user_id: 1, username: author, content: 'Existing note', image_path: null, is_public: 1, create_time: '2026-10-12 04:05:06' }];
@@ -189,7 +189,7 @@ try {
       await page.goto(`${base}/admin?lang=en#site`);
       const authorName = page.getByLabel('Site owner display name', { exact: true });
       const saveSettings = page.getByRole('button', { name: 'Save settings', exact: true });
-      const randomCovers = page.getByRole('textbox', { name: 'Random covers', exact: true });
+      const lastMediaPicker = page.getByRole('button', { name: 'Choose file: Upload Toolbox background video', exact: true });
       const authorMessage = 'The site owner display name must contain 1–100 characters';
       const authorError = page.getByRole('alert').filter({ hasText: authorMessage });
       for (const [invalid, rapid] of [['   ', false], ['😀'.repeat(99) + 'ab', false], ['   ', true]]) {
@@ -203,14 +203,14 @@ try {
             window.rapidAuthorSave = event.key === 'Enter' && event.isTrusted && document.activeElement === button;
           }, { once: true }));
           // Start the native focus just after a frame, then Tab and Enter without a round trip.
-          await randomCovers.evaluate(node => new Promise(resolve => requestAnimationFrame(() => {
+          await lastMediaPicker.evaluate(node => new Promise(resolve => requestAnimationFrame(() => {
             setTimeout(() => { node.focus(); resolve(); }, 0);
           })));
           await page.keyboard.press('Tab+Enter');
           assert.equal(await page.evaluate(() => window.rapidAuthorSave), true, 'Trusted rapid Enter activates focused Save');
           await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
         } else {
-          await randomCovers.focus();
+          await lastMediaPicker.focus();
           await page.keyboard.press('Tab');
           await expect(saveSettings).toBeFocused();
           await page.keyboard.press('Enter');
@@ -284,7 +284,7 @@ try {
       await authorName.fill(fullLengthName);
       await expect(authorError).toHaveCount(0);
       await expect(authorName).not.toHaveAttribute('aria-invalid', 'true');
-      await randomCovers.focus();
+      await lastMediaPicker.focus();
       await page.keyboard.press('Tab');
       await expect(saveSettings).toBeFocused();
       await page.keyboard.press('Enter');
@@ -334,7 +334,7 @@ try {
         resource_type: 'image', size: 8, status: 1, create_time: null };
       media.push(other);
       await selectImageWithoutMimeType(page.locator('input[type=file]'), fileName);
-      const filePicker = page.getByRole('button', { name: 'Choose file: Upload image (PNG, JPEG, GIF, WebP)', exact: true });
+      const filePicker = page.getByRole('button', { name: 'Choose file: Image (PNG/JPEG/GIF/WebP)', exact: true });
       const uploadFile = page.getByRole('button', { name: 'Upload', exact: true });
       await filePicker.focus();
       await page.keyboard.press('Tab');
@@ -442,7 +442,17 @@ try {
       await expect(content).toHaveValue('Update 1');
       await page.setViewportSize({ width: 320, height: 900 });
       await content.fill('Edited oldest update');
-      await page.getByLabel('Update time (UTC)', { exact: true }).fill('2026-10-12T06:07:08');
+      const updateTime = page.getByLabel('Update time (UTC)', { exact: true });
+      const saveUpdate = page.getByRole('button', { name: 'Save changes', exact: true });
+      await updateTime.evaluate(input => {
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+        setter.call(input, '10000-01-01T00:00:00');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      await saveUpdate.click();
+      await expect(page.getByRole('alert')).toContainText('Enter a valid UTC date and time.');
+      assert.ok(!mutations.some(item => item.path === '/api/v1/content/articles/1/news/1'));
+      await updateTime.fill('2026-10-12T06:07:08');
       failNewsPage = 5; await previous.click(); await expect(page.getByRole('alert').first()).toContainText('Unable to load article updates');
       await expect(previous).toBeEnabled();
       await expect(content).toHaveValue('Edited oldest update'); await page.getByRole('button', { name: 'Try again', exact: true }).click(); await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toBeEnabled();
@@ -475,6 +485,13 @@ try {
       const familyWrites = mutations.filter(item => item.path === '/api/v1/content/family/1');
       assert.equal(familyWrites.length, 2);
       assert.deepEqual(familyWrites[1], familyWrites[0]);
+      assert.equal(family.bg_cover, '/__test-media/old-family-background.png');
+      const clearOldFamilyCover = page.getByRole('button', { name: 'Clear old background image on save', exact: true });
+      await clearOldFamilyCover.click();
+      await expect(clearOldFamilyCover).toHaveAttribute('aria-pressed', 'true');
+      await familySave.click();
+      await expect(clearOldFamilyCover).toHaveCount(0);
+      assert.equal(family.bg_cover, null);
 
       await page.setViewportSize({ width: 320, height: 640 });
       await page.goto(`${base}/admin?lang=en#letter`); await page.getByLabel('Recipient', { exact: true }).fill('Reading friend'); await page.getByLabel('Sender', { exact: true }).fill('Named author');

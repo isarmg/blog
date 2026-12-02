@@ -1,9 +1,10 @@
-import { isApiClientError } from "@xcss/web/http-client";
-import { t } from "@xcss/web/admin-ui/i18n";
+import { isApiClientError } from "../../api/http-client";
+import { t } from "../../shared/i18n";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { publicErrorMessage, request } from "../../api/client";
 import { isArticle, isArticleAccess, type Article } from "../../api/contracts";
 import { PublicPageLayout } from "../PublicPageLayout";
+import { BrowseError } from "../BrowsePager";
 import { publicCorner, useCornerRef } from "../public-corners";
 import { ReadingArticle } from "./ReadingArticle";
 
@@ -114,8 +115,6 @@ function ArticlePage({ articleId }: { articleId: string }) {
   return (
     <PublicPageLayout
       title={article?.article_title || t("文章", "Articles")}
-      cover={article?.article_cover}
-      deferFallbackCover={view.kind === "loading"}
       articleMeta={article ? {
         author: article.username,
         date: article.create_time,
@@ -125,15 +124,13 @@ function ArticlePage({ articleId }: { articleId: string }) {
       } : null}
     >
       {view.kind === "failure" && (
-        <p role="alert">
-          {view.message}{" "}
-          <button ref={publicCorner.control} type="button" onClick={() => {
+        <BrowseError
+          error={view.message}
+          onRetry={() => {
             setView({ kind: "loading" });
             setAttempt({ step: view.retry });
-          }}>
-            {t("重试", "Try again")}
-          </button>
-        </p>
+          }}
+        />
       )}
       {view.kind === "loading" && (
         <p className="public-loading" role="status">
