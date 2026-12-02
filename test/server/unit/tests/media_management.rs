@@ -9,19 +9,13 @@ async fn get(app: &Router, path: &str) -> Response {
         .unwrap()
 }
 
-async fn upload(app: &Router, session: &(String, String), marker: &str) -> Value {
+async fn upload(app: &Router, session: &AdminSession, marker: &str) -> Value {
     let bytes = [b"\x89PNG\r\n\x1a\n".as_slice(), marker.as_bytes()].concat();
     let response = app
         .clone()
         .oneshot(
-            Request::builder()
-                .method("POST")
-                .uri("/api/v1/content/upload")
-                .header(header::HOST, "127.0.0.1:18881")
-                .header(header::ORIGIN, "http://127.0.0.1:18881")
-                .header("sec-fetch-site", "same-origin")
-                .header(header::COOKIE, &session.0)
-                .header("x-csrf-token", &session.1)
+            session
+                .request("POST", "/api/v1/content/upload")
                 .header(header::CONTENT_TYPE, "image/png")
                 .header("x-file-name", "fixture.png")
                 .body(Body::from(bytes))
@@ -33,7 +27,7 @@ async fn upload(app: &Router, session: &(String, String), marker: &str) -> Value
     body_json(response).await
 }
 
-async fn remove(app: &Router, session: &(String, String), image: &Value) -> Response {
+async fn remove(app: &Router, session: &AdminSession, image: &Value) -> Response {
     admin(
         app,
         session,
@@ -225,7 +219,7 @@ async fn unused_media_requires_auth_csrf_and_current_object_identity_then_really
                 .header(header::HOST, "127.0.0.1:18881")
                 .header(header::ORIGIN, "http://127.0.0.1:18881")
                 .header("sec-fetch-site", "same-origin")
-                .header(header::COOKIE, &session.0)
+                .header(header::COOKIE, &session.cookie)
                 .header(header::CONTENT_TYPE, "application/json")
                 .body(Body::from(json!({"path":image["path"]}).to_string()))
                 .unwrap(),
@@ -734,7 +728,7 @@ async fn removed_public_pages_and_member_management_routes_are_absent() {
 
 async fn upload_video_bytes(
     app: &Router,
-    session: &(String, String),
+    session: &AdminSession,
     bytes: Vec<u8>,
     content_type: &str,
 ) -> Response {
@@ -743,21 +737,15 @@ async fn upload_video_bytes(
 
 async fn upload_video_with_filename(
     app: &Router,
-    session: &(String, String),
+    session: &AdminSession,
     bytes: Vec<u8>,
     content_type: &str,
     filename: &str,
 ) -> Response {
     app.clone()
         .oneshot(
-            Request::builder()
-                .method("POST")
-                .uri("/api/v1/content/upload-video")
-                .header(header::HOST, "127.0.0.1:18881")
-                .header(header::ORIGIN, "http://127.0.0.1:18881")
-                .header("sec-fetch-site", "same-origin")
-                .header(header::COOKIE, &session.0)
-                .header("x-csrf-token", &session.1)
+            session
+                .request("POST", "/api/v1/content/upload-video")
                 .header(header::CONTENT_TYPE, content_type)
                 .header("x-file-name", filename)
                 .body(Body::from(bytes))
@@ -1128,14 +1116,8 @@ async fn uploads_reject_malformed_names_without_publishing_media() {
         let response = app
             .clone()
             .oneshot(
-                Request::builder()
-                    .method("POST")
-                    .uri("/api/v1/content/upload")
-                    .header(header::HOST, "127.0.0.1:18881")
-                    .header(header::ORIGIN, "http://127.0.0.1:18881")
-                    .header("sec-fetch-site", "same-origin")
-                    .header(header::COOKIE, &session.0)
-                    .header("x-csrf-token", &session.1)
+                session
+                    .request("POST", "/api/v1/content/upload")
                     .header(header::CONTENT_TYPE, "image/png")
                     .header("x-file-name", name)
                     .body(Body::from(b"\x89PNG\r\n\x1a\nfixture".as_slice()))

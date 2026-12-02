@@ -1,9 +1,37 @@
 use crate::{ApiResult, AppError, AppState, DeletionReceipt, absent, invalid};
-use axum::{Json, extract::State};
+use axum::{
+    Json, Router,
+    extract::State,
+    routing::{get, post, put},
+};
 use blog_application::admin_core::AuthenticatedIdentity;
 use blog_application::error::HttpStatus;
 use blog_application::server_cli::{ContractPath as Path, ContractQuery as Query};
 use serde::{Deserialize, Serialize};
+
+pub(super) fn public_routes() -> Router<AppState> {
+    Router::new()
+        .route("/api/v1/categories", get(categories))
+        .route("/api/v1/site/stats", get(public_site_stats))
+        .route("/api/v1/labels", get(public_labels))
+}
+
+pub(super) fn admin_routes() -> Router<AppState> {
+    Router::new()
+        .route("/api/v1/content/categories", post(create_category))
+        .route(
+            "/api/v1/content/categories/{id}",
+            put(update_category).delete(delete_category),
+        )
+        .route(
+            "/api/v1/content/labels",
+            get(admin_labels).post(create_label),
+        )
+        .route(
+            "/api/v1/content/labels/{id}",
+            put(update_label).delete(delete_label),
+        )
+}
 
 fn taxonomy_name(raw: &str, limit: usize) -> Option<&str> {
     if raw.chars().nth(limit).is_some() {
@@ -28,7 +56,7 @@ macro_rules! article_counts_by {
 }
 
 #[derive(Serialize, sqlx::FromRow)]
-pub(super) struct Category {
+struct Category {
     id: i64,
     sort_name: String,
     sort_description: Option<String>,
@@ -36,11 +64,11 @@ pub(super) struct Category {
     article_count: i64,
 }
 #[derive(Serialize, sqlx::FromRow)]
-pub(super) struct PublicSiteStats {
+struct PublicSiteStats {
     article_count: i64,
     view_count: i64,
 }
-pub(super) async fn public_site_stats(State(state): State<AppState>) -> ApiResult<PublicSiteStats> {
+async fn public_site_stats(State(state): State<AppState>) -> ApiResult<PublicSiteStats> {
     // Computing all displayed totals in rowid order avoids date-index lookups.
     Ok(Json(
         sqlx::query_as(concat!(
@@ -52,7 +80,7 @@ pub(super) async fn public_site_stats(State(state): State<AppState>) -> ApiResul
         .await?,
     ))
 }
-pub(super) async fn categories(State(state): State<AppState>) -> ApiResult<Vec<Category>> {
+async fn categories(State(state): State<AppState>) -> ApiResult<Vec<Category>> {
     Ok(Json(
         sqlx::query_as(concat!(
             "SELECT s.id,s.sort_name,s.sort_description,s.priority,COALESCE(counts.article_count,0) AS article_count
@@ -66,18 +94,18 @@ pub(super) async fn categories(State(state): State<AppState>) -> ApiResult<Vec<C
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct LabelQuery {
+struct LabelQuery {
     sort_id: Option<i64>,
 }
 #[derive(Serialize, sqlx::FromRow)]
-pub(super) struct PublicLabel {
+struct PublicLabel {
     id: i64,
     sort_id: i64,
     label_name: String,
     label_description: Option<String>,
     article_count: i64,
 }
-pub(super) async fn public_labels(
+async fn public_labels(
     State(state): State<AppState>,
     Query(query): Query<LabelQuery>,
 ) -> ApiResult<Vec<PublicLabel>> {
@@ -100,12 +128,12 @@ pub(super) async fn public_labels(
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct CategoryInput {
+struct CategoryInput {
     name: String,
     description: Option<String>,
     priority: Option<i64>,
 }
-pub(super) async fn create_category(
+async fn create_category(
     State(state): State<AppState>,
     axum::Extension(identity): axum::Extension<AuthenticatedIdentity>,
     crate::ContractJson(input): crate::ContractJson<CategoryInput>,
@@ -124,7 +152,7 @@ pub(super) async fn create_category(
     transaction.commit().await?;
     Ok(Json(category))
 }
-pub(super) async fn update_category(
+async fn update_category(
     State(state): State<AppState>,
     axum::Extension(identity): axum::Extension<AuthenticatedIdentity>,
     Path(id): Path<i64>,
@@ -149,7 +177,7 @@ pub(super) async fn update_category(
     transaction.commit().await?;
     Ok(Json(category))
 }
-pub(super) async fn delete_category(
+async fn delete_category(
     State(state): State<AppState>,
     axum::Extension(identity): axum::Extension<AuthenticatedIdentity>,
     Path(id): Path<i64>,
@@ -195,13 +223,13 @@ pub(super) async fn delete_category(
 }
 
 #[derive(Serialize, sqlx::FromRow)]
-pub(super) struct AdminLabel {
+struct AdminLabel {
     id: i64,
     sort_id: i64,
     label_name: String,
     label_description: Option<String>,
 }
-pub(super) async fn admin_labels(State(state): State<AppState>) -> ApiResult<Vec<AdminLabel>> {
+async fn admin_labels(State(state): State<AppState>) -> ApiResult<Vec<AdminLabel>> {
     Ok(Json(
         sqlx::query_as::<_, AdminLabel>(
             "SELECT id,sort_id,label_name,label_description FROM label ORDER BY sort_id,id",
@@ -212,12 +240,12 @@ pub(super) async fn admin_labels(State(state): State<AppState>) -> ApiResult<Vec
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct LabelInput {
+struct LabelInput {
     sort_id: i64,
     name: String,
     description: Option<String>,
 }
-pub(super) async fn create_label(
+async fn create_label(
     State(state): State<AppState>,
     axum::Extension(identity): axum::Extension<AuthenticatedIdentity>,
     crate::ContractJson(input): crate::ContractJson<LabelInput>,
@@ -238,7 +266,7 @@ pub(super) async fn create_label(
     transaction.commit().await?;
     Ok(Json(label))
 }
-pub(super) async fn update_label(
+async fn update_label(
     State(state): State<AppState>,
     axum::Extension(identity): axum::Extension<AuthenticatedIdentity>,
     Path(id): Path<i64>,
@@ -277,7 +305,7 @@ pub(super) async fn update_label(
     transaction.commit().await?;
     Ok(Json(label))
 }
-pub(super) async fn delete_label(
+async fn delete_label(
     State(state): State<AppState>,
     axum::Extension(identity): axum::Extension<AuthenticatedIdentity>,
     Path(id): Path<i64>,

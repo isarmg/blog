@@ -1,47 +1,22 @@
 //! Verify the canonical, binary-bound asset inventory and build identity.
 use super::{
-    NativeBuildError, NativeMode, Result, SourceStamp, TARGET,
+    BuildMode, NativeBuildError, Result, SourceStamp, TARGET,
     artifact::{path, read},
     name,
-    source::revision,
 };
 use crate::inventory::sha as digest;
+#[cfg(test)]
+use blog_build_contract::manifest::AssetRecord;
+use blog_build_contract::{
+    identity::BuildIdentity,
+    is_sha256_hex,
+    manifest::{AssetManifest, MAX_ASSET_BYTES},
+};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeSet, path::Path};
 
 const RECEIPT_FORMAT: &str = "blog-assets-receipt-v1";
 
-// Member order is part of the existing canonical, binary-bound receipt format.
-#[derive(Debug, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-struct Asset {
-    path: String,
-    content_type: String,
-    size: u64,
-    sha256: String,
-}
-#[derive(Debug, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-struct Inventory {
-    format: String,
-    files: Vec<Asset>,
-}
-#[derive(Debug, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-struct Identity {
-    format: String,
-    product: String,
-    version: String,
-    source_revision: String,
-    target: String,
-    web_assets_sha256: String,
-    source_dirty: bool,
-    source_tree_sha256: String,
-    build_mode: NativeMode,
-    schema_sha256: String,
-    #[serde(rename = "core_source_sha256")]
-    application_source_sha256: String,
-}
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Receipt {
@@ -49,19 +24,12 @@ pub(super) struct Receipt {
     binary_sha256: String,
     inventory_sha256: String,
     identity_sha256: String,
-    inventory: Inventory,
-    identity: Identity,
+    inventory: AssetManifest,
+    identity: BuildIdentity,
 }
 
 pub(super) fn canonical_json(value: &impl Serialize) -> Vec<u8> {
     serde_json::to_vec(value).expect("invariant: receipt metadata serializes to JSON")
-}
-
-fn sha(value: &str) -> bool {
-    value.len() == 64
-        && value
-            .bytes()
-            .all(|b| b.is_ascii_digit() || matches!(b, b'a'..=b'f'))
 }
 
 fn valid_version(value: &str) -> bool {
@@ -88,13 +56,8 @@ fn embedded_metadata(binary: &[u8], encoded: &[u8], sha256: &str) -> bool {
         && memchr::memmem::find(binary, sha256.as_bytes()).is_some()
 }
 
-fn verify_assets(inventory: &Inventory, dist: &Path, binary: &[u8]) -> Result<()> {
-    if inventory.format != "blog-browser-assets-v1"
-        || inventory.files.is_empty()
-        || inventory.files.len() > 16384
-    {
-        return Err(NativeBuildError::InvalidInventory);
-    }
+fn verify_assets(inventory: &AssetManifest, dist: &Path, binary: &[u8]) -> Result<()> {
+    inventory.validate()?;
     let mut actual = crate::inventory::walk(dist)?
         .into_iter()
         .map(|path| {
@@ -104,13 +67,9 @@ fn verify_assets(inventory: &Inventory, dist: &Path, binary: &[u8]) -> Result<()
             )
         })
         .collect::<std::result::Result<BTreeSet<_>, _>>()?;
-    let mut previous = "";
     for asset in &inventory.files {
-        if asset.path.as_str() <= previous || !sha(&asset.sha256) || asset.content_type.is_empty() {
-            return Err(NativeBuildError::InvalidAssetEntry);
-        }
         let source = path(dist, &asset.path)?;
-        let bytes = read(&source, 256 * 1024 * 1024)?;
+        let bytes = read(&source, MAX_ASSET_BYTES)?;
         if bytes.len() as u64 != asset.size
             || digest(&bytes) != asset.sha256
             || !actual.remove(&asset.path)
@@ -120,7 +79,6 @@ fn verify_assets(inventory: &Inventory, dist: &Path, binary: &[u8]) -> Result<()
         if memchr::memmem::find(binary, &bytes).is_none() {
             return Err(NativeBuildError::MissingEmbeddedAsset(asset.path.clone()));
         }
-        previous = &asset.path;
     }
     if !actual.is_empty() {
         return Err(NativeBuildError::UnlistedAssets);
@@ -139,9 +97,9 @@ pub fn verify(binary: &Path, dist: &Path, receipt_file: &Path) -> Result<()> {
     if canonical_json(&receipt) != encoded || receipt.format != RECEIPT_FORMAT {
         return Err(NativeBuildError::NoncanonicalReceipt);
     }
-    if !sha(&receipt.binary_sha256)
-        || !sha(&receipt.inventory_sha256)
-        || !sha(&receipt.identity_sha256)
+    if !is_sha256_hex(&receipt.binary_sha256)
+        || !is_sha256_hex(&receipt.inventory_sha256)
+        || !is_sha256_hex(&receipt.identity_sha256)
     {
         return Err(NativeBuildError::InvalidReceiptDigest);
     }
@@ -164,31 +122,13 @@ pub fn verify(binary: &Path, dist: &Path, receipt_file: &Path) -> Result<()> {
     verify_assets(&receipt.inventory, dist, &bytes)
 }
 
-fn validate_identity(identity: &Identity) -> Result<()> {
-    if identity.format != "blog-build-v1"
-        || !name(&identity.product)
-        || identity.target != TARGET
-        || !sha(&identity.web_assets_sha256)
-        || !sha(&identity.source_tree_sha256)
-        || !sha(&identity.schema_sha256)
-        || !sha(&identity.application_source_sha256)
-    {
+fn validate_identity(identity: &BuildIdentity) -> Result<()> {
+    identity.validate()?;
+    if !name(&identity.product) || identity.target != TARGET {
         return Err(NativeBuildError::InvalidIdentity);
     }
-    match identity.build_mode {
-        NativeMode::Development => {
-            if identity.source_revision != "unbound" {
-                return Err(NativeBuildError::InvalidIdentityRevision);
-            }
-        }
-        NativeMode::Candidate | NativeMode::Release => {
-            if !revision(&identity.source_revision) {
-                return Err(NativeBuildError::InvalidIdentityRevision);
-            }
-            if identity.build_mode == NativeMode::Release && identity.source_dirty {
-                return Err(NativeBuildError::DirtyRelease);
-            }
-        }
+    if identity.source_dirty.is_none() {
+        return Err(NativeBuildError::MissingReceiptSourceStamp);
     }
     if !valid_version(&identity.version) {
         return Err(NativeBuildError::InvalidVersion);
@@ -203,7 +143,7 @@ pub(super) fn read_compiled(
     package: &str,
     revision: &str,
     stamp: &SourceStamp,
-    mode: NativeMode,
+    mode: BuildMode,
 ) -> Result<Receipt> {
     let inventory_bytes = read(
         &receipt_directory.join(format!("{package}-web-assets.json")),
@@ -213,9 +153,9 @@ pub(super) fn read_compiled(
         &receipt_directory.join(format!("{package}-build-identity.json")),
         16 * 1024 * 1024,
     )?;
-    let inventory: Inventory =
+    let inventory: AssetManifest =
         serde_json::from_slice(&inventory_bytes).map_err(NativeBuildError::DecodeInventory)?;
-    let identity: Identity =
+    let identity: BuildIdentity =
         serde_json::from_slice(&identity_bytes).map_err(NativeBuildError::DecodeIdentity)?;
     validate_identity(&identity)?;
     if canonical_json(&inventory) != inventory_bytes || canonical_json(&identity) != identity_bytes
@@ -224,8 +164,8 @@ pub(super) fn read_compiled(
     }
     if !(identity.product == package
         && identity.source_revision == revision
-        && identity.source_dirty == stamp.source_dirty
-        && identity.source_tree_sha256 == stamp.source_tree_sha256
+        && identity.source_dirty == Some(stamp.source_dirty)
+        && identity.source_tree_sha256.as_deref() == Some(stamp.source_tree_sha256.as_str())
         && identity.build_mode == mode
         && identity.web_assets_sha256 == digest(&inventory_bytes))
     {

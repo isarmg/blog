@@ -1,15 +1,19 @@
 use crate::{ApiResult, AppState};
-use axum::{Json, extract::State};
+use axum::{Json, Router, extract::State, routing::get};
 use serde::Serialize;
 
+pub(super) fn admin_routes() -> Router<AppState> {
+    Router::new().route("/api/v1/content/statistics", get(statistics))
+}
+
 #[derive(Serialize, sqlx::FromRow)]
-pub(super) struct Statistics {
+struct Statistics {
     articles: i64,
     comments: i64,
     members: i64,
     categories: i64,
 }
-pub(super) async fn statistics(State(state): State<AppState>) -> ApiResult<Statistics> {
+async fn statistics(State(state): State<AppState>) -> ApiResult<Statistics> {
     // One statement gives every count the same SQLite read snapshot.
     Ok(Json(
         sqlx::query_as(

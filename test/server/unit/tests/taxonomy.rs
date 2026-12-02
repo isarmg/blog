@@ -478,20 +478,14 @@ async fn category_deletion_and_label_creation_cannot_leave_orphan_labels() {
 
 async fn create_with_key(
     app: &Router,
-    session: &(String, String),
+    session: &AdminSession,
     key: &str,
     value: serde_json::Value,
 ) -> Response {
     app.clone()
         .oneshot(
-            Request::builder()
-                .method("POST")
-                .uri("/api/v1/content/articles")
-                .header(header::HOST, "127.0.0.1:18881")
-                .header(header::ORIGIN, "http://127.0.0.1:18881")
-                .header("sec-fetch-site", "same-origin")
-                .header(header::COOKIE, &session.0)
-                .header("x-csrf-token", &session.1)
+            session
+                .request("POST", "/api/v1/content/articles")
                 .header(header::CONTENT_TYPE, "application/json")
                 .header("Idempotency-Key", key)
                 .body(Body::from(value.to_string()))

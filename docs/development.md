@@ -14,7 +14,15 @@ python3 src/tools/check-vendor.py
 cargo +1.100.0 build --locked --offline
 ```
 
-Vite 将 HTML、JS、CSS、字体和许可文件输出到 `src/web/dist`。服务端的[构建脚本](../src/server/build.rs)会校验并嵌入产物。依赖来源及更新命令见[源码布局与校验](source-layout.md)。
+Vite 将 HTML、JS、CSS、字体和许可文件输出到 `src/web/dist`。服务端的[构建脚本](../src/server/build.rs)会校验并嵌入产物。Rust 依赖从 `vendor/` 离线读取，锁定版本及归档摘要见 `Cargo.lock`。更新 Rust 依赖时，在仓库父目录运行以下命令。示例使用仓库目录名 `blog`。
+
+```sh
+cargo +1.100.0 update --manifest-path blog/Cargo.toml
+cargo +1.100.0 vendor --locked --versioned-dirs --manifest-path blog/Cargo.toml blog/vendor
+python3 blog/src/tools/check-vendor.py
+```
+
+Web 依赖使用 npm 更新，依赖声明和锁文件一并提交。
 
 ## 本机运行
 
@@ -60,7 +68,7 @@ npm --prefix src/web run test:browser
 bash test/operations/smoke.sh
 ```
 
-页面测试使用锁定的 Playwright、Chromium 和 Firefox。运行环境与检查范围见[浏览器验证](browser-testing.md)。
+浏览器测试在 Chromium 和 Firefox 中运行，默认使用 `src/web/dist`。设置 `BLOG_WEB_DIST` 可验证独立构建目录。浏览器套件使用可控 API 响应检查渲染和交互，冒烟测试启动 Rust 服务验证真实 HTTP、数据库和嵌入资源。
 
 滚动测量使用 Chromium 模拟 4 倍 CPU 降速，在 30 张卡片的首页和 240 节的文章中分别记录 72 帧。先构建当前 Web 产物，再在同一台机器上对照旧版产物。
 

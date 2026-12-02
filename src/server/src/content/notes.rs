@@ -2,21 +2,46 @@ use super::{
     PageQuery, PageResult,
     input::{IdempotencyKey, ShortContent},
 };
+use crate::content::submission::Submission;
 use crate::{ApiResult, AppError, AppState, DeletionReceipt, absent, invalid};
-use axum::{Json, extract::State, http::HeaderMap};
+use axum::{
+    Json, Router,
+    extract::State,
+    http::HeaderMap,
+    routing::{get, put},
+};
 use blog_application::admin_core::AuthenticatedIdentity;
-use blog_application::error::HttpStatus;
 use blog_application::server_cli::{ContractPath as Path, ContractQuery as Query};
 use serde::{Deserialize, Serialize};
 
+pub(super) fn public_routes() -> Router<AppState> {
+    Router::new().route("/api/v1/notes/page", get(note_page))
+}
+
+pub(super) fn admin_routes() -> Router<AppState> {
+    Router::new()
+        .route(
+            "/api/v1/content/notes",
+            get(content_notes).post(create_admin_note),
+        )
+        .route(
+            "/api/v1/content/notes/{id}",
+            put(update_admin_note).delete(delete_note),
+        )
+        .route(
+            "/api/v1/content/notes/{id}/visibility",
+            put(update_note_visibility),
+        )
+}
+
 #[derive(Serialize, sqlx::FromRow)]
-pub(super) struct Note {
+struct Note {
     #[sqlx(flatten)]
     #[serde(flatten)]
     fields: NoteFields,
     like_count: i64,
 }
-pub(super) async fn note_page(
+async fn note_page(
     State(state): State<AppState>,
     Query(query): Query<PageQuery>,
 ) -> ApiResult<PageResult<Note>> {
@@ -38,7 +63,7 @@ pub(super) async fn note_page(
 }
 
 #[derive(Serialize, sqlx::FromRow)]
-pub(super) struct NoteFields {
+struct NoteFields {
     id: i64,
     user_id: Option<i64>,
     username: Option<String>,
@@ -49,7 +74,7 @@ pub(super) struct NoteFields {
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct AdminNoteInput {
+struct AdminNoteInput {
     content: ShortContent,
     #[serde(deserialize_with = "Deserialize::deserialize")]
     image_path: Option<String>,
@@ -92,7 +117,7 @@ async fn load_admin_note(
     .ok_or_else(absent)
 }
 
-pub(super) async fn create_admin_note(
+async fn create_admin_note(
     State(state): State<AppState>,
     axum::Extension(identity): axum::Extension<AuthenticatedIdentity>,
     headers: HeaderMap,
@@ -102,24 +127,10 @@ pub(super) async fn create_admin_note(
     let request = IdempotencyKey::from_headers(&headers)?
         .map(|key| key.bind_payload(&(input.content.as_str(), &input.image_path, input.is_public)));
     let mut transaction = crate::content::begin_mutation(&state.pool, &identity).await?;
-    if let Some(request) = &request
-        && let Some((hash, id)) = sqlx::query_as::<_, (Vec<u8>, Option<i64>)>(
-            "SELECT request_hash,note_id FROM note_submission WHERE request_id=?",
-        )
-        .bind(request.key.as_str())
-        .fetch_optional(&mut *transaction)
+    if let Some(id) = Submission::Note
+        .replay(&mut transaction, request.as_ref())
         .await?
     {
-        if hash != request.hash {
-            return Err(AppError::Public(
-                HttpStatus::Conflict,
-                "动态请求标识已用于不同内容",
-            ));
-        }
-        let id = id.ok_or(AppError::Public(
-            HttpStatus::Conflict,
-            "原动态已删除，不会重复发表",
-        ))?;
         // Recovery returns the current row even if the original image was removed.
         let note = load_admin_note(&mut transaction, id).await?;
         transaction.commit().await?;
@@ -137,20 +148,15 @@ pub(super) async fn create_admin_note(
     .execute(&mut *transaction)
     .await?
     .last_insert_rowid();
-    if let Some(request) = request {
-        sqlx::query("INSERT INTO note_submission(request_id,request_hash,note_id) VALUES(?,?,?)")
-            .bind(request.key.as_str())
-            .bind(request.hash.as_slice())
-            .bind(id)
-            .execute(&mut *transaction)
-            .await?;
-    }
+    Submission::Note
+        .record(&mut transaction, request, id)
+        .await?;
     let note = load_admin_note(&mut transaction, id).await?;
     transaction.commit().await?;
     Ok(Json(note))
 }
 
-pub(super) async fn update_admin_note(
+async fn update_admin_note(
     State(state): State<AppState>,
     axum::Extension(identity): axum::Extension<AuthenticatedIdentity>,
     Path(id): Path<i64>,
@@ -182,11 +188,11 @@ pub(super) async fn update_admin_note(
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct NoteVisibility {
+struct NoteVisibility {
     is_public: bool,
 }
 
-pub(super) async fn update_note_visibility(
+async fn update_note_visibility(
     State(state): State<AppState>,
     axum::Extension(identity): axum::Extension<AuthenticatedIdentity>,
     Path(id): Path<i64>,
@@ -203,7 +209,7 @@ pub(super) async fn update_note_visibility(
     Ok(Json(note))
 }
 
-pub(super) async fn content_notes(
+async fn content_notes(
     State(state): State<AppState>,
     Query(query): Query<PageQuery>,
 ) -> ApiResult<PageResult<NoteFields>> {
@@ -215,7 +221,7 @@ pub(super) async fn content_notes(
     );
     pagination.fetch(transaction, count, rows).await.map(Json)
 }
-pub(super) async fn delete_note(
+async fn delete_note(
     State(state): State<AppState>,
     axum::Extension(identity): axum::Extension<AuthenticatedIdentity>,
     Path(id): Path<i64>,

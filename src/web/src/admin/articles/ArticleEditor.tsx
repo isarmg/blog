@@ -1,3 +1,4 @@
+import { useEditorRequest } from "../use-editor-request";
 import {
   insertVideoBlock,
   rebaseSelection,
@@ -45,7 +46,6 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
   const { client, notify } = useAdminApplication();
   const [article, setArticle] = useState<ArticleInput>(emptyArticle);
   const [hasExistingPassword, setHasExistingPassword] = useState(false);
-  const [saving, setSaving] = useState(false);
   const [previewDraft, setPreviewDraft] = useState<string | null>(null);
   const preview = previewDraft !== null;
   const previewTimer = useRef<number | undefined>(undefined);
@@ -55,19 +55,9 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
   const [invalidContentVideo, setInvalidContentVideo] = useState(false);
   const contentVideoGroup = useRef<HTMLDivElement>(null);
   const contentField = useRef<HTMLTextAreaElement | null>(null);
-  const [uploading, setUploading] = useState(false);
-  const uploadRequest = useRef<AbortController | null>(null),
-    saveRequest = useRef<AbortController | null>(null);
-  useEffect(() => {
-    setUploading(false);
-    setSaving(false);
-    return () => {
-      uploadRequest.current?.abort();
-      saveRequest.current?.abort();
-      uploadRequest.current = null;
-      saveRequest.current = null;
-    };
-  }, [id]);
+  const { operation, isPending, start, finish, cancel } = useEditorRequest(client, id);
+  const saving = operation === "save";
+  const uploading = operation === "upload";
   const [failure, setFailure] = useState("");
   const [saveFailure, setSaveFailure] = useState("");
   const saveFeedback = useRef<HTMLDivElement>(null);
@@ -196,10 +186,9 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
   }
 
   async function upload(file: File, target: "cover" | "image" | "attachment" | "body") {
-    if (!articleReady || uploadRequest.current || saveRequest.current) return;
-    const controller = new AbortController();
-    uploadRequest.current = controller;
-    setUploading(true);
+    if (!articleReady || isPending()) return;
+    const signal = start("upload");
+    if (!signal) return;
     setFailure("");
     const kind = target === "attachment" || target === "body" ? "video" : "image";
     const field = contentField.current;
@@ -207,8 +196,8 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
       text: field.value, start: field.selectionStart, end: field.selectionEnd,
     } : undefined;
     try {
-      const result = await uploadMedia(client, kind, file, controller.signal);
-      if (controller.signal.aborted || uploadRequest.current !== controller) return;
+      const result = await uploadMedia(client, kind, file, signal);
+      if (signal.aborted) return;
       switch (target) {
         case "cover": change("article_cover", result.path); break;
         case "attachment": change("video_url", result.path); break;
@@ -221,17 +210,14 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
       }
       notify(t("媒体已上传", "Media uploaded"));
     } catch (reason) {
-      if (!controller.signal.aborted) setFailure(publicErrorMessage(reason, t("上传失败", "Unable to upload")));
+      if (!signal.aborted) setFailure(publicErrorMessage(reason, t("上传失败", "Unable to upload")));
     } finally {
-      if (uploadRequest.current === controller) {
-        uploadRequest.current = null;
-        setUploading(false);
-      }
+      finish(signal);
     }
   }
   async function save(retry?: CreationRequest) {
     const field = contentField.current;
-    if (!articleReady || !field || uploadRequest.current || saveRequest.current || (pendingCreation && !retry)) return;
+    if (!articleReady || !field || isPending() || (pendingCreation && !retry)) return;
     setSaveFailure("");
     if (!retry && (!normalizeText(article.article_title) || exceedsCharacterLimit(article.article_title, 120))) {
       setFailure(t("标题须为 1–120 个字符。", "Enter a title. Use no more than 120 characters."));
@@ -254,9 +240,8 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
     }
     const body = JSON.stringify({ ...article, article_content: field.value });
     let creation: CreationRequest | undefined;
-    const controller = new AbortController();
-    saveRequest.current = controller;
-    setSaving(true);
+    const signal = start("save");
+    if (!signal) return;
     setFailure("");
     try {
       if (!targetId) creation = retry ?? { key: crypto.randomUUID(), body };
@@ -269,10 +254,10 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
           method: targetId ? "PUT" : "POST",
           headers: creation ? { "Idempotency-Key": creation.key } : undefined,
           body: creation?.body ?? body,
-          signal: controller.signal,
+          signal,
         },
       );
-      if (controller.signal.aborted || saveRequest.current !== controller)
+      if (signal.aborted)
         return;
       setPendingCreation(null);
       setTargetId(saved.id);
@@ -285,7 +270,7 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
         else onSaved();
       }
     } catch (reason) {
-      if (controller.signal.aborted) return;
+      if (signal.aborted) return;
       if (creation && shouldConfirmCreation(reason, retry !== undefined)) {
         setPendingCreation(creation);
         return;
@@ -293,10 +278,7 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
       setPendingCreation(null);
       setSaveFailure(publicErrorMessage(reason, t("文章保存失败，请重试。", "Unable to save article. Please retry.")));
     } finally {
-      if (saveRequest.current === controller) {
-        saveRequest.current = null;
-        setSaving(false);
-      }
+      finish(signal);
     }
   }
   const accessPasswordIssue = !article.view_status
@@ -598,9 +580,7 @@ export function ArticleEditor({ id, onSaved }: { id?: number; onSaved: () => voi
                 <Button
                   disabled={saving}
                   onClick={() => {
-                    uploadRequest.current?.abort();
-                    uploadRequest.current = null;
-                    setUploading(false);
+                    cancel("upload");
                     window.location.hash = "articles";
                   }}
                 >

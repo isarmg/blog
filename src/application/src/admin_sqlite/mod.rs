@@ -3,7 +3,9 @@
 mod installation_contract;
 mod login_attempts;
 mod management;
+mod write;
 pub use installation_contract::installation_contract;
+pub use write::{AuthorizedWriteError, begin_authorized_write};
 
 use crate::admin_core::{
     AdministratorRecord, AdministratorStore, DIGEST_BYTES, Identifier, LoginSuccess,
@@ -72,7 +74,7 @@ pub(crate) async fn insert_administrator_on_connection(
 ///
 /// # Errors
 /// Returns an error when the timestamp cannot be persisted or SQLite fails.
-pub async fn session_authorized_on_connection(
+async fn session_authorized_on_connection(
     connection: &mut SqliteConnection,
     identity: &crate::admin_core::AuthenticatedIdentity,
     now_micros: u64,

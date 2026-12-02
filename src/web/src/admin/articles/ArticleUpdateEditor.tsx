@@ -1,3 +1,4 @@
+import { useEditorRequest } from "../use-editor-request";
 import { isArticleUpdatePage, isDeleted } from "../../api/admin-contracts";
 import { formatUtcTime, utcIsoTime } from "../../shared/utc-time";
 import { isArticleUpdate, type ArticleUpdate } from "../../api/contracts";
@@ -43,11 +44,11 @@ export const ArticleUpdateEditor = memo(function ArticleUpdateEditor({
     [date, setDate] = useState(""),
     [editing, setEditing] = useState<ReturnType<typeof editableUpdate> | null>(null),
     [failure, setFailure] = useState("");
-  const [saving, setSaving] = useState(false);
   const [pendingCreation, setPendingCreation] = useState<UpdateCreation | null>(null);
   const editorForm = useRef<HTMLFormElement>(null);
   const editorHeading = useRef<HTMLHeadingElement>(null);
-  const savePending = useRef<AbortController | null>(null);
+  const { operation, isPending, start, finish } = useEditorRequest(client, articleId);
+  const saving = operation === "save";
   const ready = data !== null;
   const dirty =
     content !== (editing?.content ?? "") ||
@@ -64,16 +65,11 @@ export const ArticleUpdateEditor = memo(function ArticleUpdateEditor({
   }
   useEffect(() => {
     reset();
-    setSaving(false);
     setPendingCreation(null);
-    return () => {
-      savePending.current?.abort();
-      savePending.current = null;
-    };
   }, [client, articleId]);
   function edit(item: ArticleUpdate) {
     if (
-      savePending.current ||
+      isPending() ||
       pendingCreation ||
       (dirty &&
         !window.confirm(
@@ -93,7 +89,7 @@ export const ArticleUpdateEditor = memo(function ArticleUpdateEditor({
     editorHeading.current?.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
   }
   async function publish(retry?: UpdateCreation) {
-    if (savePending.current || (!retry && (!ready || pendingCreation))) return;
+    if (isPending() || (!retry && (!ready || pendingCreation))) return;
     if (!retry && !isTrimmedTextWithinLimit(content, 1024)) {
       setFailure(
         t(
@@ -108,9 +104,8 @@ export const ArticleUpdateEditor = memo(function ArticleUpdateEditor({
       setFailure(t("请填写有效的 UTC 时间。", "Enter a valid UTC date and time."));
       return;
     }
-    const controller = new AbortController();
-    savePending.current = controller;
-    setSaving(true);
+    const signal = start("save");
+    if (!signal) return;
     setFailure("");
     let creation: UpdateCreation | undefined;
     try {
@@ -128,11 +123,11 @@ export const ArticleUpdateEditor = memo(function ArticleUpdateEditor({
         {
           method: editing ? "PUT" : "POST",
           headers: creation ? { "Idempotency-Key": creation.key } : undefined,
-          signal: controller.signal,
+          signal,
           body,
         },
       );
-      if (controller.signal.aborted || savePending.current !== controller)
+      if (signal.aborted)
         return;
       setPendingCreation(null);
       if (retry && (content !== retry.content || date !== retry.date)) setEditing(editableUpdate(saved));
@@ -144,7 +139,7 @@ export const ArticleUpdateEditor = memo(function ArticleUpdateEditor({
           : t("文章进展已发布", "Article update published"),
       );
     } catch (reason) {
-      if (controller.signal.aborted) return;
+      if (signal.aborted) return;
       if (creation && shouldConfirmCreation(reason, retry !== undefined)) {
         setPendingCreation(creation);
         return;
@@ -152,44 +147,37 @@ export const ArticleUpdateEditor = memo(function ArticleUpdateEditor({
       setPendingCreation(null);
       setFailure(publicErrorMessage(reason, t("保存进展失败", "Unable to save update")));
     } finally {
-      if (savePending.current === controller) {
-        savePending.current = null;
-        setSaving(false);
-      }
+      finish(signal);
     }
   }
   async function remove(entryId: number) {
     if (
-      savePending.current ||
+      isPending() ||
       !window.confirm(
         t("确定删除这条文章进展？", "Delete this article update?"),
       )
     )
       return;
-    const controller = new AbortController();
-    savePending.current = controller;
-    setSaving(true);
+    const signal = start("save");
+    if (!signal) return;
     setFailure("");
     try {
       await client.request(
         `${updatesPath}/${entryId}`,
         isDeleted,
-        { method: "DELETE", signal: controller.signal },
+        { method: "DELETE", signal },
       );
-      if (controller.signal.aborted) return;
+      if (signal.aborted) return;
       if (editing?.id === entryId) reset();
       reload();
       notify(t("文章进展已删除", "Article update deleted"));
     } catch (reason) {
-      if (!controller.signal.aborted)
+      if (!signal.aborted)
         setFailure(
           publicErrorMessage(reason, t("删除失败", "Unable to delete")),
         );
     } finally {
-      if (savePending.current === controller) {
-        savePending.current = null;
-        setSaving(false);
-      }
+      finish(signal);
     }
   }
   return (

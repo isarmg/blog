@@ -18,8 +18,13 @@ pub(crate) type Files = BTreeMap<String, String>;
 pub(crate) const MAX_FILE: u64 = 32 * 1024 * 1024;
 pub(crate) const MAX_PACKAGE_FILES: usize = 16_384;
 pub(crate) const MAX_VERIFICATION_FILES: usize = 131_072;
-pub(crate) const VERIFICATION_ROOTS: [&str; 4] =
-    [layout::VENDOR, "docs/dependencies", "test", "compliance"];
+pub(crate) const VERIFICATION_ROOTS: [&str; 5] = [
+    layout::VENDOR,
+    "docs",
+    "test",
+    "compliance",
+    "src/build-contract",
+];
 
 fn invalid(message: impl Into<String>) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message.into())

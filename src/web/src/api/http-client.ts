@@ -58,10 +58,10 @@ export function isApiClientError(error: unknown): error is ApiClientError {
   return error instanceof ApiClientError;
 }
 
-export async function requestJson<T>(
+export async function requestJson(
   url: string | URL,
   options: RequestJsonOptions = {},
-): Promise<T> {
+): Promise<unknown> {
   const {
     timeoutMs = DEFAULT_TIMEOUT_MS,
     maxResponseBytes = DEFAULT_MAX_RESPONSE_BYTES,
@@ -148,7 +148,7 @@ export async function requestJson<T>(
       response.status === 205 ||
       response.headers.get("content-length") === "0"
     ) {
-      return undefined as T;
+      return undefined;
     }
     if (!isJsonContentType(response.headers.get("content-type"))) {
       throw new ApiClientError({
@@ -160,7 +160,7 @@ export async function requestJson<T>(
     }
     try {
       const text = await readBoundedText(response, maxResponseBytes, requestId);
-      return JSON.parse(text) as T;
+      return JSON.parse(text) as unknown;
     } catch (cause) {
       if (isApiClientError(cause) || controller.signal.aborted) throw cause;
       throw new ApiClientError({
@@ -172,6 +172,9 @@ export async function requestJson<T>(
       });
     }
   } catch (cause) {
+    // A rejected response can still be streaming. End the underlying fetch
+    // without changing whether the caller or timeout canceled the request.
+    controller.abort();
     if (isApiClientError(cause)) throw cause;
     if (abortSource === "timeout") {
       throw localError("request_timeout", "Request timed out", true, cause);
@@ -246,11 +249,6 @@ async function readBoundedText(
 ): Promise<string> {
   const declared = response.headers.get("content-length");
   if (declared !== null && /^\d+$/.test(declared) && Number(declared) > maximumBytes) {
-    try {
-      await response.body?.cancel();
-    } catch {
-      // The declared size violation remains authoritative if cancellation fails.
-    }
     throw responseTooLarge(response.status, requestId);
   }
   if (!response.body) return "";

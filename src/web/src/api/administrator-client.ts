@@ -132,7 +132,7 @@ export function createAdministratorApiClient(
         await options.onUnauthorized?.();
       },
     };
-    const value = await requestJson<unknown>(target, requestOptions);
+    const value = await requestJson(target, requestOptions);
     if (!guard(value)) {
       throw new ApiClientError({
         code: "invalid_response_shape",

@@ -6,11 +6,11 @@ use std::fs;
 fn exact_bytes_and_unlisted_outputs_are_checked() {
     let temp = tempfile::tempdir().unwrap();
     fs::write(temp.path().join("index.html"), b"<p>hello</p>").unwrap();
-    let inventory = Inventory {
+    let inventory = AssetManifest {
         format: "blog-browser-assets-v1".into(),
-        files: vec![Asset {
+        files: vec![AssetRecord {
             path: "index.html".into(),
-            content_type: "text/html".into(),
+            content_type: "text/html; charset=utf-8".into(),
             size: 12,
             sha256: digest(b"<p>hello</p>"),
         }],
@@ -26,26 +26,26 @@ fn self_consistent_receipt_cannot_replace_the_identity_embedded_in_binary() -> R
     let dist = temp.path().join("dist");
     fs::create_dir(&dist)?;
     fs::write(dist.join("index.html"), "hello")?;
-    let inventory = Inventory {
+    let inventory = AssetManifest {
         format: "blog-browser-assets-v1".into(),
-        files: vec![Asset {
+        files: vec![AssetRecord {
             path: "index.html".into(),
-            content_type: "text/html".into(),
+            content_type: "text/html; charset=utf-8".into(),
             size: 5,
             sha256: digest(b"hello"),
         }],
     };
     let inventory_bytes = serde_json::to_vec(&inventory)?;
-    let identity = Identity {
+    let identity = BuildIdentity {
         format: "blog-build-v1".into(),
         product: "blog".into(),
         version: "1.0.1".into(),
         source_revision: "a".repeat(40),
         target: TARGET.into(),
         web_assets_sha256: digest(&inventory_bytes),
-        source_dirty: true,
-        source_tree_sha256: "b".repeat(64),
-        build_mode: NativeMode::Candidate,
+        source_dirty: Some(true),
+        source_tree_sha256: Some("b".repeat(64)),
+        build_mode: BuildMode::Candidate,
         schema_sha256: "d".repeat(64),
         application_source_sha256: "e".repeat(64),
     };
@@ -68,8 +68,8 @@ fn self_consistent_receipt_cannot_replace_the_identity_embedded_in_binary() -> R
     )?;
     let stamp = SourceStamp {
         source_revision: identity.source_revision,
-        source_dirty: identity.source_dirty,
-        source_tree_sha256: identity.source_tree_sha256,
+        source_dirty: identity.source_dirty.unwrap(),
+        source_tree_sha256: identity.source_tree_sha256.unwrap(),
     };
     let mut receipt = read_compiled(
         temp.path(),
@@ -78,11 +78,11 @@ fn self_consistent_receipt_cannot_replace_the_identity_embedded_in_binary() -> R
         "blog",
         &stamp.source_revision,
         &stamp,
-        NativeMode::Candidate,
+        BuildMode::Candidate,
     )?;
     fs::write(&receipt_path, serde_json::to_vec(&receipt)?)?;
     verify(&binary, &dist, &receipt_path)?;
-    receipt.identity.source_tree_sha256 = "c".repeat(64);
+    receipt.identity.source_tree_sha256 = Some("c".repeat(64));
     receipt.identity_sha256 = digest(&serde_json::to_vec(&receipt.identity)?);
     fs::write(&receipt_path, serde_json::to_vec(&receipt)?)?;
     assert!(verify(&binary, &dist, &receipt_path).is_err());
@@ -91,7 +91,7 @@ fn self_consistent_receipt_cannot_replace_the_identity_embedded_in_binary() -> R
 #[test]
 fn receipt_cannot_hide_unknown_fields_or_cross_project_paths() {
     assert!(
-        serde_json::from_str::<Inventory>(
+        serde_json::from_str::<AssetManifest>(
             r#"{"format":"blog-browser-assets-v1","files":[],"extra":true}"#
         )
         .is_err()

@@ -68,6 +68,8 @@ async function navigateWithSharedBackground(page, base) {
     window.publicNavigationFixture = { document, backdrop: document.querySelector('.blog-site-backdrop') };
   });
   const scrollPosition = () => page.evaluate(() => window.scrollY);
+  const expectScroll = top => expect.poll(async () => Math.abs(await scrollPosition() - top))
+    .toBeLessThanOrEqual(1); // engines can round fractional scroll offsets differently
   const expectSameDocumentAndBackdrop = async () => {
     assert.ok(await page.evaluate(() => {
       const initial = window.publicNavigationFixture;
@@ -79,7 +81,7 @@ async function navigateWithSharedBackground(page, base) {
       window.scrollTo({ top, behavior: 'instant' });
       return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     }, top);
-    await expect.poll(scrollPosition).toBe(top);
+    await expectScroll(top);
   }
   const messages = page.getByRole('navigation', { name: 'Main navigation', exact: true })
     .getByRole('link', { name: 'Messages', exact: true });
@@ -93,20 +95,20 @@ async function navigateWithSharedBackground(page, base) {
   await expect(guestbook).toBeVisible();
   await expect(messages).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('#public-content')).toBeFocused();
-  await expect.poll(scrollPosition).toBe(0);
+  await expectScroll(0);
   await expectSameDocumentAndBackdrop();
 
   await scrollTo(guestbookScroll);
   await page.goBack({ waitUntil: 'commit' });
   await expect(page).toHaveURL(`${base}/?lang=en`);
   await expect(home).toBeVisible();
-  await expect.poll(scrollPosition).toBe(homeScroll);
+  await expectScroll(homeScroll);
   await expectSameDocumentAndBackdrop();
 
   await page.goForward({ waitUntil: 'commit' });
   await expect(page).toHaveURL(`${base}/message?lang=en`);
   await expect(guestbook).toBeVisible();
-  await expect.poll(scrollPosition).toBe(guestbookScroll);
+  await expectScroll(guestbookScroll);
   await expectSameDocumentAndBackdrop();
   await page.setViewportSize({ width: 1280, height: 900 });
 }

@@ -3,6 +3,7 @@ use crate::admin_core::{AdministratorRecord, AdministratorStore};
 use crate::admin_core::{AdministratorService, LoginContext, PasswordWorkError};
 use crate::admin_sqlite::{ADMIN_PERSISTENT_DDL, session_from_row};
 use sqlx::{Row, SqlitePool};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 struct Fixture {
     directory: tempfile::TempDir,

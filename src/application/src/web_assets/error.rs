@@ -20,16 +20,6 @@ pub enum Error {
     MissingOutputDirectory,
     #[error("web manifest exceeds budget")]
     ManifestBudget,
-    #[error("unsupported web manifest format")]
-    ManifestFormat,
-    #[error("invalid web inventory size")]
-    InventorySize,
-    #[error("web inventory is not strictly sorted")]
-    InventoryOrder,
-    #[error("web asset content type differs")]
-    ContentType,
-    #[error("invalid web asset digest")]
-    AssetDigest,
     #[error("web asset exceeds budget")]
     AssetBudget,
     #[error("web asset inventory exceeds byte budget")]
@@ -64,22 +54,12 @@ pub enum Error {
     ProductIdentity,
     #[error("BLOG_SOURCE_DIRTY must identify the actual source state")]
     SourceDirty,
-    #[error("invalid native schema or core source hash")]
-    NativeHash,
-    #[error("invalid build mode")]
-    BuildMode,
-    #[error("development identity requires unbound debug source")]
-    DevelopmentIdentity,
-    #[error("source stamp must be complete or explicitly unavailable")]
-    IncompleteSourceStamp,
-    #[error("invalid source tree hash")]
-    SourceTreeHash,
-    #[error("candidate and release require a bound release profile")]
-    BoundProfile,
-    #[error("bound builds require the actual source stamp")]
-    MissingSourceStamp,
-    #[error("release requires clean source")]
-    DirtyRelease,
+    #[error(transparent)]
+    BuildIdentity(#[from] blog_build_contract::identity::IdentityError),
+    #[error(transparent)]
+    BuildMode(#[from] blog_build_contract::identity::InvalidBuildMode),
+    #[error(transparent)]
+    Manifest(#[from] blog_build_contract::manifest::ManifestError),
 }
 
 impl fmt::Debug for Error {

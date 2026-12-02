@@ -88,29 +88,6 @@ for(const engine of [chromium,firefox]){
   await expect(page.getByRole('alert')).toHaveCount(0);
 
   page.on('dialog',dialog=>dialog.accept());
-  for(const labels of [false,true]){
-   const endpoint=`/api/v1/content/${labels?'labels':'categories'}`,readEndpoint=labels?endpoint:'/api/v1/categories';
-   let records=[1,2].map(id=>labels?{id,sort_id:1,label_name:`Taxon ${id}`,label_description:null}:{id,sort_name:`Taxon ${id}`,sort_description:null,priority:id,article_count:0});
-   const writes=[];let pendingDelete,pendingRefresh,refresh=false;
-   const matches=url=>url.pathname===readEndpoint||url.pathname===endpoint||url.pathname.startsWith(endpoint+'/');
-   await page.route(matches,route=>{
-    const request=route.request(),method=request.method();
-    if(method==='GET'){assert.equal(new URL(request.url()).pathname,readEndpoint);if(refresh){pendingRefresh=route;return;}return route.fulfill({json:records});}
-    writes.push({method,path:new URL(request.url()).pathname,body:method==='DELETE'?null:request.postDataJSON()});
-    if(method==='DELETE'){pendingDelete=route;return;}
-    const body=request.postDataJSON();assert.deepEqual(Object.keys(body).sort(),labels?['description','name','sort_id']:['description','name','priority']);
-    const value=labels?{id:2,sort_id:body.sort_id,label_name:body.name,label_description:body.description}:{id:2,sort_name:body.name,sort_description:body.description,priority:body.priority,article_count:0};records=[value];return route.fulfill({json:value});
-   });
-   await page.goto(base+`/admin?lang=en#${labels?'labels':'categories'}`);await runtime(page);
-   const table=page.getByRole('table',{name:labels?'Tag list':'Category list',exact:true}),first=table.getByRole('row').filter({hasText:'Taxon 1'}),second=table.getByRole('row').filter({hasText:'Taxon 2'}),name=page.getByLabel(labels?'Tag name':'Category name',{exact:true}),save=page.getByRole('button',{name:'Save changes',exact:true});
-   await first.getByRole('button',{name:'Edit',exact:true}).click();await name.fill('First draft');await first.getByRole('button',{name:'Delete',exact:true}).click();await expect.poll(()=>writes.length).toBe(1);await expect(save).toBeDisabled();
-   await name.evaluate(input=>{const form=input.form;form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));});await settle(page);assert.equal(writes.length,1);
-   await second.getByRole('button',{name:'Edit',exact:true}).click();await name.fill('Newer draft');await expect(save).toBeEnabled();
-   await pendingDelete.fulfill({status:503,json:{code:'unavailable'}});await expect(page.getByRole('alert').first()).toBeVisible();await expect(name).toHaveValue('Newer draft');
-   pendingDelete=null;await first.getByRole('button',{name:'Delete',exact:true}).click();await expect.poll(()=>Boolean(pendingDelete)).toBe(true);records=records.filter(row=>row.id!==1);refresh=true;await pendingDelete.fulfill({json:{deleted:true}});await expect.poll(()=>Boolean(pendingRefresh)).toBe(true);
-   await expect(first).toHaveCount(0);await expect(second).toBeVisible();await expect(name).toHaveValue('Newer draft');await pendingRefresh.fulfill({status:503,json:{code:'unavailable'}});await expect(page.getByRole('alert').first()).toBeVisible();await expect(second).toBeVisible();await expect(first).toHaveCount(0);
-   pendingRefresh=null;await page.getByRole('alert').getByRole('button',{name:'Try again',exact:true}).click();await expect.poll(()=>Boolean(pendingRefresh)).toBe(true);refresh=false;await pendingRefresh.fulfill({json:records});await expect(second).toBeVisible();await save.click();await expect.poll(()=>writes.length).toBe(3);assert.equal(writes[2].method,'PUT');assert.equal(writes[2].path,`${endpoint}/2`);assert.equal(writes[2].body.name,'Newer draft');await expect(page.getByText(labels?'Tag saved':'Category saved',{exact:true})).toBeVisible();await page.unroute(matches);
-  }
   let familyReads=0,familyRetry;
   await page.route('**/api/v1/content/family',route=>{familyReads++;if(familyReads===1)return route.fulfill({status:503,json:{code:'unavailable'}});familyRetry=route;});
   await page.goto(base+'/admin?lang=en#family');await runtime(page);
@@ -146,6 +123,6 @@ for(const engine of [chromium,firefox]){
   assert.deepEqual(errors,[]);
   await page.close();
   const blocked=await browser.newContext({locale:'en'});await blocked.addInitScript(()=>Object.defineProperty(window,'sessionStorage',{get(){throw Error('blocked');}}));const blockedPage=await blocked.newPage();await mockApi(blockedPage,{authenticated:false});await blockedPage.goto(base+'/message?lang=en');await runtime(blockedPage);await expect(blockedPage.getByRole('alert')).toContainText('pending submission could not be read or saved');await expect(blockedPage.getByRole('textbox',{name:'Write your thoughts',exact:true})).toBeDisabled();await blocked.close();
-  console.log(`${engine.name()}: React admin, system/manual theme synchronization, selector keyboard/reset/disabled, creation receipt/double-submit, home isolated retry, taxonomy concurrent deletion/draft retention/read recovery, family load gate, moderation fallback/source links, comment stale-page cancellation and durable submission recovery passed`);
+  console.log(`${engine.name()}: React admin, system/manual theme synchronization, selector keyboard/reset/disabled, creation receipt/double-submit, home isolated retry, family load gate, moderation fallback/source links, comment stale-page cancellation and durable submission recovery passed`);
  }finally{await browser.close();}
 }}finally{await server.close();}

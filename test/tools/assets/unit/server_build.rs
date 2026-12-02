@@ -4,20 +4,20 @@ use anyhow::Result;
 #[test]
 fn native_modes_match_cli_and_canonical_receipt_formats() -> Result<()> {
     for (text, mode) in [
-        ("development", NativeMode::Development),
-        ("candidate", NativeMode::Candidate),
-        ("release", NativeMode::Release),
+        ("development", BuildMode::Development),
+        ("candidate", BuildMode::Candidate),
+        ("release", BuildMode::Release),
     ] {
-        assert_eq!(text.parse::<NativeMode>()?, mode);
+        assert_eq!(text.parse::<BuildMode>()?, mode);
         assert_eq!(mode.as_str(), text);
         assert_eq!(serde_json::to_string(&mode)?, format!("\"{text}\""));
         assert_eq!(
-            serde_json::from_str::<NativeMode>(&format!("\"{text}\""))?,
+            serde_json::from_str::<BuildMode>(&format!("\"{text}\""))?,
             mode
         );
     }
-    assert!("unknown".parse::<NativeMode>().is_err());
-    assert!(serde_json::from_str::<NativeMode>("\"unknown\"").is_err());
+    assert!("unknown".parse::<BuildMode>().is_err());
+    assert!(serde_json::from_str::<BuildMode>("\"unknown\"").is_err());
     Ok(())
 }
 

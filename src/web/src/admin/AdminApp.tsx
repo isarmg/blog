@@ -1,7 +1,6 @@
 import "../styles/shared";
 import "../styles/admin.css";
 import "../styles/admin-content.css";
-import { fetchJsonResponse } from "../api/client";
 import { isId } from "../api/contracts";
 import { lazy, Suspense, useEffect, useState, type ComponentType } from "react";
 import { createAdministratorApiClient } from "../api/administrator-client";
@@ -92,7 +91,7 @@ function AdminPages() {
 }
 
 const AdminSessionShell = createAdminApplication({
-  client: createAdministratorApiClient({ fetchImpl: fetchJsonResponse }),
+  client: createAdministratorApiClient(),
   loginLandingHref: languageHref("/admin#articles"),
   routes: (
     <div

@@ -1,12 +1,26 @@
 use crate::{ApiResult, AppError, AppState, DeletionReceipt, absent, invalid};
-use axum::{Json, extract::State};
+use axum::{
+    Json, Router,
+    extract::State,
+    routing::{get, put},
+};
 use blog_application::admin_core::AuthenticatedIdentity;
 use blog_application::error::HttpStatus;
 use blog_application::server_cli::ContractPath as Path;
 use serde::{Deserialize, Serialize};
 
+pub(super) fn public_routes() -> Router<AppState> {
+    Router::new().route("/api/v1/family", get(list_public))
+}
+
+pub(super) fn admin_routes() -> Router<AppState> {
+    Router::new()
+        .route("/api/v1/content/family", get(list_admin).post(create))
+        .route("/api/v1/content/family/{id}", put(edit).delete(delete))
+}
+
 #[derive(Serialize, sqlx::FromRow)]
-pub(super) struct PublicLoveJournalEntry {
+struct PublicLoveJournalEntry {
     id: i64,
     bg_cover: Option<String>,
     man_cover: Option<String>,
@@ -23,9 +37,7 @@ macro_rules! love_journal_columns {
         "id,bg_cover,man_cover,woman_cover,man_name,woman_name,timing,countdown_title,countdown_time,family_info"
     };
 }
-pub(super) async fn list_public(
-    State(state): State<AppState>,
-) -> ApiResult<Vec<PublicLoveJournalEntry>> {
+async fn list_public(State(state): State<AppState>) -> ApiResult<Vec<PublicLoveJournalEntry>> {
     let author = crate::site_author_id(&state.pool).await?;
     Ok(Json(
         sqlx::query_as(concat!(
@@ -40,15 +52,13 @@ pub(super) async fn list_public(
 }
 
 #[derive(Serialize, sqlx::FromRow)]
-pub(super) struct AdminLoveJournalEntry {
+struct AdminLoveJournalEntry {
     #[sqlx(flatten)]
     #[serde(flatten)]
     profile: PublicLoveJournalEntry,
     status: Option<i64>,
 }
-pub(super) async fn list_admin(
-    State(state): State<AppState>,
-) -> ApiResult<Vec<AdminLoveJournalEntry>> {
+async fn list_admin(State(state): State<AppState>) -> ApiResult<Vec<AdminLoveJournalEntry>> {
     let author = crate::site_author_id(&state.pool).await?;
     Ok(Json(
         sqlx::query_as(concat!(
@@ -63,7 +73,7 @@ pub(super) async fn list_admin(
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct LoveJournalInput {
+struct LoveJournalInput {
     bg_cover: Option<String>,
     man_cover: Option<String>,
     woman_cover: Option<String>,
@@ -126,7 +136,7 @@ fn validate_love_journal(input: &LoveJournalInput) -> Result<(), AppError> {
     }
     Ok(())
 }
-pub(super) async fn create(
+async fn create(
     State(state): State<AppState>,
     axum::Extension(identity): axum::Extension<AuthenticatedIdentity>,
     crate::ContractJson(input): crate::ContractJson<LoveJournalInput>,
@@ -150,7 +160,7 @@ pub(super) async fn create(
     transaction.commit().await?;
     Ok(Json(entry))
 }
-pub(super) async fn edit(
+async fn edit(
     State(state): State<AppState>,
     axum::Extension(identity): axum::Extension<AuthenticatedIdentity>,
     Path(id): Path<i64>,
@@ -176,7 +186,7 @@ pub(super) async fn edit(
     transaction.commit().await?;
     Ok(Json(entry))
 }
-pub(super) async fn delete(
+async fn delete(
     State(state): State<AppState>,
     axum::Extension(identity): axum::Extension<AuthenticatedIdentity>,
     Path(id): Path<i64>,

@@ -250,6 +250,7 @@ dependencies = [
  "async-trait",
  "axum",
  "base64 0.23.1",
+ "blog-build-contract",
  "bytes",
  "chrono",
  "futures",
@@ -287,6 +288,7 @@ name = "blog-assets"
 version = "0.0.0"
 dependencies = [
  "anyhow",
+ "blog-build-contract",
  "memchr",
  "rustix",
  "serde",
@@ -295,6 +297,15 @@ dependencies = [
  "tempfile",
  "thiserror",
  "tokio",
+]
+
+[[package]]
+name = "blog-build-contract"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror",
 ]
 
 [[package]]

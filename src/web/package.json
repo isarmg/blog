@@ -13,8 +13,8 @@
     "check": "tsc --noEmit",
     "test:unit": "node --test ../../test/browser/browser-fixtures.test.mjs",
     "test:browser": "npm run test:browser:admin && npm run test:browser:public",
-    "test:browser:admin": "node ../../test/browser/language.mjs && node ../../test/browser/configured-media.mjs && node ../../test/browser/admin-layout.mjs && node ../../test/browser/account-settings.mjs && node ../../test/browser/admin-cleanup.mjs && node ../../test/browser/article-video.mjs && node ../../test/browser/editor-preview.mjs && node ../../test/browser/management.mjs && node ../../test/browser/async-state.mjs && node ../../test/browser/interaction-lifecycle.mjs && node ../../test/browser/admin-recovery.mjs",
-    "test:browser:public": "node ../../test/browser/react-runtime.mjs && node ../../test/browser/public-layout.mjs && node ../../test/browser/pending-comment-binding.mjs && node ../../test/browser/transport-lifecycle.mjs && node ../../test/browser/startup-failure.mjs && node ../../test/browser/public-recovery.mjs && node ../../test/browser/anonymous-comments.mjs && node ../../test/browser/rust-native-domain.mjs"
+    "test:browser:admin": "node --test --test-concurrency=1 ../../test/browser/language.mjs ../../test/browser/configured-media.mjs ../../test/browser/admin-layout.mjs ../../test/browser/account-settings.mjs ../../test/browser/admin-editor.mjs ../../test/browser/article-video.mjs ../../test/browser/editor-preview.mjs ../../test/browser/management.mjs ../../test/browser/async-state.mjs ../../test/browser/interaction-lifecycle.mjs ../../test/browser/taxonomy.mjs ../../test/browser/admin-recovery.mjs",
+    "test:browser:public": "node --test --test-concurrency=1 ../../test/browser/react-runtime.mjs ../../test/browser/public-layout.mjs ../../test/browser/pending-comment-binding.mjs ../../test/browser/transport-lifecycle.mjs ../../test/browser/startup-failure.mjs ../../test/browser/public-recovery.mjs ../../test/browser/anonymous-comments.mjs ../../test/browser/rust-native-domain.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.12.1",

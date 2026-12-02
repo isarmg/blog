@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createServer, request } from 'node:http';
 import { chromium, firefox, expect } from './dependencies.mjs';
 import { preview } from '../tools/assets/test-preview.mjs';
-import { mockApi } from './browser-fixtures.mjs';
+import { pageOf, session, site } from './browser-fixtures.mjs';
 
 // Keep the real HTTP body open after sending headers the Rust API must reject.
 // A UI error alone is insufficient: the server must observe request cancellation
@@ -12,21 +12,42 @@ const assetBase = assets.url.origin;
 const pending = new Set();
 let opened = 0;
 let canceled = 0;
+const cases = [
+  { page: '/admin?lang=en#new', status: 200, type: 'text/html' },
+  { page: '/sort?lang=en', status: 503, type: 'text/html' },
+  { page: '/sort?lang=en', status: 200, type: 'application/json', length: 2 * 1024 * 1024 + 1 },
+];
+let sample;
+const fixture = new Map([
+  ['/api/v1/auth/session', session],
+  ['/api/v1/site', site],
+  ['/api/v1/content/labels', []],
+  ['/api/v1/labels', []],
+]);
 const server = createServer((incoming, outgoing) => {
-  if (incoming.url === '/api/v1/categories') {
+  const url = new URL(incoming.url, assetBase);
+  if (url.pathname === '/api/v1/categories') {
     opened += 1;
     pending.add(outgoing);
-    outgoing.writeHead(200, { 'content-type': 'text/html', 'cache-control': 'no-store' });
-    outgoing.write('<html>invalid API response');
-    const interval = setInterval(() => outgoing.write(' '), 50);
+    const headers = { 'content-type': sample.type, 'cache-control': 'no-store', connection: 'close' };
+    if (sample.length) headers['content-length'] = sample.length;
+    outgoing.writeHead(sample.status, headers);
+    outgoing.write('rejected API response');
     outgoing.once('close', () => {
-      clearInterval(interval);
       pending.delete(outgoing);
       if (!outgoing.writableFinished) canceled += 1;
     });
     return;
   }
-  const upstream = request(new URL(incoming.url, assetBase), {
+  // Serve fixtures over the same connection path as the streamed response.
+  // Playwright interception can buffer or delay connection teardown.
+  if (url.pathname.startsWith('/api/v1/')) {
+    const body = url.pathname === '/api/v1/articles' ? pageOf([], url) : fixture.get(url.pathname);
+    outgoing.writeHead(body === undefined ? 404 : 200, { 'content-type': 'application/json' });
+    outgoing.end(JSON.stringify(body ?? { code: 'not_found' }));
+    return;
+  }
+  const upstream = request(url, {
     method: incoming.method,
     headers: { ...incoming.headers, host: new URL(assetBase).host },
   }, response => {
@@ -43,20 +64,26 @@ try {
   for (const engine of [chromium, firefox]) {
     const browser = await engine.launch();
     try {
-      const page = await browser.newPage({ locale: 'en' });
-      const errors = [];
-      page.on('pageerror', error => errors.push(error.message));
-      await mockApi(page, { authenticated: true });
-      await page.route('**/api/v1/categories', route => route.continue());
-      const expected = opened + 1;
-      await page.goto(`${base}/admin?lang=en#new`);
-      await expect(page.locator('html')).toHaveAttribute('data-blog-runtime', 'react');
-      await expect.poll(() => opened).toBe(expected);
-      await expect(page.getByRole('alert').first()).toBeVisible();
-      await expect.poll(() => canceled, { timeout: 3_000 }).toBe(expected);
-      assert.equal(pending.size, 0, 'rejected headers close the still-streaming response');
-      assert.deepEqual(errors, []);
-      console.log(`${engine.name()}: rejected API headers cancel the live HTTP body`);
+      for (sample of cases) {
+        const page = await browser.newPage({ locale: 'en' });
+        try {
+          const errors = [];
+          page.on('pageerror', error => errors.push(error.message));
+          const expected = opened + 1;
+          await page.goto(base + sample.page);
+          await expect(page.getByRole('alert').first()).toBeVisible();
+          await expect.poll(() => opened).toBe(expected);
+          await expect.poll(() => canceled, {
+            timeout: 5_000,
+            message: `${engine.name()} should close the ${sample.status} ${sample.type} response`,
+          }).toBe(expected);
+          assert.equal(pending.size, 0, 'rejected headers close the still-streaming response');
+          assert.deepEqual(errors, []);
+        } finally {
+          await page.close();
+        }
+      }
+      console.log(`${engine.name()}: invalid content types and oversized response headers close live HTTP bodies`);
     } finally {
       await browser.close();
     }

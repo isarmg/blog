@@ -66,9 +66,9 @@ pub enum NativeBuildError {
         source: io::Error,
     },
     #[error("invalid compiled Web inventory")]
-    InvalidInventory,
-    #[error("invalid compiled asset entry")]
-    InvalidAssetEntry,
+    InvalidInventory(#[from] blog_build_contract::manifest::ManifestError),
+    #[error("invalid compiled identity contract")]
+    IdentityContract(#[from] blog_build_contract::identity::IdentityError),
     #[error("compiled Web bytes differ: {0}")]
     AssetBytes(String),
     #[error("executable omitted compiled Web bytes: {0}")]
@@ -103,8 +103,8 @@ pub enum NativeBuildError {
     SourceSymlink(String),
     #[error("invalid compiled build identity")]
     InvalidIdentity,
-    #[error("invalid source revision")]
-    InvalidIdentityRevision,
+    #[error("receipt requires a complete source stamp")]
+    MissingReceiptSourceStamp,
     #[error("invalid product version")]
     InvalidVersion,
     #[error("parse native build declaration {path:?}")]

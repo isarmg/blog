@@ -1,5 +1,6 @@
 //! Authenticated article edits and their commit receipts.
 use super::{ArticleAudience, ArticleDetail, access::hash_article_password, load_article};
+use crate::content::submission::Submission;
 use crate::content::{begin_mutation, finish_delete, input::IdempotencyKey};
 use crate::{ApiResult, AppError, AppState, DeletionReceipt, absent, invalid};
 use axum::{
@@ -155,21 +156,10 @@ pub(super) async fn create_article(
     let request = IdempotencyKey::from_headers(&headers)?.map(|key| key.bind_payload(&input));
     let password = hash_article_password(&state.password_slots, input.password.as_deref()).await?;
     let mut transaction = begin_mutation(&state.pool, &identity).await?;
-    if let Some(request) = &request
-        && let Some((hash, id, deleted)) = sqlx::query_as::<_, (Vec<u8>, i64, i64)>(
-            "SELECT s.request_hash,s.article_id,a.deleted FROM article_submission s
-             JOIN article a ON a.id=s.article_id WHERE s.request_id=?",
-        )
-        .bind(request.key.as_str())
-        .fetch_optional(&mut *transaction)
+    if let Some(id) = Submission::Article
+        .replay(&mut transaction, request.as_ref())
         .await?
     {
-        if hash != request.hash || deleted != 0 {
-            return Err(AppError::Public(
-                HttpStatus::Conflict,
-                "文章请求已使用或文章已删除",
-            ));
-        }
         let article = load_article(&mut *transaction, id, ArticleAudience::Administrator).await?;
         transaction.commit().await?;
         return Ok(Json(article));
@@ -181,16 +171,9 @@ pub(super) async fn create_article(
         .bind(input.sort_id).bind(input.label_id).bind(input.article_cover).bind(input.article_title).bind(input.article_content).bind(input.video_url)
         .bind(i64::from(input.view_status)).bind(i64::from(input.recommend_status)).bind(i64::from(input.comment_status)).bind(password).bind(input.tips)
         .execute(&mut *transaction).await?.last_insert_rowid();
-    if let Some(request) = request {
-        sqlx::query(
-            "INSERT INTO article_submission(request_id,request_hash,article_id) VALUES(?,?,?)",
-        )
-        .bind(request.key.as_str())
-        .bind(request.hash.as_slice())
-        .bind(id)
-        .execute(&mut *transaction)
+    Submission::Article
+        .record(&mut transaction, request, id)
         .await?;
-    }
     let article = load_article(&mut *transaction, id, ArticleAudience::Administrator).await?;
     transaction.commit().await?;
     Ok(Json(article))

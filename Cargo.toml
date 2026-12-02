@@ -1,6 +1,7 @@
 [workspace]
 members = [
     "src/application",
+    "src/build-contract",
     "src/server",
     "src/tools/setup",
     "src/tools/assets",

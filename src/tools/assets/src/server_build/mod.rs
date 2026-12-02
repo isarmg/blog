@@ -13,44 +13,10 @@ type Result<T> = std::result::Result<T, NativeBuildError>;
 
 use crate::layout;
 use artifact::{path, private_receipt_directory, publish_bytes, read, validate_destination};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use std::path::{Path, PathBuf};
 
-/// Compilation profile and source binding accepted by the native producer.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum NativeMode {
-    Development,
-    Candidate,
-    Release,
-}
-
-impl NativeMode {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Development => "development",
-            Self::Candidate => "candidate",
-            Self::Release => "release",
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, thiserror::Error)]
-#[error("native build mode must be development, candidate or release")]
-pub struct InvalidNativeMode;
-
-impl std::str::FromStr for NativeMode {
-    type Err = InvalidNativeMode;
-
-    fn from_str(value: &str) -> std::result::Result<Self, Self::Err> {
-        match value {
-            "development" => Ok(Self::Development),
-            "candidate" => Ok(Self::Candidate),
-            "release" => Ok(Self::Release),
-            _ => Err(InvalidNativeMode),
-        }
-    }
-}
+pub use blog_build_contract::identity::BuildMode;
 
 /// Stages selected by a native build command.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -64,7 +30,7 @@ pub enum BuildSelection {
 #[derive(Clone, Copy, Debug)]
 pub struct BuildRequest<'a> {
     pub config_path: Option<&'a str>,
-    pub mode: NativeMode,
+    pub mode: BuildMode,
     pub selection: BuildSelection,
     pub requested_revision: Option<&'a str>,
 }
@@ -137,11 +103,11 @@ pub fn build(options: &crate::Options, request: BuildRequest<'_>) -> Result<Path
         ..options.clone()
     };
     let stamp = source_stamp(root)?;
-    let source = if mode != NativeMode::Development {
+    let source = if mode != BuildMode::Development {
         if requested_revision.is_some_and(|value| value != stamp.source_revision) {
             return Err(NativeBuildError::RequestedRevision);
         }
-        if mode == NativeMode::Release && stamp.source_dirty {
+        if mode == BuildMode::Release && stamp.source_dirty {
             return Err(NativeBuildError::DirtyRelease);
         }
         stamp.source_revision.clone()
@@ -179,7 +145,7 @@ pub fn build(options: &crate::Options, request: BuildRequest<'_>) -> Result<Path
         .env("BLOG_SOURCE_DIRTY", stamp.source_dirty.to_string())
         .env("BLOG_SOURCE_TREE_SHA256", &stamp.source_tree_sha256)
         .env("BLOG_BUILD_MODE", mode.as_str());
-    if mode != NativeMode::Development {
+    if mode != BuildMode::Development {
         command.arg("--release");
     }
     if std::env::var_os("CARGO_BUILD_JOBS").is_none() {

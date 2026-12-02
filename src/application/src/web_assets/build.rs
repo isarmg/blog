@@ -1,6 +1,7 @@
 //! Build-script inventory generation. Input bytes are snapshotted into `OUT_DIR`
 //! so the manifest and `include_bytes!` always describe the same resource bytes.
 
+use super::identity::{BUILD_IDENTITY_FORMAT, BuildIdentity, BuildMode};
 use crate::web_assets::{
     AssetDirectory, AssetManifest, AssetPath, AssetRecord, Error, MANIFEST_FORMAT, MAX_FILES,
     MAX_TOTAL_BYTES, Result, content_type, safe_relative, sha256,
@@ -11,54 +12,6 @@ use std::{
     path::Path,
 };
 use std::{fmt::Write as _, io::Write as _};
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum BuildMode {
-    Development,
-    Candidate,
-    Release,
-}
-
-impl BuildMode {
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Development => "development",
-            Self::Candidate => "candidate",
-            Self::Release => "release",
-        }
-    }
-}
-
-impl std::str::FromStr for BuildMode {
-    type Err = Error;
-
-    fn from_str(value: &str) -> Result<Self> {
-        match value {
-            "development" => Ok(Self::Development),
-            "candidate" => Ok(Self::Candidate),
-            "release" => Ok(Self::Release),
-            _ => Err(Error::BuildMode),
-        }
-    }
-}
-
-#[derive(serde::Serialize)]
-struct BuildIdentity<'a> {
-    format: &'a str,
-    product: &'a str,
-    version: String,
-    source_revision: String,
-    target: String,
-    web_assets_sha256: &'a str,
-    source_dirty: Option<bool>,
-    source_tree_sha256: Option<String>,
-    build_mode: BuildMode,
-    schema_sha256: &'a str,
-    #[serde(rename = "core_source_sha256")]
-    application_source_sha256: &'a str,
-}
 
 const VITE_MANIFEST: &str = ".vite/manifest.json";
 
@@ -156,28 +109,26 @@ pub fn generate(
         (None, None, BuildMode::Development)
     };
     let identity = BuildIdentity {
-        format: "blog-build-v1",
-        product: &product,
+        format: BUILD_IDENTITY_FORMAT.into(),
+        product: product.clone(),
         version: environment("CARGO_PKG_VERSION")?,
         source_revision,
         target: environment("TARGET")?,
-        web_assets_sha256: &digest,
+        web_assets_sha256: digest,
         source_dirty,
         source_tree_sha256,
         build_mode,
-        schema_sha256,
-        application_source_sha256,
+        schema_sha256: schema_sha256.into(),
+        application_source_sha256: application_source_sha256.into(),
     };
-    validate_build_identity(&identity, debug)?;
+    identity.validate_profile(debug)?;
     println!(
         "cargo:rustc-env=BLOG_COMPILED_SOURCE_DIRTY={}",
-        identity
-            .source_dirty
-            .map_or("unknown", |dirty| if dirty { "true" } else { "false" })
+        identity.source_dirty_marker()
     );
     println!(
         "cargo:rustc-env=BLOG_COMPILED_SOURCE_TREE_SHA256={}",
-        identity.source_tree_sha256.as_deref().unwrap_or("unbound")
+        identity.source_tree_marker()
     );
     println!(
         "cargo:rustc-env=BLOG_COMPILED_BUILD_MODE={}",
@@ -210,48 +161,6 @@ pub fn generate(
 
 fn environment(name: &'static str) -> Result<String> {
     env::var(name).map_err(|source| Error::Environment { name, source })
-}
-
-fn validate_build_identity(identity: &BuildIdentity<'_>, debug: bool) -> Result<()> {
-    if !crate::is_sha256_hex(identity.schema_sha256)
-        || !crate::is_sha256_hex(identity.application_source_sha256)
-    {
-        return Err(Error::NativeHash);
-    }
-    match identity.build_mode {
-        BuildMode::Development => {
-            if !debug || identity.source_revision != "unbound" {
-                return Err(Error::DevelopmentIdentity);
-            }
-            if identity.source_dirty.is_some() != identity.source_tree_sha256.is_some() {
-                return Err(Error::IncompleteSourceStamp);
-            }
-            if identity
-                .source_tree_sha256
-                .as_deref()
-                .is_some_and(|tree| !crate::is_sha256_hex(tree))
-            {
-                return Err(Error::SourceTreeHash);
-            }
-        }
-        BuildMode::Candidate | BuildMode::Release => {
-            if debug || !crate::is_git_revision_hex(&identity.source_revision) {
-                return Err(Error::BoundProfile);
-            }
-            if identity.source_dirty.is_none()
-                || !identity
-                    .source_tree_sha256
-                    .as_deref()
-                    .is_some_and(crate::is_sha256_hex)
-            {
-                return Err(Error::MissingSourceStamp);
-            }
-            if identity.build_mode == BuildMode::Release && identity.source_dirty != Some(false) {
-                return Err(Error::DirtyRelease);
-            }
-        }
-    }
-    Ok(())
 }
 
 /// Explicit output location for build tools and acceptance tests; no environment mutation.

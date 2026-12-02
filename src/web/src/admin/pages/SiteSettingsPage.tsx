@@ -1,3 +1,4 @@
+import { useEditorRequest } from "../use-editor-request";
 import { imageTypes, uploadMedia, videoTypes } from "../media/upload-media";
 import { safeMediaUrl, type SiteMediaKey } from "../../shared/site-media";
 import { isSite, type AdminSite } from "../../api/admin-contracts";
@@ -84,11 +85,10 @@ export function SiteSettingsPage() {
   const [authorError, setAuthorError] = useState<{ message: string } | null>(null);
   const authorInput = useRef<HTMLInputElement>(null);
   const authorField = useRef<HTMLDivElement>(null);
-  const [saving, setSaving] = useState(false);
   const [version, setVersion] = useState(0);
-  const [uploading, setUploading] = useState(false);
-  const uploadPending = useRef<AbortController | null>(null);
-  const savePending = useRef<AbortController | null>(null);
+  const { operation, isPending, start, finish, cancel } = useEditorRequest(client);
+  const saving = operation === "save";
+  const uploading = operation === "upload";
 
   useLayoutEffect(() => {
     const input = authorInput.current, field = authorField.current;
@@ -103,12 +103,6 @@ export function SiteSettingsPage() {
     return () => cancelAnimationFrame(frame);
   }, [authorError]);
 
-  useEffect(() => () => {
-    uploadPending.current?.abort();
-    savePending.current?.abort();
-    uploadPending.current = null;
-    savePending.current = null;
-  }, [client]);
   useEffect(() => {
     const controller = new AbortController();
     setFailure("");
@@ -128,7 +122,7 @@ export function SiteSettingsPage() {
   }, [client, version]);
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (!site || savePending.current || uploadPending.current) return;
+    if (!site || isPending()) return;
     if (!isTrimmedTextWithinLimit(site.author_name, 100)) {
       setFailure("");
       setAuthorError({ message: t(
@@ -137,9 +131,8 @@ export function SiteSettingsPage() {
       ) });
       return;
     }
-    const controller = new AbortController();
-    savePending.current = controller;
-    setSaving(true);
+    const signal = start("save");
+    if (!signal) return;
     setFailure("");
     try {
       const media = { ...site.media };
@@ -154,19 +147,16 @@ export function SiteSettingsPage() {
       const updated = await client.request("/api/v1/content/site", isSite, {
         method: "PUT",
         body: JSON.stringify(settings),
-        signal: controller.signal,
+        signal,
       });
-      if (controller.signal.aborted) return;
+      if (signal.aborted) return;
       setSite(updated);
       setClearedMedia(new Set());
       notify(t("站点设置已保存", "Site settings saved"));
     } catch (reason) {
-      if (!controller.signal.aborted) setFailure(publicErrorMessage(reason, t("保存失败", "Unable to save")));
+      if (!signal.aborted) setFailure(publicErrorMessage(reason, t("保存失败", "Unable to save")));
     } finally {
-      if (savePending.current === controller) {
-        savePending.current = null;
-        setSaving(false);
-      }
+      finish(signal);
     }
   }
   function change(key: Exclude<keyof AdminSite, "media">, value: string) {
@@ -181,27 +171,21 @@ export function SiteSettingsPage() {
   }, []);
 
   const upload = useCallback(async (key: SiteMediaFieldKey, file: File) => {
-    if (uploadPending.current || savePending.current) return;
-    const controller = new AbortController();
-    uploadPending.current = controller;
-    setUploading(true);
+    if (isPending()) return;
+    const signal = start("upload");
+    if (!signal) return;
     setFailure("");
     try {
-      const media = await uploadMedia(client, key === "toolbox_video" ? "video" : "image", file, controller.signal);
-      if (!controller.signal.aborted) changeMedia(key, media.path);
+      const media = await uploadMedia(client, key === "toolbox_video" ? "video" : "image", file, signal);
+      if (!signal.aborted) changeMedia(key, media.path);
     } catch (reason) {
-      if (!controller.signal.aborted) setFailure(publicErrorMessage(reason, t("上传失败", "Unable to upload")));
+      if (!signal.aborted) setFailure(publicErrorMessage(reason, t("上传失败", "Unable to upload")));
     } finally {
-      if (uploadPending.current === controller) {
-        uploadPending.current = null;
-        setUploading(false);
-      }
+      finish(signal);
     }
-  }, [client, changeMedia]);
+  }, [client, changeMedia, isPending, start, finish]);
   function cancelUpload() {
-    uploadPending.current?.abort();
-    uploadPending.current = null;
-    setUploading(false);
+    cancel("upload");
   }
   const busy = saving || uploading;
   const configuredPreviousMedia = site ? previousMediaFields.filter(([key]) =>

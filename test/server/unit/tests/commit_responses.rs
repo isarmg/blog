@@ -172,7 +172,7 @@ async fn committed_responses_survive_a_subsequent_writer_and_replays_read_curren
             .unwrap();
         }
         let service = AdministratorService::new(SqliteAdministratorStore::new(old_pool.clone()));
-        let token = session.0.split_once('=').unwrap().1;
+        let token = session.cookie.split_once('=').unwrap().1;
         let identity = service
             .authenticate_session(token, crate::now_micros().unwrap())
             .await

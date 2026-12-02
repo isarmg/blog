@@ -1,12 +1,12 @@
 use super::{
-    Error, Identifier, SecurityAction, SecurityAuditEvent, SqliteAdministratorStore, insert_audit,
-    revoke_administrator_sessions, session_authorized_on_connection, to_i64,
+    AuthorizedWriteError, Error, Identifier, SecurityAction, SecurityAuditEvent,
+    SqliteAdministratorStore, begin_authorized_write, insert_audit, revoke_administrator_sessions,
+    to_i64,
 };
 use crate::admin_core::{
     AdministratorManagementContext, AdministratorMutation, AuditOutcome, DIGEST_BYTES,
     ManagementError,
 };
-use std::time::{SystemTime, UNIX_EPOCH};
 
 type Failure = ManagementError<Error>;
 
@@ -27,27 +27,19 @@ pub(super) async fn execute(
     mutation: AdministratorMutation,
 ) -> Result<(), Failure> {
     context.validate()?;
-    // Serialize authorization, account checks, data and audit writes.
-    // Read the clock AFTER waiting for the writer lock and password hashing.
-    let mut transaction = store
-        .pool
-        .begin_with("BEGIN IMMEDIATE")
-        .await
-        .map_err(storage_error)?;
-    let wall_now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_err(|source| ManagementError::Store(Error::Clock(source)))?
-        .as_micros();
-    let now = u64::try_from(wall_now)
-        .map_err(|_| ManagementError::Store(Error::IntegerRange))?
-        .max(context.now_micros);
+    let (mut transaction, now) =
+        begin_authorized_write(&store.pool, &context.identity, context.now_micros)
+            .await
+            .map_err(|error| match error {
+                AuthorizedWriteError::Begin(source) => storage_error(source),
+                AuthorizedWriteError::Clock(source) => ManagementError::Store(Error::Clock(source)),
+                AuthorizedWriteError::TimestampRange(_) => {
+                    ManagementError::Store(Error::IntegerRange)
+                }
+                AuthorizedWriteError::Check(source) => ManagementError::Store(source),
+                AuthorizedWriteError::Unauthorized => ManagementError::Unauthorized,
+            })?;
     let timestamp = to_i64(now).map_err(ManagementError::Store)?;
-    let authorized = session_authorized_on_connection(&mut transaction, &context.identity, now)
-        .await
-        .map_err(ManagementError::Store)?;
-    if !authorized {
-        return Err(ManagementError::Unauthorized);
-    }
 
     let AdministratorMutation::UpdateOwnAccount {
         username,

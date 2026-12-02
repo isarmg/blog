@@ -9,6 +9,7 @@ build = "build.rs"
 autotests = false
 
 [dependencies]
+blog-build-contract = { path = "../../build-contract" }
 anyhow = { workspace = true }
 memchr = { workspace = true }
 rustix = { workspace = true, features = ["fs", "process"] }

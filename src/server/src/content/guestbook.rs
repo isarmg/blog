@@ -1,12 +1,28 @@
 use super::{PageQuery, PageResult};
 use crate::{ApiResult, AppState, DeletionReceipt, invalid};
-use axum::{Json, extract::State};
+use axum::{
+    Json, Router,
+    extract::State,
+    routing::{delete, get, post},
+};
 use blog_application::admin_core::AuthenticatedIdentity;
 use blog_application::server_cli::{ContractPath as Path, ContractQuery as Query};
 use serde::{Deserialize, Serialize};
 
+pub(super) fn public_routes() -> Router<AppState> {
+    Router::new()
+        .route("/api/v1/tree-hole", get(tree_hole))
+        .route("/api/v1/tree-hole/guest", post(create_guest_tree_hole))
+}
+
+pub(super) fn admin_routes() -> Router<AppState> {
+    Router::new()
+        .route("/api/v1/content/tree-hole", get(content_tree_hole))
+        .route("/api/v1/content/tree-hole/{id}", delete(delete_tree_hole))
+}
+
 #[derive(Serialize, sqlx::FromRow)]
-pub(super) struct TreeHole {
+struct TreeHole {
     id: i64,
     user_id: Option<i64>,
     username: Option<String>,
@@ -27,11 +43,11 @@ macro_rules! tree_hole_query {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct TreeHoleQuery {
+struct TreeHoleQuery {
     size: Option<i64>,
 }
 
-pub(super) async fn tree_hole(
+async fn tree_hole(
     State(state): State<AppState>,
     Query(query): Query<TreeHoleQuery>,
 ) -> ApiResult<Vec<TreeHole>> {
@@ -45,11 +61,11 @@ pub(super) async fn tree_hole(
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct TreeHoleInput {
+struct TreeHoleInput {
     message: String,
     image_path: Option<String>,
 }
-pub(super) async fn create_guest_tree_hole(
+async fn create_guest_tree_hole(
     State(state): State<AppState>,
     crate::ContractJson(input): crate::ContractJson<TreeHoleInput>,
 ) -> ApiResult<TreeHole> {
@@ -69,7 +85,7 @@ pub(super) async fn create_guest_tree_hole(
     Ok(Json(entry))
 }
 
-pub(super) async fn content_tree_hole(
+async fn content_tree_hole(
     State(state): State<AppState>,
     Query(query): Query<PageQuery>,
 ) -> ApiResult<PageResult<TreeHole>> {
@@ -79,7 +95,7 @@ pub(super) async fn content_tree_hole(
     let rows = sqlx::query_as(tree_hole_query!(" OFFSET ?"));
     pagination.fetch(transaction, count, rows).await.map(Json)
 }
-pub(super) async fn delete_tree_hole(
+async fn delete_tree_hole(
     State(state): State<AppState>,
     axum::Extension(identity): axum::Extension<AuthenticatedIdentity>,
     Path(id): Path<i64>,

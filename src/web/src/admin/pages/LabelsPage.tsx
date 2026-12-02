@@ -1,4 +1,3 @@
-import { isDeleted } from "../../api/admin-contracts";
 import {
   isEditorLabels,
   isEditorLabel,
@@ -6,8 +5,8 @@ import {
 } from "../../api/contracts";
 import { publicErrorMessage } from "../../api/client";
 import { t } from "../../shared/i18n";
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { useAdminApplication } from "../shell";
+import { useCallback, useMemo, useRef, useState, type FormEvent } from "react";
+import { useTaxonomyCollection } from "../taxonomy-collection";
 import {
   Button,
   EmptyState,
@@ -22,39 +21,35 @@ import { categoryOptions, usePublicCategories } from "../category-options";
 import { useTaxonomyNameValidation } from "../taxonomy-name";
 
 const labelsPath = "/api/v1/content/labels";
+const labelCollection = {
+  listPath: labelsPath,
+  writePath: labelsPath,
+  list: isEditorLabels,
+  item: isEditorLabel,
+  loadError: () => t("标签加载失败", "Unable to load tags"),
+  saveError: (reason: unknown, id: number | null) =>
+    id !== null && typeof reason === "object" && reason !== null && "status" in reason && reason.status === 409
+      ? t(
+          "标签仍被文章使用，不能更改分类。请先修改文章的分类和标签。",
+          "This tag is still used by articles. Update their categories and tags before moving this tag.",
+        )
+      : publicErrorMessage(reason, t("标签保存失败", "Unable to save tag")),
+  deleteError: (reason: unknown) => publicErrorMessage(reason, t("标签删除失败", "Unable to delete tag")),
+  savedMessage: () => t("标签已保存", "Tag saved"),
+  deletedMessage: () => t("标签已删除", "Tag deleted"),
+  confirmDelete: () => t("确定删除这个标签？", "Delete this tag?"),
+};
 
 export function LabelsPage() {
-  const { client, notify } = useAdminApplication();
-  const [labels, setLabels] = useState<EditorLabel[] | null>(null);
+  const { rows: labels, loadFailure, writeFailure, editing, saving, deleting, retry, select, save, remove } =
+    useTaxonomyCollection(labelCollection);
   const [name, setName] = useState("");
   const tagNameLabel = t("标签名称", "Tag name");
   const { error: nameError, validate: validateName, reset: resetName, props: nameField } =
     useTaxonomyNameValidation(name, tagNameLabel, 32);
   const [description, setDescription] = useState("");
   const [sortId, setSortId] = useState(0);
-  const [editing, setEditing] = useState<number | null>(null);
-  const [failure, setFailure] = useState("");
-  const [loadFailure, setLoadFailure] = useState("");
-  const [version, setVersion] = useState(0);
-  const [saving, setSaving] = useState(false);
   const editOpener = useRef<HTMLButtonElement>(null);
-  const savePending = useRef<AbortController | null>(null);
-  const deletePending = useRef<{
-      id: number;
-      controller: AbortController;
-    } | null>(null),
-    editingId = useRef<number | null>(null);
-  const [deleting, setDeleting] = useState<number | null>(null);
-  useEffect(() => {
-    setSaving(false);
-    setDeleting(null);
-    return () => {
-      savePending.current?.abort();
-      deletePending.current?.controller.abort();
-      savePending.current = null;
-      deletePending.current = null;
-    };
-  }, [client]);
   const { categories, categoryFailure, retryCategories } = usePublicCategories();
   const categoryNames = useMemo(() => {
     const names = new Map<number, string>();
@@ -64,132 +59,35 @@ export function LabelsPage() {
     return names;
   }, [categories]);
   const canSave = categoryNames.has(sortId);
-  useEffect(() => {
-    const controller = new AbortController();
-    setLoadFailure("");
-    void client
-      .request(labelsPath, isEditorLabels, { signal: controller.signal })
-      .then((value) => {
-        if (!controller.signal.aborted) setLabels(value);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted)
-          setLoadFailure(t("标签加载失败", "Unable to load tags"));
-      });
-    return () => controller.abort();
-  }, [client, version]);
   const edit = useCallback((item: EditorLabel, opener: HTMLButtonElement) => {
-    if (savePending.current) return;
+    if (!select(item.id)) return;
     editOpener.current = opener;
-    editingId.current = item.id;
-    setEditing(item.id);
     setSortId(item.sort_id);
     setName(item.label_name);
     setDescription(item.label_description || "");
     resetName();
-  }, [resetName]);
+  }, [resetName, select]);
+
   const reset = useCallback(() => {
     editOpener.current = null;
-    editingId.current = null;
-    setEditing(null);
+    select(null);
     setSortId(0);
     setName("");
     setDescription("");
     resetName();
-  }, [resetName]);
+  }, [resetName, select]);
+
   function cancelEditing() {
     editOpener.current?.focus();
     reset();
   }
-  async function save(event: FormEvent) {
+
+  function saveLabel(event: FormEvent) {
     event.preventDefault();
-    if (
-      (deletePending.current && deletePending.current.id === editing) ||
-      savePending.current ||
-      !canSave
-    )
-      return;
-    setFailure("");
-    if (!validateName()) return;
-    const controller = new AbortController();
-    savePending.current = controller;
-    setSaving(true);
-    try {
-      await client.request(
-        editing ? `${labelsPath}/${editing}` : labelsPath,
-        isEditorLabel,
-        {
-          method: editing ? "PUT" : "POST",
-          signal: controller.signal,
-          body: JSON.stringify({
-            sort_id: sortId,
-            name,
-            description: description || null,
-          }),
-        },
-      );
-      if (controller.signal.aborted) return;
-      reset();
-      setVersion((v) => v + 1);
-      notify(t("标签已保存", "Tag saved"));
-    } catch (reason) {
-      if (!controller.signal.aborted)
-        setFailure(
-          editing &&
-            typeof reason === "object" &&
-            reason !== null &&
-            "status" in reason &&
-            reason.status === 409
-            ? t(
-                "标签仍被文章使用，不能更改分类。请先修改文章的分类和标签。",
-                "This tag is still used by articles. Update their categories and tags before moving this tag.",
-              )
-            : publicErrorMessage(
-                reason,
-                t("标签保存失败", "Unable to save tag"),
-              ),
-        );
-    } finally {
-      if (savePending.current === controller) {
-        savePending.current = null;
-        setSaving(false);
-      }
-    }
+    if (!canSave) return;
+    return save(() => validateName() ? { sort_id: sortId, name, description: description || null } : null, reset);
   }
-  const remove = useCallback(async (id: number) => {
-    if (
-      savePending.current ||
-      deletePending.current ||
-      !window.confirm(t("确定删除这个标签？", "Delete this tag?"))
-    )
-      return;
-    const controller = new AbortController();
-    deletePending.current = { id, controller };
-    setDeleting(id);
-    setFailure("");
-    try {
-      await client.request(`${labelsPath}/${id}`, isDeleted, {
-        method: "DELETE",
-        signal: controller.signal,
-      });
-      if (controller.signal.aborted) return;
-      setLabels((current) => current?.filter((item) => item.id !== id) ?? null);
-      if (editingId.current === id) reset();
-      setVersion((v) => v + 1);
-      notify(t("标签已删除", "Tag deleted"));
-    } catch (reason) {
-      if (!controller.signal.aborted) {
-        setFailure(
-          publicErrorMessage(reason, t("标签删除失败", "Unable to delete tag")),
-        );
-      }
-    } finally {
-      if (deletePending.current?.controller === controller) {
-        deletePending.current = null;
-        setDeleting(null);
-      }
-    }
-  }, [client, notify, reset]);
+
   const rows = useMemo(() => labels?.map((item) => (
     <tr key={item.id}>
       <td>{item.id}</td>
@@ -208,14 +106,14 @@ export function LabelsPage() {
           <Button
             className="blog-danger"
             disabled={deleting !== null}
-            onClick={() => void remove(item.id)}
+            onClick={() => void remove(item.id, reset)}
           >
             {t("删除", "Delete")}
           </Button>
         </div>
       </td>
     </tr>
-  )), [labels, categoryNames, deleting, edit, remove]);
+  )), [labels, categoryNames, deleting, edit, remove, reset]);
   const tagDescriptionLabel = t("标签描述", "Tag description");
 
   return (
@@ -225,12 +123,9 @@ export function LabelsPage() {
           <h1>{t("标签管理", "Tags")}</h1>
         </div>
       </PageHeader>
-      {(failure || loadFailure) && (
-        <ErrorState onRetry={() => {
-          setFailure("");
-          setVersion((value) => value + 1);
-        }}>
-          {failure || loadFailure}
+      {(writeFailure || loadFailure) && (
+        <ErrorState onRetry={retry}>
+          {writeFailure || loadFailure}
         </ErrorState>
       )}
       {categoryFailure && <ErrorState onRetry={retryCategories}>{categoryFailure}</ErrorState>}
@@ -255,7 +150,7 @@ export function LabelsPage() {
               target.scrollIntoView({ block: "nearest", inline: "nearest" });
             }
           }}
-          onSubmit={(event) => void save(event)}
+          onSubmit={(event) => void saveLabel(event)}
         >
           <Select
             aria-label={t("分类", "Category")}

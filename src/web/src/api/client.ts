@@ -68,16 +68,6 @@ export function publicErrorMessage(
 
 export type ResponseValidator<T> = (value: unknown) => value is T;
 
-export const fetchJsonResponse: typeof fetch = async (input, options) => {
-  const response = await fetch(input, options);
-  const mediaType = response.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase();
-  if (mediaType !== "application/json" && !mediaType?.endsWith("+json")) {
-    // A rejected response may still be streaming. Release its connection.
-    void response.body?.cancel().catch(() => {});
-  }
-  return response;
-};
-
 export async function request<T>(
   path: string,
   validate: ResponseValidator<T>,
@@ -89,11 +79,10 @@ export async function request<T>(
     if (!bodyHeaders.has("Content-Type")) bodyHeaders.set("Content-Type", "application/json");
     headers = bodyHeaders;
   }
-  const data = await requestJson<unknown>(path, {
+  const data = await requestJson(path, {
     ...init,
     headers,
     signal: signal ?? undefined,
-    fetchImpl: fetchJsonResponse,
   });
   if (!validate(data)) throw new DisplayError(invalidResponseMessage());
   return data;

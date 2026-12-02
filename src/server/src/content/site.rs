@@ -1,17 +1,24 @@
-use blog_application::admin_core::AuthenticatedIdentity;
-use blog_application::error::HttpStatus;
 mod media;
 
 use crate::{ApiResult, AppError, AppState, invalid};
-use axum::{Json, extract::State};
+use axum::{Json, Router, extract::State, routing::get};
+use blog_application::{admin_core::AuthenticatedIdentity, error::HttpStatus};
 use serde::{Deserialize, Serialize};
+
+pub(super) fn public_routes() -> Router<AppState> {
+    Router::new().route("/api/v1/site", get(site_info))
+}
+
+pub(super) fn admin_routes() -> Router<AppState> {
+    Router::new().route("/api/v1/content/site", get(admin_site).put(update_site))
+}
 
 const READ_SITE: &str =
     "SELECT web_name,web_title,notices,background_image,avatar,random_cover,media
                          FROM web_info ORDER BY id LIMIT 1";
 
 #[derive(Default, Serialize, sqlx::FromRow)]
-pub(super) struct SiteInfo {
+struct SiteInfo {
     web_name: Option<String>,
     web_title: Option<String>,
     notices: Option<String>,
@@ -20,7 +27,7 @@ pub(super) struct SiteInfo {
     random_cover: Option<String>,
     media: sqlx::types::Json<media::SiteMedia>,
 }
-pub(super) async fn site_info(State(state): State<AppState>) -> ApiResult<SiteInfo> {
+async fn site_info(State(state): State<AppState>) -> ApiResult<SiteInfo> {
     let site = sqlx::query_as(READ_SITE)
         .fetch_optional(&state.pool)
         .await?
@@ -33,13 +40,13 @@ pub(super) async fn site_info(State(state): State<AppState>) -> ApiResult<SiteIn
 }
 
 #[derive(Serialize, sqlx::FromRow)]
-pub(super) struct AdminSite {
+struct AdminSite {
     author_name: String,
     #[serde(flatten)]
     #[sqlx(flatten)]
     site: SiteInfo,
 }
-pub(super) async fn admin_site(State(state): State<AppState>) -> ApiResult<AdminSite> {
+async fn admin_site(State(state): State<AppState>) -> ApiResult<AdminSite> {
     // The author and the first site row share this statement's read snapshot.
     let site = sqlx::query_as(
         "SELECT COALESCE(author.username,'') AS author_name,
@@ -59,7 +66,7 @@ pub(super) async fn admin_site(State(state): State<AppState>) -> ApiResult<Admin
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct SiteInput {
+struct SiteInput {
     author_name: String,
     web_name: String,
     web_title: Option<String>,
@@ -69,7 +76,7 @@ pub(super) struct SiteInput {
     random_cover: Option<String>,
     media: media::SiteMedia,
 }
-pub(super) async fn update_site(
+async fn update_site(
     State(state): State<AppState>,
     axum::Extension(identity): axum::Extension<AuthenticatedIdentity>,
     crate::ContractJson(mut input): crate::ContractJson<SiteInput>,

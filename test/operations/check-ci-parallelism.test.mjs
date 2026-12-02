@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
@@ -112,7 +112,10 @@ test('release executes both browser suites', () => {
   assert.equal(webScripts['test:browser'], 'npm run test:browser:admin && npm run test:browser:public');
   for (const group of ['admin', 'public']) {
     const suite = webScripts[`test:browser:${group}`];
-    assert.ok(suite.match(/node \.\.\/\.\.\/test\/browser\//));
+    const paths = suite.split(/\s+/).filter(argument => argument.startsWith('../../test/browser/'));
+    assert.ok(paths.length > 0, `${group} has no browser scenarios`);
+    const web = new URL('../../src/web/', import.meta.url);
+    for (const path of paths) assert.ok(existsSync(new URL(path, web)), `missing scenario: ${path}`);
   }
 });
 

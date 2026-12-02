@@ -4,12 +4,7 @@ use crate::{layout, process};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeSet, fs, path::Path, process::Command};
 
-pub(super) fn revision(value: &str) -> bool {
-    value.len() == 40
-        && value
-            .bytes()
-            .all(|b| b.is_ascii_digit() || matches!(b, b'a'..=b'f'))
-}
+use blog_build_contract::is_git_revision_hex;
 
 fn git(root: &Path, args: &[&str]) -> Result<String> {
     let bytes = process::run(
@@ -49,7 +44,7 @@ pub fn source_stamp(root: &Path) -> Result<SourceStamp> {
         return Err(NativeBuildError::SourceCheckout);
     }
     let current = git(root, &["rev-parse", "HEAD"])?;
-    if !revision(&current) {
+    if !is_git_revision_hex(&current) {
         return Err(NativeBuildError::SourceRevision);
     }
     let output = process::run(

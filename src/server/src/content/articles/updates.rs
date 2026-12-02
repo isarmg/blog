@@ -1,5 +1,6 @@
 //! Article updates and their idempotent writes.
 use super::require_public_article;
+use crate::content::submission::Submission;
 use crate::content::{
     PageQuery, PageResult, begin_mutation, finish_delete,
     input::{IdempotencyKey, ShortContent},
@@ -8,7 +9,6 @@ use crate::{ApiResult, AppError, AppState, DeletionReceipt, absent, invalid};
 use axum::{Json, extract::State, http::HeaderMap};
 use blog_application::{
     admin_core::AuthenticatedIdentity,
-    error::HttpStatus,
     server_cli::{ContractPath as Path, ContractQuery as Query},
 };
 use serde::{Deserialize, Serialize};
@@ -177,24 +177,10 @@ async fn insert_update(
         idempotency_key.map(|key| key.bind_payload(&(article_id, content, &create_time)));
     let mut transaction = begin_mutation(&state.pool, identity).await?;
     let author_id = article_author_id(&mut transaction, article_id).await?;
-    let update = if let Some(submission) = &submission
-        && let Some((saved_hash, update_id)) = sqlx::query_as::<_, (Vec<u8>, Option<i64>)>(
-            "SELECT request_hash,news_id FROM article_news_submission WHERE request_id=?",
-        )
-        .bind(submission.key.as_str())
-        .fetch_optional(&mut *transaction)
+    let update = if let Some(update_id) = Submission::ArticleUpdate
+        .replay(&mut transaction, submission.as_ref())
         .await?
     {
-        if saved_hash != submission.hash {
-            return Err(AppError::Public(
-                HttpStatus::Conflict,
-                "进展请求标识已用于不同内容",
-            ));
-        }
-        let update_id = update_id.ok_or(AppError::Public(
-            HttpStatus::Conflict,
-            "原进展已删除，不会重复发表",
-        ))?;
         // A replay returns the current row, including edits made after publication.
         sqlx::query_as(
             "SELECT id,content,create_time FROM wei_yan WHERE id=? AND source=? AND type='news'",
@@ -214,14 +200,9 @@ async fn insert_update(
         .bind(create_time)
         .fetch_one(&mut *transaction)
         .await?;
-        if let Some(submission) = submission {
-            sqlx::query("INSERT INTO article_news_submission(request_id,request_hash,news_id) VALUES(?,?,?)")
-                .bind(submission.key.as_str())
-                .bind(submission.hash.as_slice())
-                .bind(inserted.id)
-                .execute(&mut *transaction)
-                .await?;
-        }
+        Submission::ArticleUpdate
+            .record(&mut transaction, submission, inserted.id)
+            .await?;
         inserted
     };
     transaction.commit().await?;

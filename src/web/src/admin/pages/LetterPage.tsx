@@ -1,3 +1,4 @@
+import { useEditorRequest } from "../use-editor-request";
 import { isAdminLetter, type AdminLetter } from "../../api/admin-contracts";
 import { publicErrorMessage } from "../../api/client";
 import { t } from "../../shared/i18n";
@@ -31,9 +32,9 @@ export function LetterPage() {
   const [form, setForm] = useState<AdminLetter>(emptyLetter),
     [original, setOriginal] = useState<AdminLetter | null>(null);
   const [failure, setFailure] = useState(""),
-    [version, setVersion] = useState(0),
-    [saving, setSaving] = useState(false);
-  const pending = useRef<AbortController | null>(null);
+    [version, setVersion] = useState(0);
+  const { operation, isPending, start, finish } = useEditorRequest(client, version);
+  const saving = operation === "save";
   const actions = useRef<HTMLDivElement>(null);
   const [fieldError, setFieldError] = useState<{ field: LetterField; message: string } | null>(null);
   useEffect(() => {
@@ -59,11 +60,7 @@ export function LetterPage() {
             ),
           );
       });
-    return () => {
-      controller.abort();
-      pending.current?.abort();
-      pending.current = null;
-    };
+    return () => controller.abort();
   }, [client, version]);
   useLayoutEffect(() => {
     const button = document.activeElement;
@@ -79,7 +76,7 @@ export function LetterPage() {
     );
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!original || pending.current) return;
+    if (!original || isPending()) return;
     for (const [field, maximum, chinese, english] of letterFields) {
       const issue = requiredTextIssue(form[field], maximum);
       if (!issue) continue;
@@ -94,9 +91,8 @@ export function LetterPage() {
       if (input instanceof HTMLElement) input.focus();
       return;
     }
-    const controller = new AbortController();
-    pending.current = controller;
-    setSaving(true);
+    const signal = start("save");
+    if (!signal) return;
     setFailure("");
     setFieldError(null);
     try {
@@ -105,16 +101,16 @@ export function LetterPage() {
         isAdminLetter,
         {
           method: "PUT",
-          signal: controller.signal,
+          signal,
           body: JSON.stringify(form),
         },
       );
-      if (controller.signal.aborted) return;
+      if (signal.aborted) return;
       setForm(saved);
       setOriginal(saved);
       notify(t("信笺已保存", "Letter saved"));
     } catch (reason) {
-      if (!controller.signal.aborted)
+      if (!signal.aborted)
         setFailure(
           publicErrorMessage(
             reason,
@@ -122,10 +118,7 @@ export function LetterPage() {
           ),
         );
     } finally {
-      if (pending.current === controller) {
-        pending.current = null;
-        setSaving(false);
-      }
+      finish(signal);
     }
   }
   function fieldProps(field: LetterField) {

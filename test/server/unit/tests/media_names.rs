@@ -3,7 +3,7 @@ use super::*;
 #[tokio::test]
 async fn uploaded_unicode_names_roundtrip_through_resources_and_media() {
     let (_directory, app, pool) = setup().await;
-    let (cookie, csrf) = login(&app).await;
+    let session = login(&app).await;
     let fixtures: serde_json::Value =
         serde_json::from_str(include_str!("../../integration/fixtures/upload-names.json")).unwrap();
     for (index, fixture) in fixtures.as_array().unwrap().iter().enumerate() {
@@ -17,14 +17,8 @@ async fn uploaded_unicode_names_roundtrip_through_resources_and_media() {
         let response = app
             .clone()
             .oneshot(
-                Request::builder()
-                    .method("POST")
-                    .uri("/api/v1/content/upload")
-                    .header(header::HOST, "127.0.0.1:18881")
-                    .header(header::ORIGIN, "http://127.0.0.1:18881")
-                    .header("sec-fetch-site", "same-origin")
-                    .header(header::COOKIE, &cookie)
-                    .header("x-csrf-token", &csrf)
+                session
+                    .request("POST", "/api/v1/content/upload")
                     .header(header::CONTENT_TYPE, "image/gif")
                     .header("x-file-name", fixture["header"].as_str().unwrap())
                     .body(Body::from(image.clone()))
@@ -46,7 +40,7 @@ async fn uploaded_unicode_names_roundtrip_through_resources_and_media() {
             .oneshot(
                 Request::builder()
                     .uri("/api/v1/content/resources")
-                    .header(header::COOKIE, &cookie)
+                    .header(header::COOKIE, &session.cookie)
                     .body(Body::empty())
                     .unwrap(),
             )

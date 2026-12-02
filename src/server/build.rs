@@ -22,7 +22,7 @@ fn main() -> Result<()> {
         .and_then(|path| path.parent())
         .expect("repository root")
         .to_path_buf();
-    let application_source_digest = application_source_sha256(&root.join("src/application"))?;
+    let application_source_digest = application_source_sha256(&root)?;
     println!("cargo:rustc-env=BLOG_APPLICATION_SOURCE_SHA256={application_source_digest}");
     let web = env::var_os("BLOG_WEB_DIST").map_or_else(|| root.join("src/web/dist"), PathBuf::from);
     let target = env::var("TARGET").expect("Cargo build target");
@@ -125,34 +125,62 @@ fn emit_offline_metadata(schema_hash: &str, ddl: &str, revision: String) -> Resu
     Ok(())
 }
 
-fn application_source_sha256(directory: &std::path::Path) -> Result<String> {
+fn application_source_sha256(root: &std::path::Path) -> Result<String> {
     use sha2::{Digest, Sha256};
-    fn collect(directory: &std::path::Path, files: &mut Vec<PathBuf>) -> std::io::Result<()> {
+    use std::io::{self, Read as _};
+
+    const MAX_SOURCE_BYTES: u64 = 32 * 1024 * 1024;
+    fn collect(directory: &std::path::Path, files: &mut Vec<PathBuf>) -> io::Result<()> {
+        println!("cargo:rerun-if-changed={}", directory.display());
         for entry in fs::read_dir(directory)? {
             let entry = entry?;
-            let path = entry.path();
-            if entry.file_type()?.is_dir() {
-                collect(&path, files)?;
+            let kind = entry.file_type()?;
+            if kind.is_dir() {
+                collect(&entry.path(), files)?;
+            } else if kind.is_file() {
+                files.push(entry.path());
             } else {
-                files.push(path);
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "non-regular core source entry",
+                ));
             }
         }
         Ok(())
     }
+
     let mut files = Vec::new();
-    collect(directory, &mut files)?;
+    for directory in ["src/application", "src/build-contract"] {
+        collect(&root.join(directory), &mut files)?;
+    }
     files.sort_unstable();
     let mut hash = Sha256::new();
+    let mut bytes = Vec::new();
     for path in files {
-        println!("cargo:rerun-if-changed={}", path.display());
-        hash.update(
-            path.strip_prefix(directory)
-                .expect("invariant: collected source paths are below their source root")
-                .to_string_lossy()
-                .as_bytes(),
-        );
+        let relative = path
+            .strip_prefix(root)
+            .expect("invariant: collected source paths are below their source root")
+            .to_str()
+            .ok_or_else(|| {
+                io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "invalid core source path encoding",
+                )
+            })?;
+        bytes.clear();
+        fs::File::open(&path)?
+            .take(MAX_SOURCE_BYTES + 1)
+            .read_to_end(&mut bytes)?;
+        if bytes.len() as u64 > MAX_SOURCE_BYTES {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "core source exceeds byte budget",
+            )
+            .into());
+        }
+        hash.update(relative.as_bytes());
         hash.update([0]);
-        hash.update(fs::read(&path)?);
+        hash.update(&bytes);
         hash.update([0]);
     }
     Ok(hexadecimal(&hash.finalize()))

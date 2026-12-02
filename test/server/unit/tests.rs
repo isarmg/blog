@@ -76,19 +76,36 @@ fn fixture_state(media: &std::path::Path, pool: &SqlitePool) -> RouterState {
     }
 }
 
-async fn login(app: &Router) -> (String, String) {
+struct AdminSession {
+    cookie: String,
+    csrf: String,
+}
+
+impl AdminSession {
+    fn request(&self, method: &str, path: &str) -> axum::http::request::Builder {
+        same_origin_request(method, path)
+            .header(header::COOKIE, &self.cookie)
+            .header("x-csrf-token", &self.csrf)
+    }
+}
+
+fn same_origin_request(method: &str, path: &str) -> axum::http::request::Builder {
+    Request::builder()
+        .method(method)
+        .uri(path)
+        .header(header::HOST, "127.0.0.1:18881")
+        .header(header::ORIGIN, "http://127.0.0.1:18881")
+        .header("sec-fetch-site", "same-origin")
+}
+
+async fn login(app: &Router) -> AdminSession {
     // Independent fixtures share the process-wide authentication work budget.
     static FIXTURE_LOGINS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
     let _login = FIXTURE_LOGINS.lock().await;
     let response = app
         .clone()
         .oneshot(
-            Request::builder()
-                .method("POST")
-                .uri("/api/v1/auth/login")
-                .header(header::HOST, "127.0.0.1:18881")
-                .header(header::ORIGIN, "http://127.0.0.1:18881")
-                .header("sec-fetch-site", "same-origin")
+            same_origin_request("POST", "/api/v1/auth/login")
                 .header(header::CONTENT_TYPE, "application/json")
                 .body(Body::from(
                     r#"{"username":"admin","password":"TemporaryPassphrase123"}"#,
@@ -106,28 +123,21 @@ async fn login(app: &Router) -> (String, String) {
         .collect::<Vec<_>>()
         .join("; ");
     let value = body_json(response).await;
-    (cookie, value["csrf_token"].as_str().unwrap().to_owned())
+    AdminSession {
+        cookie,
+        csrf: value["csrf_token"].as_str().unwrap().to_owned(),
+    }
 }
 
-fn admin_headers(
-    session: &(String, String),
-    method: &str,
-    path: &str,
-) -> axum::http::request::Builder {
-    Request::builder()
-        .method(method)
-        .uri(path)
-        .header(header::HOST, "127.0.0.1:18881")
-        .header(header::ORIGIN, "http://127.0.0.1:18881")
-        .header("sec-fetch-site", "same-origin")
-        .header(header::COOKIE, &session.0)
-        .header("x-csrf-token", &session.1)
+fn admin_headers(session: &AdminSession, method: &str, path: &str) -> axum::http::request::Builder {
+    session
+        .request(method, path)
         .header(header::CONTENT_TYPE, "application/json")
 }
 
 async fn admin(
     app: &Router,
-    session: &(String, String),
+    session: &AdminSession,
     method: &str,
     path: &str,
     value: serde_json::Value,

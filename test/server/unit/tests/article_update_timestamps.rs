@@ -3,7 +3,7 @@ use serde_json::{Value, json};
 
 async fn write(
     app: &Router,
-    session: &(String, String),
+    session: &AdminSession,
     method: &str,
     path: &str,
     value: Value,

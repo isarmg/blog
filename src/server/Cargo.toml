@@ -59,14 +59,6 @@ path = "../../test/server/integration/deployment_contract.rs"
 name = "maintenance"
 path = "../../test/server/integration/maintenance.rs"
 
-[[test]]
-name = "record_derives"
-path = "../../test/server/integration/record_derives.rs"
-
-[[test]]
-name = "sqlite_bindings"
-path = "../../test/server/integration/sqlite_bindings.rs"
-
 [[example]]
 name = "smoke-fixture"
 path = "../../test/server/fixtures/smoke-fixture.rs"

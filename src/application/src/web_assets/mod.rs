@@ -5,7 +5,6 @@
 
 use bytes::Bytes;
 use http::{HeaderMap, HeaderValue, Method, Response, StatusCode, header};
-use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
     fs::File,
@@ -15,15 +14,14 @@ use std::{
 
 pub mod build;
 mod error;
+pub use blog_build_contract::identity;
+pub use blog_build_contract::manifest::{
+    AssetManifest, AssetRecord, MANIFEST_FORMAT, content_type,
+};
+use blog_build_contract::manifest::{MAX_ASSET_BYTES, MAX_FILES, MAX_TOTAL_BYTES, safe_relative};
 
 pub use error::Error;
 type Result<T> = std::result::Result<T, Error>;
-
-/// Inventory format identity. Its canonical compact JSON bytes are hashed verbatim.
-pub const MANIFEST_FORMAT: &str = "blog-browser-assets-v1";
-const MAX_ASSET_BYTES: u64 = 64 * 1024 * 1024;
-const MAX_TOTAL_BYTES: u64 = 256 * 1024 * 1024;
-const MAX_FILES: usize = 16_384;
 
 /// A generated resource with a strong `ETag` derived from the exact bytes.
 #[derive(Clone, Copy, Debug)]
@@ -33,22 +31,6 @@ pub struct EmbeddedAsset {
     pub bytes: &'static [u8],
     pub etag: &'static str,
     pub immutable: bool,
-}
-
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(deny_unknown_fields)]
-pub struct AssetManifest {
-    pub format: String,
-    pub files: Vec<AssetRecord>,
-}
-
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(deny_unknown_fields)]
-pub struct AssetRecord {
-    pub path: String,
-    pub content_type: String,
-    pub size: u64,
-    pub sha256: String,
 }
 
 /// A manifest whose paths, sizes, serialization and digest have been verified.
@@ -68,34 +50,7 @@ pub(crate) fn verify_manifest(manifest: &str, digest: &str) -> Result<VerifiedMa
         return Err(Error::ManifestBudget);
     }
     let parsed: AssetManifest = serde_json::from_str(manifest)?;
-    if parsed.format != MANIFEST_FORMAT {
-        return Err(Error::ManifestFormat);
-    }
-    if parsed.files.is_empty() || parsed.files.len() > MAX_FILES {
-        return Err(Error::InventorySize);
-    }
-    let mut previous: Option<&str> = None;
-    let mut total = 0_u64;
-    for file in &parsed.files {
-        AssetPath::parse(&file.path)?;
-        if previous.is_some_and(|path| path >= file.path.as_str()) {
-            return Err(Error::InventoryOrder);
-        }
-        previous = Some(&file.path);
-        if file.content_type != content_type(&file.path) {
-            return Err(Error::ContentType);
-        }
-        if !crate::is_sha256_hex(&file.sha256) {
-            return Err(Error::AssetDigest);
-        }
-        if file.size > MAX_ASSET_BYTES {
-            return Err(Error::AssetBudget);
-        }
-        total += file.size;
-        if total > MAX_TOTAL_BYTES {
-            return Err(Error::TotalBudget);
-        }
-    }
+    parsed.validate()?;
     if serde_json::to_string(&parsed)? != manifest {
         return Err(Error::ManifestCanonical);
     }
@@ -253,50 +208,8 @@ fn request_path(path: &str) -> Option<AssetPath<'_>> {
     }
 }
 
-pub(crate) fn safe_relative(path: &str) -> bool {
-    !path.is_empty()
-        && path.len() <= 4096
-        && path.split('/').all(|part| {
-            !part.is_empty()
-                && part != "."
-                && part != ".."
-                && part.len() <= 255
-                && part
-                    .bytes()
-                    .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
-        })
-}
-
 pub(crate) fn sha256(bytes: &[u8]) -> String {
     crate::hexadecimal(&Sha256::digest(bytes))
-}
-
-/// Explicit MIME mappings; unknown outputs remain binary and cannot be sniffed.
-#[must_use]
-pub fn content_type(path: &str) -> &'static str {
-    match path.rsplit_once('.').map_or(path, |(_, suffix)| suffix) {
-        "html" | "htm" => "text/html; charset=utf-8",
-        "js" | "mjs" => "text/javascript; charset=utf-8",
-        "css" => "text/css; charset=utf-8",
-        "json" | "map" => "application/json",
-        "txt" | "md" => "text/plain; charset=utf-8",
-        "svg" => "image/svg+xml",
-        "png" => "image/png",
-        "jpg" | "jpeg" => "image/jpeg",
-        "gif" => "image/gif",
-        "webp" => "image/webp",
-        "avif" => "image/avif",
-        "mp4" => "video/mp4",
-        "ico" => "image/x-icon",
-        "woff" => "font/woff",
-        "woff2" => "font/woff2",
-        "ttf" => "font/ttf",
-        "otf" => "font/otf",
-        "wasm" => "application/wasm",
-        "webmanifest" => "application/manifest+json",
-        "xml" => "application/xml",
-        _ => "application/octet-stream",
-    }
 }
 
 fn base_response(status: StatusCode, content_type: &str, size: usize) -> Response<Bytes> {

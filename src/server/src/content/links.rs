@@ -1,9 +1,32 @@
 use super::{PageQuery, PageResult};
 use crate::{ApiResult, AppError, AppState, DeletionReceipt, absent, invalid};
-use axum::{Json, extract::State};
+use axum::{
+    Json, Router,
+    extract::State,
+    routing::{get, put},
+};
 use blog_application::admin_core::AuthenticatedIdentity;
 use blog_application::server_cli::{ContractPath as Path, ContractQuery as Query};
 use serde::{Deserialize, Serialize};
+
+pub(super) fn public_routes() -> Router<AppState> {
+    Router::new()
+        .route("/api/v1/links/page", get(link_page))
+        .route("/api/v1/links/classes", get(link_classes))
+}
+
+pub(super) fn admin_routes() -> Router<AppState> {
+    Router::new()
+        .route(
+            "/api/v1/content/links",
+            get(content_links).post(create_link),
+        )
+        .route(
+            "/api/v1/content/links/{id}",
+            put(update_link).delete(delete_link),
+        )
+        .route("/api/v1/content/links/{id}/status", put(change_link_status))
+}
 
 #[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -26,7 +49,7 @@ impl LinkKind {
 }
 
 #[derive(Serialize, sqlx::FromRow)]
-pub(super) struct PublicLink {
+struct PublicLink {
     id: i64,
     title: Option<String>,
     classify: Option<String>,
@@ -38,12 +61,12 @@ pub(super) struct PublicLink {
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct LinkQuery {
+struct LinkQuery {
     kind: Option<LinkKind>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct LinkPageQuery {
+struct LinkPageQuery {
     kind: LinkKind,
     classify: Option<String>,
     page: Option<i64>,
@@ -55,7 +78,7 @@ fn classify_too_long(value: &str) -> bool {
     value.chars().nth(MAX_CHARACTERS).is_some()
 }
 
-pub(super) async fn link_page(
+async fn link_page(
     State(state): State<AppState>,
     Query(query): Query<LinkPageQuery>,
 ) -> ApiResult<PageResult<PublicLink>> {
@@ -82,11 +105,11 @@ pub(super) async fn link_page(
     pagination.fetch(transaction, count, rows).await.map(Json)
 }
 #[derive(Serialize, sqlx::FromRow)]
-pub(super) struct LinkClass {
+struct LinkClass {
     classify: String,
     count: i64,
 }
-pub(super) async fn link_classes(
+async fn link_classes(
     State(state): State<AppState>,
     Query(query): Query<LinkQuery>,
 ) -> ApiResult<Vec<LinkClass>> {
@@ -97,11 +120,11 @@ pub(super) async fn link_classes(
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct LinkStatusInput {
+struct LinkStatusInput {
     active: bool,
 }
 #[derive(Serialize, sqlx::FromRow)]
-pub(super) struct AdminLink {
+struct AdminLink {
     #[sqlx(flatten)]
     #[serde(flatten)]
     link: PublicLink,
@@ -109,13 +132,13 @@ pub(super) struct AdminLink {
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct AdminLinkQuery {
+struct AdminLinkQuery {
     kind: Option<LinkKind>,
     status: Option<i64>,
     page: Option<i64>,
     size: Option<i64>,
 }
-pub(super) async fn content_links(
+async fn content_links(
     State(state): State<AppState>,
     Query(query): Query<AdminLinkQuery>,
 ) -> ApiResult<PageResult<AdminLink>> {
@@ -141,7 +164,7 @@ pub(super) async fn content_links(
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct LinkInput {
+struct LinkInput {
     title: String,
     classify: Option<String>,
     cover: Option<String>,
@@ -196,7 +219,7 @@ fn validate_link(input: &LinkInput) -> Result<(), AppError> {
     }
     Ok(())
 }
-pub(super) async fn create_link(
+async fn create_link(
     State(state): State<AppState>,
     axum::Extension(identity): axum::Extension<AuthenticatedIdentity>,
     crate::ContractJson(input): crate::ContractJson<LinkInput>,
@@ -212,7 +235,7 @@ pub(super) async fn create_link(
     transaction.commit().await?;
     Ok(Json(link))
 }
-pub(super) async fn update_link(
+async fn update_link(
     State(state): State<AppState>,
     axum::Extension(identity): axum::Extension<AuthenticatedIdentity>,
     Path(id): Path<i64>,
@@ -231,7 +254,7 @@ pub(super) async fn update_link(
     transaction.commit().await?;
     Ok(Json(link))
 }
-pub(super) async fn change_link_status(
+async fn change_link_status(
     State(state): State<AppState>,
     axum::Extension(identity): axum::Extension<AuthenticatedIdentity>,
     Path(id): Path<i64>,
@@ -250,7 +273,7 @@ pub(super) async fn change_link_status(
     transaction.commit().await?;
     Ok(Json(link))
 }
-pub(super) async fn delete_link(
+async fn delete_link(
     State(state): State<AppState>,
     axum::Extension(identity): axum::Extension<AuthenticatedIdentity>,
     Path(id): Path<i64>,

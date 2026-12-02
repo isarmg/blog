@@ -1,8 +1,16 @@
 use crate::{ApiResult, AppError, AppState, invalid};
-use axum::{Json, extract::State};
+use axum::{Json, Router, extract::State, routing::get};
 use blog_application::admin_core::AuthenticatedIdentity;
 use blog_application::error::HttpStatus;
 use serde::{Deserialize, Serialize};
+
+pub(super) fn public_routes() -> Router<AppState> {
+    Router::new().route("/api/v1/letter", get(public_letter))
+}
+
+pub(super) fn admin_routes() -> Router<AppState> {
+    Router::new().route("/api/v1/content/letter", get(admin_letter).put(save_letter))
+}
 
 const MAX_STORED_LETTER_BYTES: i64 = 128 * 1024;
 const INVALID_LETTER: &str = "信笺收件人与署名应为 1 至 100 字，正文应为 1 至 16384 字";
@@ -17,11 +25,11 @@ struct LetterFields {
 
 #[derive(Deserialize, Serialize)]
 #[serde(try_from = "LetterFields")]
-pub(super) struct LetterContent(LetterFields);
+struct LetterContent(LetterFields);
 
 #[derive(Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct ManagedLetter {
+struct ManagedLetter {
     recipient: String,
     sender: String,
     content: String,
@@ -103,9 +111,7 @@ async fn load_author_letter(
     Ok((author, rows.pop()))
 }
 
-pub(super) async fn public_letter(
-    State(state): State<AppState>,
-) -> ApiResult<Option<LetterContent>> {
+async fn public_letter(State(state): State<AppState>) -> ApiResult<Option<LetterContent>> {
     let mut connection = state.pool.acquire().await?;
     let (_, Some(stored)) = load_author_letter(&mut connection).await? else {
         return Ok(Json(None));
@@ -114,7 +120,7 @@ pub(super) async fn public_letter(
     Ok(Json((stored.is_public == Some(1)).then_some(content)))
 }
 
-pub(super) async fn admin_letter(State(state): State<AppState>) -> ApiResult<ManagedLetter> {
+async fn admin_letter(State(state): State<AppState>) -> ApiResult<ManagedLetter> {
     let mut connection = state.pool.acquire().await?;
     let (_, Some(stored)) = load_author_letter(&mut connection).await? else {
         // A read has no side effects. An empty private draft is only a UI model.
@@ -133,7 +139,7 @@ fn trim_owned(raw: String) -> String {
     }
 }
 
-pub(super) async fn save_letter(
+async fn save_letter(
     State(state): State<AppState>,
     axum::Extension(identity): axum::Extension<AuthenticatedIdentity>,
     crate::ContractJson(input): crate::ContractJson<ManagedLetter>,

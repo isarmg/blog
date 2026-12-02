@@ -30,8 +30,8 @@ Vite 将 Web 产物写入 `src/web/dist`，Rust 服务在编译时嵌入它们�
 
 Cargo 从 `vendor/` 离线读取 Cargo.lock 锁定的 crates.io 源码。SQLite 通过 `libsqlite3-sys` 随源码编译。Web 第三方依赖由 `src/web/package-lock.json` 锁定。后台组件、浏览器请求代码和共用字体都在 [src/web](src/web) 中直接维护。
 
-服务端位于 `src/server`，应用基础位于 `src/application`，Web 位于 `src/web`，测试位于 `test`。构建工具、开发实例和验证命令见[开发说明](docs/development.md)。项目资料见[完整文档目录](docs/README.md)。
+服务端位于 `src/server`，应用基础位于 `src/application`，Web 位于 `src/web`，测试位于 `test`。构建工具、开发实例和验证命令见[开发说明](docs/development.md)。项目资料见[文档目录](docs/README.md)。
 
 修改代码遵循根目录的 [Rust 编码规范](AGENTS.md)。
 
-项目使用 [MIT 许可证](LICENSE)。第三方依赖的许可证与来源见[第三方源码](docs/rust-dependency-sources.md)。
+项目使用 [MIT 许可证](LICENSE)。第三方 Rust 依赖的来源记录在 [Cargo.lock](Cargo.lock)，上游许可位于 [vendor/](vendor)。

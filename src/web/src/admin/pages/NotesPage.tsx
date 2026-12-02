@@ -1,9 +1,10 @@
+import { useEditorRequest } from "../use-editor-request";
 import { isDeleted, isNotesPage } from "../../api/admin-contracts";
 import { formatUtcTime } from "../../shared/utc-time";
 import { isNote, type Note } from "../../api/contracts";
 import { publicErrorMessage } from "../../api/client";
 import { t } from "../../shared/i18n";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useAdminApplication } from "../shell";
 import {
   Button,
@@ -55,29 +56,17 @@ export function NotesPage() {
   const [editing, setEditing] = useState<Note | null>(null),
     [lightbox, setLightbox] = useState<string | null>(null),
     [filename, setFilename] = useState("");
-  const [saving, setSaving] = useState(false),
-    [uploading, setUploading] = useState(false);
   const [pendingCreation, setPendingCreation] = useState<CreationRequest | null>(null);
-  const savePending = useRef<AbortController | null>(null),
-    uploadPending = useRef<AbortController | null>(null);
+  const { operation, isPending, start, finish, cancel } = useEditorRequest(client);
+  const saving = operation === "save";
+  const uploading = operation === "upload";
   const busy = saving || uploading;
   const dirty =
     draft !== (editing?.content ?? "") ||
     imagePath !== (editing?.image_path ?? null) ||
     isPublic !== (editing ? editing.is_public === 1 : true);
-  useEffect(
-    () => () => {
-      savePending.current?.abort();
-      uploadPending.current?.abort();
-      savePending.current = null;
-      uploadPending.current = null;
-    },
-    [client],
-  );
   function reset() {
-    uploadPending.current?.abort();
-    uploadPending.current = null;
-    setUploading(false);
+    cancel("upload");
     setEditing(null);
     setDraft("");
     setInvalidDraft(false);
@@ -110,32 +99,28 @@ export function NotesPage() {
     setFailure("");
   }
   async function uploadImage(file: File) {
-    if (savePending.current || uploadPending.current) return;
-    const controller = new AbortController();
-    uploadPending.current = controller;
-    setUploading(true);
+    if (isPending()) return;
+    const signal = start("upload");
+    if (!signal) return;
     setFailure("");
     try {
-      const result = await uploadMedia(client, "image", file, controller.signal);
-      if (controller.signal.aborted || uploadPending.current !== controller)
+      const result = await uploadMedia(client, "image", file, signal);
+      if (signal.aborted)
         return;
       setImagePath(result.path);
       setFilename(file.name);
       notify(t("图片已上传", "Image uploaded"));
     } catch (reason) {
-      if (!controller.signal.aborted)
+      if (!signal.aborted)
         setFailure(
           publicErrorMessage(reason, t("图片上传失败", "Image upload failed")),
         );
     } finally {
-      if (uploadPending.current === controller) {
-        uploadPending.current = null;
-        setUploading(false);
-      }
+      finish(signal);
     }
   }
   async function save(retry?: CreationRequest) {
-    if (savePending.current || uploadPending.current || (pendingCreation && !retry)) return;
+    if (isPending() || (pendingCreation && !retry)) return;
     if (!retry && !isTrimmedTextWithinLimit(draft, 1024)) {
       setFailure("");
       setInvalidDraft(true);
@@ -149,9 +134,8 @@ export function NotesPage() {
     };
     const body = JSON.stringify(input);
     const creation = editing ? null : retry ?? { key: crypto.randomUUID(), body };
-    const controller = new AbortController();
-    savePending.current = controller;
-    setSaving(true);
+    const signal = start("save");
+    if (!signal) return;
     setFailure("");
     try {
       const saved = await client.request(
@@ -164,18 +148,18 @@ export function NotesPage() {
         {
           method: editing ? "PUT" : "POST",
           headers: creation ? { "Idempotency-Key": creation.key } : undefined,
-          signal: controller.signal,
+          signal,
           body: creation?.body ?? body,
         },
       );
-      if (controller.signal.aborted) return;
+      if (signal.aborted) return;
       setPendingCreation(null);
       if (retry && body !== retry.body) setEditing(saved);
       else reset();
       setCurrentPage(1);
       notify(t("随笔已保存", "Note saved"));
     } catch (reason) {
-      if (controller.signal.aborted) return;
+      if (signal.aborted) return;
       if (creation && shouldConfirmCreation(reason, retry !== undefined)) {
         setPendingCreation(creation);
         return;
@@ -185,18 +169,14 @@ export function NotesPage() {
         publicErrorMessage(reason, t("保存随笔失败", "Unable to save note")),
       );
     } finally {
-      if (savePending.current === controller) {
-        savePending.current = null;
-        setSaving(false);
-      }
+      finish(signal);
     }
   }
   async function toggle(item: Note) {
     const editSameNote = editing?.id === item.id;
-    if (savePending.current || uploadPending.current || (editSameNote && dirty)) return;
-    const controller = new AbortController();
-    savePending.current = controller;
-    setSaving(true);
+    if (isPending() || (editSameNote && dirty)) return;
+    const signal = start("save");
+    if (!signal) return;
     setFailure("");
     const visible = item.is_public !== 1;
     try {
@@ -206,11 +186,11 @@ export function NotesPage() {
           isNote(value) && value.id === item.id && value.is_public === Number(visible),
         {
           method: "PUT",
-          signal: controller.signal,
+          signal,
           body: JSON.stringify({ is_public: visible }),
         },
       );
-      if (controller.signal.aborted) return;
+      if (signal.aborted) return;
       if (editSameNote) loadDraft(saved);
       reload();
       notify(
@@ -219,7 +199,7 @@ export function NotesPage() {
           : t("随笔已隐藏", "Note hidden"),
       );
     } catch (reason) {
-      if (!controller.signal.aborted)
+      if (!signal.aborted)
         setFailure(
           publicErrorMessage(
             reason,
@@ -227,34 +207,29 @@ export function NotesPage() {
           ),
         );
     } finally {
-      if (savePending.current === controller) {
-        savePending.current = null;
-        setSaving(false);
-      }
+      finish(signal);
     }
   }
   async function remove(id: number) {
     if (
-      savePending.current ||
-      uploadPending.current ||
+      isPending() ||
       !window.confirm(t("确定删除这条随笔？", "Delete this note?"))
     )
       return;
-    const controller = new AbortController();
-    savePending.current = controller;
-    setSaving(true);
+    const signal = start("save");
+    if (!signal) return;
     setFailure("");
     try {
       await client.request(`/api/v1/content/notes/${id}`, isDeleted, {
         method: "DELETE",
-        signal: controller.signal,
+        signal,
       });
-      if (controller.signal.aborted) return;
+      if (signal.aborted) return;
       if (editing?.id === id) reset();
       reload();
       notify(t("随笔已删除", "Note deleted"));
     } catch (reason) {
-      if (!controller.signal.aborted)
+      if (!signal.aborted)
         setFailure(
           publicErrorMessage(
             reason,
@@ -262,10 +237,7 @@ export function NotesPage() {
           ),
         );
     } finally {
-      if (savePending.current === controller) {
-        savePending.current = null;
-        setSaving(false);
-      }
+      finish(signal);
     }
   }
   return (

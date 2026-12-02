@@ -1,11 +1,15 @@
 use super::{PageQuery, PageResult};
 use crate::{ApiResult, AppState};
-use axum::{Json, extract::State};
+use axum::{Json, Router, extract::State, routing::get};
 use blog_application::server_cli::ContractQuery as Query;
 use serde::Serialize;
 
+pub(super) fn admin_routes() -> Router<AppState> {
+    Router::new().route("/api/v1/content/resources", get(list))
+}
+
 #[derive(Serialize, sqlx::FromRow)]
-pub(super) struct MediaFile {
+struct MediaFile {
     id: i64,
     original_name: Option<String>,
     path: Option<String>,
@@ -14,7 +18,7 @@ pub(super) struct MediaFile {
     status: Option<i64>,
     create_time: Option<String>,
 }
-pub(super) async fn list(
+async fn list(
     State(state): State<AppState>,
     Query(query): Query<PageQuery>,
 ) -> ApiResult<PageResult<MediaFile>> {

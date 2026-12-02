@@ -1,4 +1,5 @@
 use super::*;
+use blog_application::web_assets::identity::BuildMode;
 use sha2::{Digest, Sha256};
 
 #[test]
@@ -27,7 +28,7 @@ fn compiled_identity_is_consumed_and_rejects_changed_product_schema_or_source() 
         Field::ApplicationSource,
         Field::WebAssets,
     ] {
-        let mut identity: CompiledIdentity = serde_json::from_slice(BUILD_IDENTITY).unwrap();
+        let mut identity: BuildIdentity = serde_json::from_slice(BUILD_IDENTITY).unwrap();
         match field {
             Field::Product => identity.product = "foreign".into(),
             Field::Version => identity.version = "999.0.0".into(),
