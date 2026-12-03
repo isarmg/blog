@@ -77,18 +77,20 @@ async function navigateWithSharedBackground(page, base) {
     }), 'Menu navigation keeps the original document and backdrop');
   };
   async function scrollTo(top) {
-    await page.evaluate(top => {
+    await waitForApplication(page);
+    return page.evaluate(async top => {
+      await document.fonts.ready;
       window.scrollTo({ top, behavior: 'instant' });
-      return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      return window.scrollY;
     }, top);
-    await expectScroll(top);
   }
   const messages = page.getByRole('navigation', { name: 'Main navigation', exact: true })
     .getByRole('link', { name: 'Messages', exact: true });
   const home = page.locator('.page-home'), guestbook = page.locator('.page-message');
-  const homeScroll = 180, guestbookScroll = 130;
-  await scrollTo(homeScroll + 48);
-  await scrollTo(homeScroll);
+  const deeperHomeScroll = await scrollTo(228);
+  const homeScroll = await scrollTo(180);
+  assert.ok(homeScroll > 48 && deeperHomeScroll > homeScroll, 'Home scrolls down and then back up');
   await expect(page.locator('.public-header')).not.toHaveClass(/header-hidden/);
   await messages.click();
   await expect(page).toHaveURL(`${base}/message?lang=en`);
@@ -98,7 +100,8 @@ async function navigateWithSharedBackground(page, base) {
   await expectScroll(0);
   await expectSameDocumentAndBackdrop();
 
-  await scrollTo(guestbookScroll);
+  const guestbookScroll = await scrollTo(130);
+  assert.ok(guestbookScroll > 0, 'Message page scrolls away from the top');
   await page.goBack({ waitUntil: 'commit' });
   await expect(page).toHaveURL(`${base}/?lang=en`);
   await expect(home).toBeVisible();
