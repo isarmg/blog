@@ -23,6 +23,8 @@ async function checkResponsiveHeader(page, selected) {
   const tolerance = 0.5;
   for (const width of widths) {
     await page.setViewportSize({ width, height: 900 });
+    // Chromium can report the new viewport before applying media-query styles.
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     await expect(page).toHaveURL(route);
     await expect(current).toHaveText(selected);
     const layout = await menu.evaluate((node, tolerance) => {

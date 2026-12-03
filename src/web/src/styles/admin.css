@@ -225,10 +225,6 @@ html:has(.admin-application) {
   .admin-application[data-blog-scope] .blog-admin-shell > .blog-page-header {
     padding-inline: max(6px, env(safe-area-inset-left, 0px)) max(6px, env(safe-area-inset-right, 0px));
   }
-  .admin-application[data-blog-scope] .blog-header-actions .blog-button[aria-label] {
-    box-sizing: border-box;
-    inline-size: var(--admin-input-height);
-  }
 }
 
 .admin-application .blog-account-page > .blog-content-panel {
